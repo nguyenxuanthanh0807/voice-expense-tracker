@@ -13,6 +13,9 @@ description: Help with uTest bug reporting for mobile testing cycles. Includes t
 
 **Format:** `Device Name - Area - Issue Description`
 
+**PC/Laptop cycles:** `Operating System - Area - Issue Description`
+(ví dụ `Windows 11 - Search - Calendar resets after selecting dates`)
+
 **Giới hạn cứng:** 50 ký tự. ĐẾM KÝ TỰ trước khi paste vào form.
 
 ### Công thức phân bổ ký tự
@@ -179,6 +182,23 @@ Attachments:
 - **KHÔNG** dùng app Android (CatLog, aLogcat) — đó là cho Android
 - **KHÔNG** cài app thứ 3 lên iPhone để lấy log
 - **HỎI TTL** trước nếu không chắc công cụ được chấp nhận
+
+### Charles Proxy log (cycle web: Charles Proxy Testing)
+
+Khi cycle yêu cầu `.chls` / `.chlz` thay cho device log:
+
+| Yêu cầu | Chi tiết |
+|---------|----------|
+| **Format** | `.chls` hoặc `.chlz` (File > Save Session) |
+| **Decrypt** | SSL proxying Host `*` / Port `443` — icon 🔵/⚡, không 🔒/❌ |
+| **Traffic** | Phải chứa domain website đang test |
+| **Phạm vi** | Clear log ngay trước khi reproduce, stop recording rồi Save |
+
+- Cài **root certificate** + trust trên cả PC và mobile (sai → `<unknown>` / red cross)
+- Test mobile: tắt **Windows/macOS Proxy** trong Charles để không lẫn traffic PC
+- **KHÔNG report** lỗi chỉ thấy trong Charles log mà user thường không thấy
+- Nếu mobile không vào được mạng: `Proxy > Access Control Settings` → thêm IP điện thoại
+- Checklist đầy đủ: `cycles/booking-charles-proxy-2026-11/charles-setup.md`
 
 ---
 

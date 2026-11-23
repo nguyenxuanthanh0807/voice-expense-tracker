@@ -1,0 +1,14 @@
+# PII / personal documents — never commit
+Finance_Payslip*
+*Payslip*
+~$*
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Large evidence files (keep locally, upload to uTest instead)
+cycles/**/*.mp4
+cycles/**/*.chls
+cycles/**/*.chlz
