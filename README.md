@@ -5,9 +5,12 @@ Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự độ
 ## ✨ Tính năng
 
 - 🎙️ **Ghi âm giọng nói** — Nhận diện tiếng Việt qua Web Speech API (không cần mua API)
-- 📊 **Tự động điền Google Sheet** — Parse → append row vào sheet đúng tab
-- 👥 **Multi-user OAuth** — 2 người dùng login bằng Google (Anh + Em)
+- ⌨️ **Gõ tay dự phòng** — Máy không có micro / mở bằng HTTP vẫn dùng được
+- 📊 **Tự động điền Google Sheet** — Parse → chèn dòng vào đúng bảng
+- 📋 **Chọn sheet & bảng** — Tự liệt kê mọi tab trong Doc và mọi bảng trong tab
+- 🚪 **Không cần đăng nhập** — Server tự xác thực bằng Service Account
 - 💸 **Thông minh** — Phân tích lệnh: "mì cay 50k anh trả" → tự hiểu chi phí Anh 50.000đ
+- 📱 **Dùng được trên điện thoại** — Cùng WiFi, hoặc tunnel HTTPS để dùng micro
 - 🆓 **HOÀN TOÀN MIỄN PHÍ** — Không cần domain, hosting, hay mua API gì cả
 
 ## 🚀 Cài đặt nhanh
@@ -20,27 +23,21 @@ cd voice-expense-tracker
 npm install
 ```
 
-### 2. Setup Google Cloud (FREE)
+### 2. Setup Google Service Account (FREE)
 
 1. Truy cập [Google Cloud Console](https://console.cloud.google.com/)
 2. Tạo project mới → Enable **Google Sheets API v4**
-3. Credentials → **OAuth 2.0 Client ID** → loại **Web application**
-   - Redirect URI: `http://localhost:3000/auth/google/callback`
-4. Download `credentials.json` và copy nội dung vào `.env`:
+3. Credentials → **Service Account** → tạo mới → **Keys → Add key → JSON**
+4. Đổi tên file vừa tải thành `credentials.json`, đặt vào thư mục gốc project
 
-```env
-GOOGLE_CLIENT_ID=<client-id-tu-google-cloud>
-GOOGLE_CLIENT_SECRET=<client-secret-tu-google-cloud>
-SESSION_SECRET=random_string_32_chars_at_least
-SPREADSHEET_ID=1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0
-PORT=3000
-```
+👉 Hướng dẫn chi tiết từng bước: **[SERVICE-ACCOUNT-SETUP.md](SERVICE-ACCOUNT-SETUP.md)**
 
-### 3. Cấp quyền cho Google Account truy cập Sheet
+### 3. Cấp quyền cho Service Account truy cập Sheet
 
-1. Mở Google Sheet: https://docs.google.com/spreadsheets/d/1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0/edit
-2. File → Share → nhập email tài khoản Google đã tạo OAuth
-3. Cấp quyền **Editor**
+1. Mở `credentials.json` → copy giá trị `client_email`
+   (vd `voice-expense@my-project.iam.gserviceaccount.com`)
+2. Mở Google Sheet: https://docs.google.com/spreadsheets/d/1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0/edit
+3. File → Share → dán email trên → cấp quyền **Editor**
 
 ### 4. Chạy App
 
@@ -54,10 +51,53 @@ Mở trình duyệt: http://localhost:3000
 ## 📱 Cách sử dụng
 
 ### Ghi nhận chi phí
-1. Login bằng Google
-2. Nhấn nút mic 🎙️ màu đỏ
-3. Nói: **"mì cay năm mươi nghìn anh trả"** hoặc **"cơm tấm chín lăm k em trả"**
-4. Xem dữ liệu đã parse → nhấn "Gửi vào Google Sheet"
+1. Mở app (không cần đăng nhập)
+2. Chọn **Sheet (tab)** → chọn **bảng** (app hiện đúng tên bảng như trong Google Sheet)
+3. Nhấn mic 🎙️ (hoặc gõ tay) và nói: **"mì cay năm mươi nghìn anh trả"**
+4. Xem dữ liệu đã parse → nhấn "Ghi vào Google Sheet"
+
+Khi ghi, app:
+- Lưu **ngày + giờ** vào cột `NGÀY`
+- Ghi số tiền vào đúng cột `Chi phí (em trả)` hoặc `Chi phí (anh trả)`
+- Để **trống** cột `Đã phê duyệt` — dành cho bạn duyệt sau
+- Chèn dòng ngay trên dòng tổng của bảng, không đè dữ liệu
+
+### Kiểm tra trước khi ghi (không ghi gì cả)
+
+```bash
+npm run check                 # kiểm tra tất cả tab
+npm run check -- 1194278633   # kiểm tra 1 tab theo gid
+```
+
+Script sẽ in ra: bảng nào được nhận diện, dòng cuối của bảng, và **dòng mà app sẽ chèn vào**
+— chạy được cả khi chưa có `credentials.json` (chỉ cần Sheet để chế độ public view).
+
+## 📱 Mở trên điện thoại
+
+Khi chạy `npm start`, terminal in ra địa chỉ LAN, ví dụ:
+
+```
+🎤 Voice Expense Tracker đang chạy
+   Máy tính : http://localhost:3000
+   Điện thoại (cùng WiFi): http://192.168.2.235:3000
+```
+
+1. Điện thoại **kết nối cùng WiFi** với máy tính
+2. Mở `http://<IP-LAN>:3000`
+3. Nếu vẫn không vào được:
+   - Kiểm tra Windows Firewall đang cho phép `Node.js` (Inbound)
+   - Router đang bật "AP/Client isolation" → tắt đi
+   - Điện thoại dùng 4G hoặc WiFi khác → phải cùng mạng
+
+> ⚠️ Mở bằng `http://` thì Chrome/Safari **chặn micro** (bắt buộc HTTPS).
+> Khi đó dùng ô **"⌨️ Hoặc gõ câu nói"** — mọi thứ còn lại vẫn hoạt động bình thường.
+> Muốn dùng micro trên điện thoại: tạo tunnel HTTPS nhanh bằng cloudflared:
+>
+> ```bash
+> cloudflared tunnel --url http://localhost:3000
+> ```
+>
+> Rồi mở link `https://...trycloudflare.com` trên điện thoại.
 
 ### Quick Commands
 - 💸 **Ghi nhận chi phí** — Chuyển sang tab Chi phí
@@ -79,7 +119,7 @@ Mở trình duyệt: http://localhost:3000
 | Thành phần | Giải pháp | Chi phí |
 |-----------|----------|---------|
 | Framework | Node.js + Express | Free |
-| Authentication | Passport.js + Google OAuth 2.0 | Free |
+| Authentication | Google Service Account (server-side) | Free |
 | Voice Recognition | Web Speech API (browser built-in) | Free |
 | Database | Google Sheets (API v4) | Free |
 | Hosting | Vercel / Render / Railway | Free tier |
@@ -88,7 +128,7 @@ Mở trình duyệt: http://localhost:3000
 
 ## 🔒 Bảo mật
 
-- Token OAuth lưu trong server-side session (không gửi cho client)
+- Service Account key chỉ nằm ở server, không gửi xuống client
 - `.env`, `credentials.json`, `token.json` nằm trong `.gitignore`
 - Không lưu PII trong app
 
@@ -97,17 +137,19 @@ Mở trình duyệt: http://localhost:3000
 ```
 voice-expense-tracker/
 ├── server.js              # Express server chính
-├── .env                   # Config secrets (không commit!)
+├── scripts/
+│   └── check-sheet.js     # Dry-run: kiểm tra nhận diện bảng (npm run check)
+├── credentials.json       # Service Account key (không commit!)
+├── .env                   # Config (không commit!)
 ├── package.json
 ├── public/
-│   ├── js/
-│   │   ├── recognition.js # Web Speech API handler
-│   │   ├── parser.js      # Parse tiếng Việt → structured data
-│   │   └── ui.js          # Giao diện tương tác
-│   └── style.css
+│   └── js/
+│       ├── recognition.js # Web Speech API handler
+│       ├── parser.js      # Parse tiếng Việt → structured data
+│       └── ui.js          # Giao diện tương tác
 ├── views/
-│   ├── login.ejs          # Trang đăng nhập
-│   └── dashboard.ejs      # Trang chính (mic + lịch sử)
+│   ├── welcome.ejs        # Trang giới thiệu (không có login)
+│   └── dashboard.ejs      # Trang chính (mic + gõ tay + lịch sử)
 └── README.md
 ```
 

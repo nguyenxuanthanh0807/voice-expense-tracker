@@ -1,85 +1,125 @@
-# =====================================================
-# 🚀 DEPLOY HƯỚNG DẪN — Voice Expense Tracker
-# Deploy lên Vercel/Render miễn phí
-# =====================================================
+# 🚀 DEPLOY 24/7 — Voice Expense Tracker
 
-## Option 1: Deploy trên Vercel (Khuyên dùng ⭐)
+App cần chạy liên tục (máy tính tắt vẫn dùng được) → phải đưa lên host.
 
-### Cách 1a: Deploy từ GitHub repo (DỄ NHẤT)
+| Nền tảng | Miễn phí | 24/7 thật? | HTTPS (mic) | Ghi chú |
+|---|---|---|---|---|
+| **Vercel** ⭐ | Có | ✅ Không ngủ | ✅ | Serverless, không cần thẻ |
+| Render | Có | ❌ Ngủ sau 15 phút | ✅ | Lần đầu mở chậm ~30–60s |
+| Railway | Trial $5 | ✅ | ✅ | Hết credit phải trả |
 
-1. **Đăng nhập** https://vercel.com → chọn "Import Project"
-2. Chọn repository `voice-expense-tracker`
-3. **Configure Build Settings**:
-   - Framework Preset → `Other`
-   - Root Directory → để trống
-4. **Environment Variables** (quan trọng!):
-   ```
-   GOOGLE_CLIENT_ID=<paste client id>
-   GOOGLE_CLIENT_SECRET=<paste client secret>
-   SESSION_SECRET=random_string_at_least_32_chars_long
-   PORT=3000
-   NODE_ENV=production
-   BASE_URL=https://your-app-name.vercel.app
-   SPREADSHEET_ID=1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0
-   ```
-5. Click **Deploy**! ✅
+---
 
-### Cách 1b: Deploy bằng Vercel CLI
+## Cách 1: Vercel + GitHub (dễ nhất, không cần cài gì)
+
+### Bước 1 — Push code lên GitHub
+
+```bash
+git add .
+git commit -m "chore: prepare deploy"
+git push
+```
+
+### Bước 2 — Import project
+
+1. Vào https://vercel.com/new
+2. Chọn **Import Git Repository** → repo `voice-expense-tracker`
+3. **Framework Preset**: `Other`
+4. **Root Directory**: để trống
+5. **Build & Output Settings**: để mặc định (đã có `vercel.json`)
+6. Chưa bấm Deploy — sang bước 3 trước
+
+### Bước 3 — Thêm Environment Variables
+
+Trong mục **Environment Variables**, thêm 3 biến:
+
+| Name | Value |
+|---|---|
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | **toàn bộ nội dung** file `credentials.json` (1 dòng) |
+| `SPREADSHEET_ID` | `1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0` |
+| `SHEET_GID` | `1194278633` |
+
+Lấy nội dung JSON để dán (PowerShell):
+
+```powershell
+Get-Content credentials.json -Raw | Set-Clipboard
+```
+
+→ Nội dung đã nằm trong clipboard, dán vào ô Value.
+
+### Bước 4 — Deploy
+
+Bấm **Deploy** → đợi ~1 phút → nhận link dạng:
+
+```
+https://voice-expense-tracker-xxxx.vercel.app
+```
+
+Mở link đó trên điện thoại → mic hoạt động luôn (có HTTPS).
+
+---
+
+## Cách 2: Vercel CLI
 
 ```bash
 npm i -g vercel
-vercel login        # đăng nhập tài khoản Vercel
-vercel              # trong thư mục project
+vercel login        # đăng nhập bằng GitHub/Google
+vercel              # deploy preview
 vercel --prod       # deploy production
 ```
 
-Set env vars trong Vercel Dashboard sau khi deploy xong.
+Set env vars (làm 1 lần):
+
+```bash
+vercel env add GOOGLE_SERVICE_ACCOUNT_JSON production
+vercel env add SPREADSHEET_ID production
+vercel env add SHEET_GID production
+vercel --prod
+```
 
 ---
 
-## Option 2: Deploy trên Render
+## Cách 3: Render
 
-1. Đăng nhập https://render.com
-2. New → **Web Service**
-3. Connect GitHub repo `nguyenxuanthanh0807/voice-expense-tracker`
-4. Configure:
-   - Name: `voice-expense-tracker`
-   - Runtime: `Node`
-   - Build Command: `npm install`
-   - Start Command: `node server.js`
-5. Thêm Environment Variables giống như ở Vercel
-6. Click **Create Web Service**
+1. https://render.com → **New → Web Service** → connect repo
+2. Build Command: `npm install`
+3. Start Command: `node server.js`
+4. Environment Variables: giống bảng ở trên
+5. Create
+
+⚠️ Free tier ngủ sau 15 phút không truy cập → lần mở sau chậm. Muốn luôn thức: gói $7/tháng.
 
 ---
 
-## Option 3: Deploy trên Railway
+## Sau khi deploy — kiểm tra
 
-1. https://railway.app → New Project
-2. Deploy from GitHub repo
-3. Add environment variables
-4. Auto-deploy mỗi khi push code
+| Kiểm tra | Cách |
+|---|---|
+| Trang chủ | Mở `https://<domain>/` → thấy nút "Bắt đầu ghi chi phí" |
+| Đọc được Sheet | Vào `/dashboard` → dropdown hiện đủ tab + bảng |
+| API | `https://<domain>/api/tables` → JSON danh sách bảng |
+| Ghi thật | Bấm mic (hoặc gõ tay) → "mì cay 50k anh trả" → Ghi |
 
----
+Nếu `/dashboard` báo `403` → chưa share Sheet cho email service account:
 
-## ⚠️ Setup Google OAuth cho production URL
-
-Sau khi deploy xong, bạn cần update redirect URI trong Google Cloud Console:
-
-1. https://console.cloud.google.com/apis/credentials
-2. Click vào OAuth Client ID của bạn
-3. Thêm redirect URI mới:
-   - Vercel: `https://your-app-name.vercel.app/auth/google/callback`
-   - Render: `https://your-app.onrender.com/auth/google/callback`
-4. Save
+```
+id-voice-expense@voice-expense-tracker-516606.iam.gserviceaccount.com
+```
 
 ---
 
-## 📌 Checklist trước khi deploy
+## Lưu ý quan trọng
 
-- [ ] Đã tạo Google Cloud Project
-- [ ] Đã enable Sheets API v4
-- [ ] Đã tạo OAuth 2.0 Client ID  
-- [ ] Đã share Google Sheet với email account
-- [ ] Đã copy .env.example thành .env
-- [ ] Đã điền đủ biến môi trường
-- [ ] Đã thêm redirect URI cho production domain
+- **Không commit** `credentials.json` và `.env` (đã có trong `.gitignore` + `.vercelignore`)
+- Trên Vercel, app đọc credentials từ biến `GOOGLE_SERVICE_ACCOUNT_JSON`, không cần file
+- Serverless có "cold start" ~1 giây ở lần truy cập đầu, sau đó nhanh
+- Vercel Hobby: giới hạn 100 GB-hàm/tháng — app này dùng rất ít, thoải mái
+- Đổi code → `git push` là Vercel tự deploy lại
+
+## Cấu trúc deploy
+
+```
+api/index.js     # entry point cho Vercel (export Express app)
+vercel.json      # cấu hình build + include views/, public/
+.vercelignore    # không đưa credentials.json, .env, scripts/... lên host
+```

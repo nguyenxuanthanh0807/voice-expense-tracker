@@ -9,9 +9,20 @@ let parsedData = null;
 let manualStop = false;
 
 function initSpeechRecognition() {
+  // Micro chỉ hoạt động trong secure context (HTTPS hoặc localhost)
+  const isSecure = window.isSecureContext ||
+    location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+  if (!isSecure) {
+    setStatus('⚠️ Đang mở bằng HTTP nên trình duyệt chặn micro. Hãy gõ tay bên dưới, hoặc dùng HTTPS.');
+    const btn = document.getElementById('micBtn');
+    if (btn) btn.disabled = true;
+    return false;
+  }
+
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    setStatus('⚠️ Trình duyệt không hỗ trợ nhận diện giọng nói. Dùng Chrome/Edge.');
+    setStatus('⚠️ Trình duyệt không hỗ trợ nhận diện giọng nói. Dùng Chrome/Edge, hoặc gõ tay bên dưới.');
     document.getElementById('micBtn').disabled = true;
     return false;
   }

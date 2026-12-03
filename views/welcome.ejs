@@ -25,11 +25,11 @@
     }
     h1 { color: #333; margin-bottom: 10px; font-size: 28px; }
     p { color: #666; margin-bottom: 30px; font-size: 15px; }
-    .btn-login {
-      background: linear-gradient(135deg, #4285f4, #357ae8);
+    .btn-start {
+      background: linear-gradient(135deg, #22a04a, #1c8c40);
       color: white;
       border: none;
-      padding: 15px 30px;
+      padding: 15px 34px;
       border-radius: 10px;
       font-size: 16px;
       cursor: pointer;
@@ -39,9 +39,9 @@
       text-decoration: none;
       transition: transform 0.2s;
     }
-    .btn-login:hover { transform: translateY(-2px); }
+    .btn-start:hover { transform: translateY(-2px); }
     .icon-mic { font-size: 50px; margin-bottom: 15px; }
-    .feature-list { text-align: left; margin: 25px 0; }
+    .feature-list { text-align: left; margin: 25px 0 0; list-style: none; }
     .feature-list li { padding: 8px 0; color: #555; font-size: 14px; }
     .feature-list li::before { content: "✅ "; }
   </style>
@@ -51,15 +51,14 @@
     <div class="icon-mic">🎙️</div>
     <h1>Voice Expense Tracker</h1>
     <p>Ghi lại thu chi bằng giọng nói tiếng Việt,<br>điền tự động vào Google Sheets</p>
-    
-    <a href="/auth/google" class="btn-login">
-      🔑 Đăng nhập bằng Google
+
+    <a href="/dashboard" class="btn-start">
+      🎤 Bắt đầu ghi chi phí
     </a>
-    
+
     <ul class="feature-list">
       <li>Nói bằng mic để ghi nhận chi phí</li>
       <li>Tự động điền vào Google Sheet</li>
-      <li>Hỗ trợ 2 người dùng (Anh + Em)</li>
       <li>Xem lịch sử thu chi ngay trên app</li>
     </ul>
   </div>

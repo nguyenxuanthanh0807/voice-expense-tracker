@@ -1,30 +1,22 @@
 // =====================================================
 // VOICE EXPENSE TRACKER — SERVER
 // Ghi âm thu chi bằng giọng nói → Google Sheets
+// Không cần login: server tự xác thực bằng Service Account
 // =====================================================
 
 require('dotenv').config();
 const express = require('express');
-const session = require('express-session');
-const passport = require('passport');
-const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const { google } = require('googleapis');
 const path = require('path');
-const cookieParser = require('cookie-parser');
+const fs = require('fs');
+const os = require('os');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const SPREADSHEET_ID = process.env.SPREADSHEET_ID;
 const SHEET_GID = parseInt(process.env.SHEET_GID || '1194278633', 10);
-const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
-const CALLBACK_URL = `${BASE_URL}/auth/google/callback`;
 
-const SCOPES = [
-  'openid',
-  'email',
-  'profile',
-  'https://www.googleapis.com/auth/spreadsheets'
-];
+const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
 
 // ---------- Middleware ----------
 app.set('view engine', 'ejs');
@@ -32,146 +24,377 @@ app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
 
-// ---------- Session + Passport ----------
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'voice-expense-secret-change-me-please',
-  resave: false,
-  saveUninitialized: false,
-  cookie: { maxAge: 7 * 24 * 60 * 60 * 1000 } // 7 days
-}));
+// ---------- Service Account ----------
+const SERVICE_ACCOUNT_JSON = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+const SERVICE_ACCOUNT_FILE = process.env.GOOGLE_APPLICATION_CREDENTIALS
+  || path.join(__dirname, 'credentials.json');
 
-app.use(passport.initialize());
-app.use(passport.session());
-
-// ---------- Passport Google Strategy ----------
-passport.use(new GoogleStrategy({
-    clientID: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: CALLBACK_URL,
-    accessType: 'offline',
-    prompt: 'consent'
-  },
-  (accessToken, refreshToken, profile, cb) => {
-    // Lưu token vào session để gọi Sheets API về sau
-    const user = {
-      id: profile.id,
-      displayName: profile.displayName,
-      email: profile.emails && profile.emails[0] ? profile.emails[0].value : '',
-      picture: profile.photos && profile.photos[0] ? profile.photos[0].value : '',
-      accessToken,
-      refreshToken
-    };
-    return cb(null, user);
+function loadServiceAccount() {
+  if (SERVICE_ACCOUNT_JSON && SERVICE_ACCOUNT_JSON.trim()) {
+    try {
+      return JSON.parse(SERVICE_ACCOUNT_JSON);
+    } catch (e) {
+      throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON không phải JSON hợp lệ: ' + e.message);
+    }
   }
-));
-
-passport.serializeUser((user, cb) => cb(null, user));
-passport.deserializeUser((user, cb) => cb(null, user));
-
-// ---------- Google Sheets client ----------
-function getSheetsClient(user) {
-  const oauth2Client = new google.auth.OAuth2(
-    process.env.GOOGLE_CLIENT_ID,
-    process.env.GOOGLE_CLIENT_SECRET,
-    CALLBACK_URL
-  );
-  oauth2Client.setCredentials({
-    access_token: user.accessToken,
-    refresh_token: user.refreshToken,
-    token_type: 'Bearer'
-  });
-  // Google lib tự refresh khi access_token hết hạn (có refresh_token)
-  return google.sheets({ version: 'v4', auth: oauth2Client });
+  if (fs.existsSync(SERVICE_ACCOUNT_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(SERVICE_ACCOUNT_FILE, 'utf8'));
+    } catch (e) {
+      throw new Error('Không đọc được file credentials (' + SERVICE_ACCOUNT_FILE + '): ' + e.message);
+    }
+  }
+  return null;
 }
 
-// ---------- Resolve sheet title từ gid ----------
-async function resolveSheetTitle(sheets) {
-  const meta = await sheets.spreadsheets.get({
+const NO_CREDENTIALS_MSG =
+  'Chưa cấu hình Service Account. Đặt file credentials.json vào thư mục project ' +
+  '(hoặc set biến môi trường GOOGLE_SERVICE_ACCOUNT_JSON) rồi khởi động lại. ' +
+  'Xem hướng dẫn: SERVICE-ACCOUNT-SETUP.md';
+
+let _sheetsClient = null;
+
+function getSheetsClient() {
+  if (_sheetsClient) return _sheetsClient;
+  const credentials = loadServiceAccount();
+  if (!credentials) throw new Error(NO_CREDENTIALS_MSG);
+  const auth = new google.auth.GoogleAuth({ credentials, scopes: SCOPES });
+  _sheetsClient = google.sheets({ version: 'v4', auth });
+  return _sheetsClient;
+}
+
+function getServiceAccountEmail() {
+  try {
+    const c = loadServiceAccount();
+    return c && c.client_email ? c.client_email : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// ---------- Metadata: các tab + các Table trong doc ----------
+const META_FIELDS =
+  'sheets(properties(sheetId,title,index),' +
+  'tables(name,range,columnProperties(columnIndex,columnName,columnType)))';
+
+async function getSpreadsheetMeta(sheets) {
+  const res = await sheets.spreadsheets.get({
     spreadsheetId: SPREADSHEET_ID,
-    fields: 'sheets.properties'
+    fields: META_FIELDS
   });
-  const sheetsArr = (meta.data.sheets || []).map(s => s.properties);
-  const match = sheetsArr.find(p => p.sheetId === SHEET_GID);
+  return (res.data.sheets || []).map(sh => ({
+    sheetId: sh.properties.sheetId,
+    title: sh.properties.title,
+    index: sh.properties.index,
+    tables: sh.tables || []
+  }));
+}
+
+async function listSheets(sheets) {
+  const meta = await getSpreadsheetMeta(sheets);
+  return meta.map(m => ({ sheetId: m.sheetId, title: m.title, index: m.index }));
+}
+
+async function resolveSheetTitle(sheets, gid) {
+  const meta = await getSpreadsheetMeta(sheets);
+  const targetGid = Number.isFinite(Number(gid)) ? Number(gid) : SHEET_GID;
+  const match = meta.find(m => m.sheetId === targetGid);
   if (match) return match.title;
-  // fallback: sheet đầu tiên
-  if (sheetsArr.length > 0) return sheetsArr[0].title;
+  if (meta.length > 0) return meta[0].title;
   throw new Error('Không tìm thấy sheet nào trong spreadsheet');
 }
 
-// ---------- Đọc toàn bộ values ----------
+// ---------- Đọc values ----------
 async function readAllValues(sheets, sheetTitle) {
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: SPREADSHEET_ID,
-    range: `'${sheetTitle}'!A1:J300`
+    range: `'${sheetTitle}'!A1:R300`
   });
   return res.data.values || [];
 }
 
-// ---------- Tìm khối bảng theo marker header ----------
-const BLOCKS = {
-  expense_detail: {
-    marker: 'chi phí (em trả)',
-    headerCols: ['NGÀY', 'Chi phí (em trả)', 'Chi phí (anh trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Ghi chú']
-  },
-  income_tracking: {
-    marker: 'thu nhập (thực tế)',
-    headerCols: ['Tháng', 'Thu nhập (thực tế)', 'Thu nhập (dự kiến)', 'Chênh lệch', 'Tiền quỹ sau mỗi tuần', 'Trạng thái', 'Ghi chú']
-  }
-};
-
+// ---------- Nhận diện các BẢNG có trong sheet ----------
 function normalizeCell(v) {
   return (v == null ? '' : String(v)).toLowerCase().trim();
 }
 
-/**
- * Tìm header row + last data row của một khối.
- * @returns {{headerRow:number, lastDataRow:number}} (0-based index)
- */
-function findBlock(rows, blockKey) {
-  const block = BLOCKS[blockKey];
-  if (!block) throw new Error('Block không hợp lệ: ' + blockKey);
+const DATE_RE = /^\d{1,2}\s*[\/\-]\s*\d{1,2}(\s*[\/\-]\s*\d{2,4})?$/;
 
-  let headerRow = -1;
-  for (let i = 0; i < rows.length; i++) {
-    const rowText = (rows[i] || []).map(normalizeCell).join(' | ');
-    if (rowText.includes(block.marker)) {
-      headerRow = i;
-      break;
-    }
-  }
-  if (headerRow === -1) throw new Error(`Không tìm thấy bảng "${block.marker}" trong sheet`);
-
-  // Quét từ header+1 tới khi gặp dòng trống đầu tiên hoặc header mới
-  let lastDataRow = headerRow;
-  for (let i = headerRow + 1; i < rows.length; i++) {
-    const row = rows[i] || [];
-    const rowText = row.map(normalizeCell).join(' | ').trim();
-    const isHeader = /^ngày|^tháng/.test(rowText) && rowText.includes('|');
-    const isEmpty = rowText.replace(/\|/g, '').trim() === '';
-    if (isEmpty || isHeader) break;
-    lastDataRow = i;
-  }
-
-  return { headerRow, lastDataRow };
+/** Ô có phải ngày dạng 28/11/2026 hoặc 28/11 */
+function isDateCell(v) {
+  return DATE_RE.test(normalizeCell(v));
 }
 
-// ---------- Chèn 1 dòng mới vào đúng khối ----------
-async function insertRowInBlock(sheets, sheetTitle, blockKey, rowValues) {
-  const rows = await readAllValues(sheets, sheetTitle);
-  const { headerRow, lastDataRow } = findBlock(rows, blockKey);
+/** Ô có phải số tiền (50.000 đ, 1.184.000,00 đ, 50000) */
+function isAmountCell(v) {
+  const s = normalizeCell(v).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+  if (!/\d/.test(s)) return false;
+  return /^-?[\d.,]+\s*(đ|₫|vnd|d)?$/.test(s);
+}
 
-  const insertAt = lastDataRow + 1; // 0-based index của dòng sẽ chèn
+/** Dòng header còn sót lại: A–E trống, cột nào đó ghi "Ghi chú" */
+function isHeaderRemnant(row) {
+  const c = (row || []).map(normalizeCell);
+  const leftEmpty = c.slice(0, 5).every(x => x === '');
+  const hasNoteHeader = c.slice(5).some(x => x === 'ghi chú');
+  return leftEmpty && hasNoteHeader;
+}
 
-  // Chèn dimension row (batchUpdate) để không đè dữ liệu bên dưới
+/** Dòng tổng kết: TỔNG / CÒN LẠI */
+function isTotalRow(row) {
+  const c = (row || []).map(normalizeCell);
+  return c.some(x => x === 'tổng' || x === 'còn lại');
+}
+
+/** Dòng này có phải header của một bảng? */
+function isTableHeaderRow(row) {
+  if (!row || row.length === 0) return false;
+  if (isDateCell(row[0])) return false;
+  if (isHeaderRemnant(row)) return true;
+  const c = row.map(normalizeCell);
+  const hasDateCol = c.some(x => x === 'ngày' || x === 'tháng');
+  const hasKeyCol = c.some(x =>
+    x.includes('thu nhập') || x.includes('chi phí') ||
+    x === 'chênh lệch' || x === 'trạng thái');
+  return hasDateCol || hasKeyCol;
+}
+
+/**
+ * Dựng thông tin 1 bảng: vùng dữ liệu + tên cột.
+ * @param {Array} rows       toàn bộ values của sheet
+ * @param {number} headerRow index (0-based) của dòng header
+ * @param {object|null} apiTable  Table metadata từ Sheets API (nếu có)
+ */
+function buildTable(rows, headerRow, apiTable) {
+  const range = apiTable ? apiTable.range : null;
+  const endRow = range ? Math.min(range.endRowIndex, rows.length) : rows.length;
+  const colProps = apiTable ? (apiTable.columnProperties || []) : [];
+  const startCol = range ? (range.startColumnIndex || 0) : 0;
+
+  const columnName = (i) => {
+    const p = colProps.find(c => (c.columnIndex || 0) === i);
+    if (p && p.columnName) return normalizeCell(p.columnName);
+    return normalizeCell((rows[headerRow] || [])[i]);
+  };
+
+  // Quét các dòng dữ liệu
+  let last = headerRow;
+  let lastDated = headerRow;
+  let dataCount = 0;
+  let dateCount = 0;
+  let hasAnh = false;
+  let hasQuy = false;
+
+  for (let j = headerRow + 1; j < endRow; j++) {
+    const row = rows[j] || [];
+    const row10 = row.slice(0, 10); // chỉ xét vùng chính A–J
+    const txt = row10.map(normalizeCell).join(' | ').replace(/\|/g, '').trim();
+    if (txt === '') break;
+    if (isTableHeaderRow(row10)) break;
+    if (isTotalRow(row10)) break;
+
+    last = j;
+    dataCount++;
+    if (isDateCell(row[0])) { dateCount++; lastDated = j; }
+    if (isAmountCell(row[2])) hasAnh = true;
+    if (isAmountCell(row[3])) hasQuy = true;
+  }
+
+  // Bảng có >=50% dòng ghi ngày → dòng cuối là dòng cuối có ngày
+  const useDated = dataCount > 0 && (dateCount / dataCount) >= 0.5;
+  let lastDataRow = useDated ? lastDated : last;
+
+  // Nếu dòng cuối cùng của Table là dòng footer (không có ngày) → chèn TRƯỚC nó
+  if (range) {
+    const footerIdx = endRow - 1;
+    const footerRow = rows[footerIdx] || [];
+    const footerEmpty = footerRow.map(normalizeCell).join('').trim() === '';
+    const footerHasDate = isDateCell(footerRow[0]);
+    if (!footerEmpty && !footerHasDate && lastDataRow >= footerIdx) {
+      lastDataRow = footerIdx - 1;
+    }
+  }
+
+  // Tên cột
+  const colCount = range
+    ? (range.endColumnIndex - startCol)
+    : Math.max(10, (rows[headerRow] || []).length);
+
+  const names = [];
+  for (let i = 0; i < colCount; i++) names.push(columnName(i));
+
+  const idxOf = (kw) => names.findIndex(n => n.includes(kw));
+
+  const dateCol = Math.max(0, names.findIndex(n => n === 'ngày' || n === 'tháng'));
+  const emCol = idxOf('em trả');
+  const anhCol = idxOf('anh trả');
+  const noteCol = Math.max(0, idxOf('ghi chú'));
+
+  // Loại bảng
+  let kind = 'generic';
+  if (names.some(n => n.includes('thu nhập'))) kind = 'income';
+  else if (emCol >= 0 || anhCol >= 0) kind = 'expense';
+  else if (hasAnh) kind = 'expense';
+  else if (hasQuy) kind = 'fund';
+
+  const label = apiTable && apiTable.name
+    ? apiTable.name
+    : (kind === 'income' ? 'Thu nhập'
+      : kind === 'expense' ? 'Chi phí'
+        : `Bảng dòng ${headerRow + 1}`);
+
+  return {
+    key: String(headerRow),
+    headerRow,
+    lastDataRow,
+    kind,
+    label,
+    isTable: !!apiTable,
+    dateCol,
+    emCol: emCol >= 0 ? emCol : 1,
+    anhCol: anhCol >= 0 ? anhCol : 2,
+    hasEmCol: emCol >= 0,
+    hasAnhCol: anhCol >= 0,
+    noteCol: noteCol || 5,
+    columnNames: names,
+    rows: Math.max(0, lastDataRow - headerRow)
+  };
+}
+
+/**
+ * Dò tất cả các bảng trong sheet.
+ * Ưu tiên Table do Google Sheets quản lý (có tên), sau đó tới các khối tự nhận diện.
+ */
+function detectTables(rows, apiTables = []) {
+  const tables = [];
+  const inApiRange = (i) => apiTables.some(t =>
+    t.range && i >= t.range.startRowIndex && i < t.range.endRowIndex);
+
+  // 1) Các Table thật (có tên hiển thị trong sheet)
+  for (const at of apiTables) {
+    if (!at.range) continue;
+    if ((at.range.startColumnIndex || 0) > 9) continue; // bảng nằm ngoài vùng A–J
+    const headerRow = at.range.startRowIndex;
+    if (!rows[headerRow]) continue;
+    tables.push(buildTable(rows, headerRow, at));
+  }
+
+  // 2) Khối dữ liệu không thuộc Table nào (chỉ xét cột A–J)
+  for (let i = 0; i < rows.length; i++) {
+    if (inApiRange(i)) continue;
+    const row = (rows[i] || []).slice(0, 10);
+    if (!isTableHeaderRow(row)) continue;
+    tables.push(buildTable(rows, i, null));
+  }
+
+  tables.sort((a, b) => a.headerRow - b.headerRow);
+
+  // Nhãn: thêm số dòng nếu trùng tên
+  const used = {};
+  for (const t of tables) {
+    let label = t.label;
+    used[label] = (used[label] || 0) + 1;
+    if (used[label] > 1) label += ` — dòng ${t.headerRow + 1}`;
+    t.label = `${label} (${t.rows} dòng)`;
+  }
+
+  return tables;
+}
+
+/** Số cột → chữ cái (A, B, ..., Z, AA, AB...) */
+function colLetter(n) {
+  let s = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s || 'A';
+}
+
+/** Giờ hiện tại "14:35" */
+function getTimeVN() {
+  const t = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${p(t.getHours())}:${p(t.getMinutes())}`;
+}
+
+/** Hôm nay "3/12/2026" */
+function getTodayVN() {
+  const t = new Date();
+  return `${t.getDate()}/${t.getMonth() + 1}/${t.getFullYear()}`;
+}
+
+/** Ngày + giờ: "3/12/2026 14:35" */
+function getNowVN() {
+  return `${getTodayVN()} ${getTimeVN()}`;
+}
+
+/** Thêm giờ vào chuỗi ngày nếu chưa có */
+function withTime(dateStr) {
+  if (!dateStr) return getNowVN();
+  if (/\d{1,2}:\d{2}/.test(dateStr)) return dateStr;
+  return `${dateStr} ${getTimeVN()}`;
+}
+
+/** Serial number của Google Sheets → "3/12/2026 14:04" */
+function serialToVN(serial) {
+  const days = Math.floor(serial);
+  const frac = serial - days;
+  const base = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
+  let hh = Math.floor(frac * 24);
+  let mm = Math.round((frac * 24 - hh) * 60);
+  if (mm === 60) { mm = 0; hh = (hh + 1) % 24; }
+  const p = n => String(n).padStart(2, '0');
+  return `${base.getUTCDate()}/${base.getUTCMonth() + 1}/${base.getUTCFullYear()} ${p(hh)}:${p(mm)}`;
+}
+
+/** Dựng mảng giá trị để ghi vào một bảng */
+function buildRowValues(table, data) {
+  const { date, amount, payer, note } = data;
+  const row = [];
+  const put = (i, v) => {
+    while (row.length < i) row.push('');
+    row[i] = v;
+  };
+
+  put(table.dateCol || 0, withTime(date));
+
+  if (table.kind === 'expense') {
+    const isEm = payer === 'em';
+    const hasCol = isEm ? table.hasEmCol : table.hasAnhCol;
+    if (!hasCol) {
+      throw new Error(
+        `Bảng "${table.label}" không có cột "${isEm ? 'em trả' : 'anh trả'}". ` +
+        'Hãy chọn bảng khác.'
+      );
+    }
+    put(table.emCol, isEm ? formatVND(amount) : '');
+    put(table.anhCol, isEm ? '' : formatVND(amount));
+    // Cột "Đã phê duyệt" để TRỐNG — người dùng tự duyệt sau
+    put(table.noteCol, note || '');
+  } else {
+    // income / fund / generic: số tiền ở cột thứ 2, ghi chú ở cột ghi chú
+    put(1, formatVND(amount));
+    put(table.noteCol, note || '');
+  }
+
+  while (row.length > 0 && row[row.length - 1] === '') row.pop();
+  return row;
+}
+
+// ---------- Chèn 1 dòng vào cuối một bảng ----------
+async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
+  const insertAt = table.lastDataRow + 1;
+
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId: SPREADSHEET_ID,
     requestBody: {
       requests: [{
         insertDimension: {
           range: {
-            sheetId: SHEET_GID,
+            sheetId: gid,
             dimension: 'ROWS',
             startIndex: insertAt,
             endIndex: insertAt + 1
@@ -182,9 +405,8 @@ async function insertRowInBlock(sheets, sheetTitle, blockKey, rowValues) {
     }
   });
 
-  // Ghi giá trị vào dòng vừa chèn (1-based)
   const rowNumber = insertAt + 1;
-  const lastCol = String.fromCharCode(64 + rowValues.length); // A..Z
+  const lastCol = colLetter(rowValues.length);
   await sheets.spreadsheets.values.update({
     spreadsheetId: SPREADSHEET_ID,
     range: `'${sheetTitle}'!A${rowNumber}:${lastCol}${rowNumber}`,
@@ -192,51 +414,133 @@ async function insertRowInBlock(sheets, sheetTitle, blockKey, rowValues) {
     requestBody: { values: [rowValues] }
   });
 
-  return { insertedRow: rowNumber, blockKey, headerRow: headerRow + 1 };
+  // Nếu ô ngày có giờ → đặt định dạng hiển thị ngày + giờ cho ô đó
+  const dateIdx = table.dateCol || 0;
+  if (/\d{1,2}:\d{2}/.test(String(rowValues[dateIdx] || ''))) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: {
+        requests: [{
+          repeatCell: {
+            range: {
+              sheetId: gid,
+              startRowIndex: insertAt,
+              endRowIndex: insertAt + 1,
+              startColumnIndex: dateIdx,
+              endColumnIndex: dateIdx + 1
+            },
+            cell: {
+              userEnteredFormat: {
+                numberFormat: { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' }
+              }
+            },
+            fields: 'userEnteredFormat.numberFormat'
+          }
+        }]
+      }
+    });
+  }
+
+  return { insertedRow: rowNumber, tableKey: table.key, label: table.label, values: rowValues };
 }
 
 // ---------- Helpers ----------
-function ensureAuthenticated(req, res, next) {
-  if (req.isAuthenticated()) return next();
-  res.redirect('/');
-}
-
-function getTodayVN() {
-  const t = new Date();
-  return `${t.getDate()}/${t.getMonth() + 1}/${t.getFullYear()}`;
-}
-
 /** Format số → "50.000 đ" (kiểu VN) */
 function formatVND(num) {
   if (!num && num !== 0) return '';
   return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
 }
 
+/** Lấy các IP LAN để mở app từ điện thoại */
+function lanAddresses() {
+  const out = [];
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) out.push(net.address);
+    }
+  }
+  return out;
+}
+
 // ---------- Routes ----------
 
 app.get('/', (req, res) => {
-  if (req.isAuthenticated()) return res.redirect('/dashboard');
-  res.render('login', { title: 'Voice Expense Tracker' });
+  res.render('welcome', { title: 'Voice Expense Tracker' });
 });
 
-app.get('/dashboard', ensureAuthenticated, async (req, res) => {
+app.get('/dashboard', async (req, res) => {
   let recent = [];
-  let sheetTitle = 'Du Lịch';
+  let sheetTitle = '—';
   let warning = null;
+  let sheetList = [];
+  let tables = [];
+  let currentSheetId = Number(req.query.sheetId) || SHEET_GID;
+  let currentTableKey = req.query.tableKey || null;
+  let historyCols = [];
+  let headerRowValues = [];
+
   try {
-    const sheets = getSheetsClient(req.user);
-    sheetTitle = await resolveSheetTitle(sheets);
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    sheetList = meta.map(m => ({ sheetId: m.sheetId, title: m.title, index: m.index }));
+
+    if (meta.length > 0 && !meta.some(m => m.sheetId === currentSheetId)) {
+      currentSheetId = meta.some(m => m.sheetId === SHEET_GID) ? SHEET_GID : meta[0].sheetId;
+    }
+
+    const current = meta.find(m => m.sheetId === currentSheetId) || meta[0];
+    sheetTitle = current.title;
+
     const rows = await readAllValues(sheets, sheetTitle);
-    // Lấy các dòng dữ liệu của bảng chi phí
-    try {
-      const { headerRow, lastDataRow } = findBlock(rows, 'expense_detail');
-      for (let i = lastDataRow; i > headerRow && recent.length < 15; i--) {
-        if ((rows[i] || []).some(c => String(c).trim() !== '')) {
-          recent.push(rows[i]);
+    tables = detectTables(rows, current.tables || []);
+
+    if (tables.length === 0) {
+      warning = `Không nhận ra bảng nào trong sheet "${sheetTitle}".`;
+    } else {
+      let table = tables.find(t => t.key === String(currentTableKey));
+      if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
+      currentTableKey = table.key;
+      headerRowValues = rows[table.headerRow] || [];
+
+      // Cột hiển thị: chỉ cột có tiêu đề thật, ẩn cột "Đã phê duyệt" (để trống chờ duyệt)
+      const cols = [];
+      const maxCol = Math.min(table.columnNames.length, 10);
+      for (let i = 0; i < maxCol; i++) {
+        const label = String(headerRowValues[i] || table.columnNames[i] || '').trim();
+        if (!label) continue;
+        if (normalizeCell(label).includes('phê duyệt')) continue;
+        cols.push({ i, label });
+      }
+      if (cols.length === 0) {
+        for (let i = 0; i < 6; i++) cols.push({ i, label: `Cột ${colLetter(i + 1)}` });
+      }
+      historyCols = cols;
+
+      // Hiển thị ngày + giờ: đọc giá trị thô của cột ngày để lấy phần giờ
+      const dateTimes = {};
+      try {
+        const dc = colLetter((table.dateCol || 0) + 1);
+        const raw = await sheets.spreadsheets.values.get({
+          spreadsheetId: SPREADSHEET_ID,
+          range: `'${sheetTitle}'!${dc}1:${dc}300`,
+          valueRenderOption: 'UNFORMATTED_VALUE'
+        });
+        (raw.data.values || []).forEach((r, i) => {
+          const v = r && r[0];
+          if (typeof v === 'number' && v % 1 !== 0) dateTimes[i] = serialToVN(v);
+        });
+      } catch (e) {
+        // không có giờ cũng không sao
+      }
+
+      for (let i = table.lastDataRow; i > table.headerRow && recent.length < 15; i--) {
+        const row = (rows[i] || []).slice();
+        if (row.some(c => String(c).trim() !== '')) {
+          if (dateTimes[i]) row[table.dateCol || 0] = dateTimes[i];
+          recent.push(row);
         }
       }
-    } catch (e) {
-      warning = e.message;
     }
   } catch (err) {
     console.error('Dashboard error:', err.message);
@@ -244,77 +548,78 @@ app.get('/dashboard', ensureAuthenticated, async (req, res) => {
   }
 
   res.render('dashboard', {
-    user: req.user,
     title: 'Dashboard',
     sheetTitle,
+    sheetList,
+    currentSheetId,
+    tables,
+    currentTableKey,
+    historyCols,
     recent,
     warning
   });
 });
 
-// ---------- Auth ----------
-app.get('/auth/google',
-  passport.authenticate('google', {
-    scope: SCOPES,
-    accessType: 'offline',
-    prompt: 'consent'
-  })
-);
+// ---------- API: danh sách tab ----------
+app.get('/api/sheets', async (req, res) => {
+  try {
+    const sheets = getSheetsClient();
+    res.json({ sheets: await listSheets(sheets), defaultSheetId: SHEET_GID });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
-app.get('/auth/google/callback',
-  passport.authenticate('google', { failureRedirect: '/' }),
-  (req, res) => res.redirect('/dashboard')
-);
-
-app.get('/logout', (req, res) => {
-  req.logout(() => {
-    req.session.destroy(() => res.redirect('/'));
-  });
+// ---------- API: danh sách bảng trong 1 tab ----------
+app.get('/api/tables', async (req, res) => {
+  try {
+    const gid = Number(req.query.sheetId) || SHEET_GID;
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const rows = await readAllValues(sheets, current.title);
+    res.json({ sheetTitle: current.title, tables: detectTables(rows, current.tables || []) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ---------- API: ghi vào sheet ----------
-app.post('/api/submit-expense', ensureAuthenticated, async (req, res) => {
+app.post('/api/submit-expense', async (req, res) => {
   try {
-    const { date, category, amount, payer, note, tab } = req.body;
+    const { date, category, amount, payer, note, sheetId, tableKey } = req.body;
     const amountNum = Number(amount) || 0;
 
     if (!amountNum && !category && !note) {
       return res.status(400).json({ error: 'Thiếu dữ liệu cần điền!' });
     }
 
-    const sheets = getSheetsClient(req.user);
-    const sheetTitle = await resolveSheetTitle(sheets);
+    const gid = Number(sheetId) > 0 ? Number(sheetId) : SHEET_GID;
 
-    let rowValues;
-    let blockKey;
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const rows = await readAllValues(sheets, current.title);
+    const tables = detectTables(rows, current.tables || []);
 
-    if (tab === 'income_tracking') {
-      blockKey = 'income_tracking';
-      // Tháng | Thu nhập thực tế | Dự kiến | Chênh lệch | Tiền quỹ | Trạng thái | Ghi chú
-      rowValues = [
-        date || getTodayVN(),
-        formatVND(amountNum),
-        '',
-        '',
-        '',
-        '',
-        note || category || ''
-      ];
-    } else {
-      blockKey = 'expense_detail';
-      // NGÀY | Chi phí (em trả) | Chi phí (anh trả) | Tiền ứng (quỹ) | Đã phê duyệt | Ghi chú
-      rowValues = [
-        date || getTodayVN(),
-        payer === 'em' ? formatVND(amountNum) : '',
-        payer === 'anh' ? formatVND(amountNum) : '',
-        '',
-        payer === 'em' ? 'Em' : 'Anh',
-        note || category || ''
-      ];
+    if (tables.length === 0) {
+      return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });
     }
 
-    const result = await insertRowInBlock(sheets, sheetTitle, blockKey, rowValues);
-    res.json({ success: true, ...result, values: rowValues });
+    let table = tables.find(t => t.key === String(tableKey));
+    if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
+
+    let rowValues;
+    try {
+      rowValues = buildRowValues(table, {
+        date, amount: amountNum, payer, note: note || category
+      });
+    } catch (e) {
+      return res.status(400).json({ error: e.message });
+    }
+
+    const result = await insertRowInTable(sheets, current.title, gid, table, rowValues);
+    res.json({ success: true, sheetTitle: current.title, ...result });
   } catch (err) {
     console.error('Submit error:', err);
     res.status(500).json({ error: 'Lỗi khi ghi vào Google Sheet!', detail: err.message });
@@ -322,26 +627,68 @@ app.post('/api/submit-expense', ensureAuthenticated, async (req, res) => {
 });
 
 // ---------- API: đọc lịch sử ----------
-app.get('/api/history/:tab', ensureAuthenticated, async (req, res) => {
+app.get('/api/history/:tableKey', async (req, res) => {
   try {
-    const sheets = getSheetsClient(req.user);
-    const sheetTitle = await resolveSheetTitle(sheets);
-    const rows = await readAllValues(sheets, sheetTitle);
-    const blockKey = req.params.tab === 'income_tracking' ? 'income_tracking' : 'expense_detail';
-    const { headerRow, lastDataRow } = findBlock(rows, blockKey);
+    const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const rows = await readAllValues(sheets, current.title);
+    const tables = detectTables(rows, current.tables || []);
+    const table = tables.find(t => t.key === req.params.tableKey);
+    if (!table) return res.status(404).json({ error: 'Không tìm thấy bảng ' + req.params.tableKey });
+
     const data = [];
-    for (let i = lastDataRow; i > headerRow; i--) {
-      data.push(rows[i]);
-    }
-    res.json({ rows: data, sheetTitle });
+    for (let i = table.lastDataRow; i > table.headerRow; i--) data.push(rows[i] || []);
+    res.json({ sheetTitle: current.title, table, rows: data });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
 // ---------- Start ----------
-app.listen(PORT, () => {
-  console.log(`\n🎤 Voice Expense Tracker chạy tại: ${BASE_URL}`);
-  console.log(`📊 Spreadsheet: ${SPREADSHEET_ID} (gid ${SHEET_GID})`);
-  console.log(`🔑 OAuth callback: ${CALLBACK_URL}\n`);
-});
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    const email = getServiceAccountEmail();
+    const ips = lanAddresses();
+
+    console.log(`\n🎤 Voice Expense Tracker đang chạy`);
+    console.log(`   Máy tính : http://localhost:${PORT}`);
+    if (ips.length > 0) {
+      ips.forEach(ip => console.log(`   Điện thoại (cùng WiFi): http://${ip}:${PORT}`));
+      console.log(`   ⚠️  Micro trên điện thoại cần HTTPS — dùng nút "Gõ tay" hoặc tunnel HTTPS`);
+    }
+    console.log(`\n📊 Spreadsheet: ${SPREADSHEET_ID} (gid ${SHEET_GID})`);
+    if (email) {
+      console.log(`🔐 Service Account: ${email}`);
+      console.log(`   → Nhớ share Google Sheet cho email này (quyền Editor)\n`);
+    } else {
+      console.log(`⚠️  Chưa có credentials.json → app vẫn mở được nhưng chưa ghi được vào Sheet`);
+      console.log(`   → Xem SERVICE-ACCOUNT-SETUP.md để cấu hình\n`);
+    }
+  });
+}
+
+module.exports = {
+  app,
+  detectTables,
+  buildTable,
+  buildRowValues,
+  insertRowInTable,
+  readAllValues,
+  resolveSheetTitle,
+  listSheets,
+  getSpreadsheetMeta,
+  getSheetsClient,
+  colLetter,
+  formatVND,
+  getTodayVN,
+  getNowVN,
+  withTime,
+  normalizeCell,
+  isDateCell,
+  isAmountCell,
+  isHeaderRemnant,
+  isTotalRow,
+  isTableHeaderRow
+};

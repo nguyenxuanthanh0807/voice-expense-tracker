@@ -1,0 +1,12 @@
+# Không đưa lên host những file này
+credentials.json
+.env
+.env.local
+token.json
+node_modules
+scripts
+cycles
+Academy
+skills
+.opencode
+*.log
