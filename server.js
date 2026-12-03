@@ -368,6 +368,9 @@ function buildRowValues(table, data) {
 
   put(table.dateCol || 0, withTime(date));
 
+  // Số tiền phải ghi dạng SỐ (không phải "50.000 đ") để SUM/định dạng tiền tệ hoạt động
+  const value = Number(amount) || 0;
+
   if (table.kind === 'expense') {
     const isEm = payer === 'em';
     const hasCol = isEm ? table.hasEmCol : table.hasAnhCol;
@@ -377,13 +380,13 @@ function buildRowValues(table, data) {
         'Hãy chọn bảng khác.'
       );
     }
-    put(table.emCol, isEm ? formatVND(amount) : '');
-    put(table.anhCol, isEm ? '' : formatVND(amount));
+    put(table.emCol, isEm ? value : '');
+    put(table.anhCol, isEm ? '' : value);
     // Cột "Đã phê duyệt" để TRỐNG — người dùng tự duyệt sau
     put(table.noteCol, note || '');
   } else {
     // income / fund / generic: số tiền ở cột thứ 2, ghi chú ở cột ghi chú
-    put(1, formatVND(amount));
+    put(1, value);
     put(table.noteCol, note || '');
   }
 
