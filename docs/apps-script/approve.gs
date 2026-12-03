@@ -2,29 +2,27 @@
  * =====================================================
  * TỰ ĐỘNG ĐIỀN SỐ TIỀN KHI PHÊ DUYỆT
  * =====================================================
- * Khi bạn chọn "Em" hoặc "Anh" ở cột "Đã phê duyệt",
- * script sẽ đọc số tiền từ cột "Ghi chú" và ghi vào
- * cột "Chi phí (em trả)" hoặc "Chi phí (anh trả)".
+ * Bảng có các cột:
+ *   "Tiền chi"              → số tiền app ghi vào
+ *   "Ghi chú" / "Nội dung"  → mô tả app ghi vào
+ *   "Đã phê duyệt"          → bạn chọn Anh / Em
+ *   "Chi phí (em trả)" / "Chi phí (anh trả)" → script điền tiền vào đây
  *
- * CÀI ĐẶT (1 lần):
- *   1. Mở Google Sheet → menu Tiện ích mở rộng (Extensions) → Apps Script
- *   2. Xoá code mẫu, dán toàn bộ file này vào
- *   3. Bấm Lưu (Ctrl+S), đặt tên "Phe duyet chi phi"
- *   4. Quay lại Sheet và thử: chọn Anh/Em ở cột Đã phê duyệt
+ * Khi chọn Anh/Em:
+ *   1. Lấy số tiền ở cột "Tiền chi" (trống thì tách từ mô tả)
+ *   2. Điền vào cột em trả / anh trả
+ *   3. Xoá ô "Tiền chi" để không bị tính 2 lần
  *
- * LƯU Ý:
- *   - Chỉ điền khi ô tiền đích đang trống (hoặc đang là "xx đ")
- *   - Không ghi đè số tiền bạn đã nhập tay
- *   - Nếu ghi chú không có số tiền thì bỏ qua
+ * CÀI: Extensions → Apps Script → dán toàn bộ → Ctrl+S
  * =====================================================
  */
 
-/** Có dấu hiệu số âm không? ("-50k", "âm 50 nghìn", "trừ 15.000") */
+/** Có dấu hiệu số âm? ("-50k", "âm 50 nghìn", "trừ 15.000") */
 function isNegativeText(s) {
   return /(^|\s)[-−–]\s*\d/.test(s) || /(^|\s)(âm|trừ)(?=\s|$|\d)/.test(s);
 }
 
-/** Tách số tiền từ chuỗi ghi chú. VD: "cơm 15k" → 15000, "Bánh -15.000" → -15000 */
+/** Tách số tiền từ chuỗi. "Bánh -15.000" → -15000 */
 function parseAmountFromText(text) {
   if (!text) return 0;
   const s = String(text).toLowerCase().replace(/\u00a0/g, ' ');
@@ -68,7 +66,7 @@ function isEmptyValue(v) {
   return s === '' || /^x+$/.test(s);
 }
 
-/** Tìm dòng header phía trên bằng từ khoá trong cùng cột */
+/** Tìm dòng header phía trên (cùng cột) có chứa từ khoá */
 function findHeaderRowWith(sheet, row, col, keyword) {
   const stop = Math.max(1, row - 60);
   for (let r = row - 1; r >= stop; r--) {
@@ -78,19 +76,18 @@ function findHeaderRowWith(sheet, row, col, keyword) {
   return 0;
 }
 
-/** Tìm cột trong dòng header có tiêu đề chứa keyword */
-function findColInHeader(sheet, headerRow, keyword) {
-  for (let c = 1; c <= 12; c++) {
+/** Tìm cột trong dòng header có tiêu đề chứa 1 trong các từ khoá */
+function findColInHeader(sheet, headerRow, keywords) {
+  const list = Array.isArray(keywords) ? keywords : [keywords];
+  for (let c = 1; c <= 15; c++) {
     const v = String(sheet.getRange(headerRow, c).getValue() || '').toLowerCase();
-    if (v.indexOf(keyword) !== -1) return c;
+    for (let i = 0; i < list.length; i++) {
+      if (v.indexOf(list[i]) !== -1) return c;
+    }
   }
   return 0;
 }
 
-/**
- * Trigger chạy mỗi khi có người sửa Sheet.
- * e.range là vùng vừa sửa.
- */
 function onEdit(e) {
   try {
     if (!e || !e.range) return;
@@ -105,39 +102,65 @@ function onEdit(e) {
     const headerRow = findHeaderRowWith(sheet, firstRow, col, 'phê duyệt');
     if (!headerRow) return;
 
-    const noteCol = findColInHeader(sheet, headerRow, 'ghi chú');
-    const emCol = findColInHeader(sheet, headerRow, 'em trả');
-    const anhCol = findColInHeader(sheet, headerRow, 'anh trả');
-    if (!noteCol || (!emCol && !anhCol)) return;
+    const descCol = findColInHeader(sheet, headerRow, ['nội dung', 'ghi chú']);
+    const emCol = findColInHeader(sheet, headerRow, ['em trả']);
+    const anhCol = findColInHeader(sheet, headerRow, ['anh trả']);
+    const chiCol = findColInHeader(sheet, headerRow, ['tiền chi']);
+
+    if (!emCol && !anhCol) return;
 
     for (let row = firstRow; row <= lastRow; row++) {
       const val = String(sheet.getRange(row, col).getValue() || '').trim().toLowerCase();
       if (val !== 'em' && val !== 'anh') continue;
 
-      const note = String(sheet.getRange(row, noteCol).getValue() || '');
-      const amount = parseAmountFromText(note);
-      if (!amount) continue;
-
       const targetCol = val === 'em' ? emCol : anhCol;
       if (!targetCol) continue; // bảng không có cột cho người này
 
-      const otherCol = val === 'em' ? anhCol : emCol;
+      // Lấy số tiền: ưu tiên cột "Tiền chi", sau đó tách từ mô tả
+      let amount = 0;
 
+      if (chiCol) {
+        const raw = sheet.getRange(row, chiCol).getValue();
+        if (typeof raw === 'number' && raw !== 0) {
+          amount = raw;
+        } else if (!isEmptyValue(raw)) {
+          const parsed = parseAmountFromText(String(raw));
+          if (parsed) amount = parsed;
+        }
+      }
+
+      if (!amount && descCol) {
+        amount = parseAmountFromText(String(sheet.getRange(row, descCol).getValue() || ''));
+      }
+
+      // Không tìm thấy ở đâu → lấy số đang nằm ở cột em/anh (trường hợp đổi người trả)
+      if (!amount) {
+        const emVal = emCol ? sheet.getRange(row, emCol).getValue() : '';
+        const anhVal = anhCol ? sheet.getRange(row, anhCol).getValue() : '';
+        if (typeof emVal === 'number' && emVal !== 0) amount = emVal;
+        else if (typeof anhVal === 'number' && anhVal !== 0) amount = anhVal;
+      }
+
+      if (!amount) continue;
+
+      const otherCol = val === 'em' ? anhCol : emCol;
       const targetVal = sheet.getRange(row, targetCol).getValue();
       const otherVal = otherCol ? sheet.getRange(row, otherCol).getValue() : '';
 
-      // Ô đích phải đang trống
-      if (!isEmptyValue(targetVal)) continue;
-
-      // Ô còn lại phải trống, hoặc đang chứa đúng số tiền này (do script điền trước đó)
+      const targetIsSame = !isEmptyValue(targetVal) && Number(targetVal) === amount;
       const otherIsSame = !isEmptyValue(otherVal) && Number(otherVal) === amount;
+
+      // Ô đích đang có số khác → không ghi đè
+      if (!isEmptyValue(targetVal) && !targetIsSame) continue;
+
+      // Ô còn lại đang có số khác → không đụng
       if (!isEmptyValue(otherVal) && !otherIsSame) continue;
 
-      sheet.getRange(row, targetCol).setValue(amount);
+      if (!targetIsSame) sheet.getRange(row, targetCol).setValue(amount);
       if (otherIsSame && otherCol) sheet.getRange(row, otherCol).clearContent();
+      if (chiCol) sheet.getRange(row, chiCol).clearContent(); // tránh tính 2 lần
     }
   } catch (err) {
-    // Không làm gián đoạn thao tác của người dùng
     console.error('onEdit error: ' + err);
   }
 }

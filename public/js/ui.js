@@ -71,6 +71,9 @@ async function submitToSheet() {
     }
 
     showToast(`✅ Đã ghi vào "${result.label || 'Sheet'}" — dòng ${result.insertedRow}`, 'ok');
+    if (result.warning) {
+      setTimeout(() => showToast('⚠️ ' + result.warning, 'err'), 1500);
+    }
 
     const added = appendHistoryRow(result);
     showUndo(result);

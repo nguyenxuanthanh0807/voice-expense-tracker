@@ -50,7 +50,16 @@ Ví dụ ghi chú được hiểu đúng:
 - Chỉ điền khi ô tiền đích **đang trống** (hoặc đang là `xx đ`) → **không ghi đè** số bạn đã nhập tay
 - Nếu bạn đổi từ `Em` sang `Anh`, script chuyển số tiền sang cột kia và xoá cột cũ
 - Ô còn lại đang có số khác → script **bỏ qua**, không làm mất dữ liệu
+- Sau khi điền, script **xoá ô `Tiền chi`** để không bị tính 2 lần
 - Chỉ áp dụng cho bảng có cột `Đã phê duyệt` + `Chi phí (em trả)` + `Chi phí (anh trả)`
+
+## ⚠️ Bắt buộc: cột `Tiền chi` phải là kiểu số
+
+Nếu cột `Tiền chi` đang để kiểu **TEXT**, Google sẽ lưu số tiền thành chuỗi → **không cộng được**.
+
+Sửa: bấm vào tiêu đề cột `Tiền chi` → **Change type** → **Currency** (hoặc Number).
+
+App sẽ cảnh báo ngay trên màn hình nếu phát hiện cột này là TEXT.
 
 ## Kiểm tra nhanh
 

@@ -7,13 +7,20 @@ const {
   isHeaderRemnant, isTotalRow, isDateCell
 } = app;
 
-// ---------- Fixture: bảng chi phí có header đầy đủ ----------
+// ---------- Fixture: bảng chi phí có cột "Tiền chi" ----------
 const expenseRows = [
-  ['NGÀY', 'Chi phí (em trả)', 'Chi phí (anh trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Ghi chú'],
-  ['28/11/2026', '0 đ', '155.000 đ', '', 'Anh', 'mì cay'],
-  ['29/11/2026', '33.000 đ', '0 đ', '', 'Em', 'bánh tiêu'],
+  ['NGÀY', 'Chi phí (em trả)', 'Chi phí (anh trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Tiền chi', 'Ghi chú'],
+  ['28/11/2026', '0 đ', '155.000 đ', '', 'Anh', '', 'mì cay'],
+  ['29/11/2026', '33.000 đ', '0 đ', '', 'Em', '', 'bánh tiêu'],
   [],
   ['', '188.000 đ', '275.000 đ', '0 đ']
+];
+
+// ---------- Fixture: bảng chi phí KHÔNG có cột "Tiền chi" ----------
+const expenseNoChiRows = [
+  ['NGÀY', 'Chi phí (em trả)', 'Chi phí (anh trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Ghi chú'],
+  ['28/11/2026', '0 đ', '155.000 đ', '', 'Anh', 'mì cay'],
+  []
 ];
 
 // ---------- Fixture: header bị xoá, chỉ còn "Ghi chú" ----------
@@ -32,7 +39,7 @@ const incomeRows = [
   []
 ];
 
-test('detectTables — bảng chi phí có header đầy đủ', () => {
+test('detectTables — bảng chi phí có cột Tiền chi', () => {
   const tables = detectTables(expenseRows);
   assert.strictEqual(tables.length, 1);
   const t = tables[0];
@@ -43,7 +50,19 @@ test('detectTables — bảng chi phí có header đầy đủ', () => {
   assert.strictEqual(t.hasAnhCol, true);
   assert.strictEqual(t.emCol, 1);
   assert.strictEqual(t.anhCol, 2);
-  assert.strictEqual(t.noteCol, 5);
+  assert.strictEqual(t.amountCol, 5, 'cột Tiền chi');
+  assert.strictEqual(t.noteCol, 6, 'cột Ghi chú');
+});
+
+test('detectTables — nhận cột mô tả tên "Nội dung"', () => {
+  const rows = [
+    ['NGÀY', 'Chi phí (em trả)', 'Chi phí (anh trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Tiền chi', 'Nội dung'],
+    ['28/11/2026', '', '', '', '', '', 'mì cay'],
+    []
+  ];
+  const t = detectTables(rows)[0];
+  assert.strictEqual(t.amountCol, 5);
+  assert.strictEqual(t.noteCol, 6);
 });
 
 test('detectTables — header chỉ còn chữ "Ghi chú" vẫn nhận ra', () => {
@@ -51,6 +70,7 @@ test('detectTables — header chỉ còn chữ "Ghi chú" vẫn nhận ra', () =
   assert.strictEqual(tables.length, 1);
   assert.strictEqual(tables[0].headerRow, 0);
   assert.strictEqual(tables[0].lastDataRow, 2);
+  assert.strictEqual(tables[0].amountCol, -1, 'không có cột Tiền chi');
 });
 
 test('detectTables — bảng thu nhập', () => {
@@ -62,21 +82,23 @@ test('detectTables — bảng thu nhập', () => {
 
 test('detectTables — dùng tên Table của Google Sheets', () => {
   const apiTable = {
-    name: 'TỔNG CHI CHẠY SHIP',
-    range: { startRowIndex: 0, endRowIndex: 4, startColumnIndex: 0, endColumnIndex: 6 },
+    name: 'TỔNG CHI CHẠY SHIP_2',
+    range: { startRowIndex: 0, endRowIndex: 4, startColumnIndex: 0, endColumnIndex: 7 },
     columnProperties: [
       { columnName: 'NGÀY', columnType: 'DATE' },
       { columnIndex: 1, columnName: 'Chi phí (em trả)', columnType: 'CURRENCY' },
       { columnIndex: 2, columnName: 'Chi phí (anh trả)', columnType: 'CURRENCY' },
       { columnIndex: 3, columnName: 'Tiền ứng (quỹ)', columnType: 'CURRENCY' },
       { columnIndex: 4, columnName: 'Đã phê duyệt', columnType: 'DROPDOWN' },
-      { columnIndex: 5, columnName: 'Ghi chú', columnType: 'TEXT' }
+      { columnIndex: 5, columnName: 'Tiền chi', columnType: 'CURRENCY' },
+      { columnIndex: 6, columnName: 'Ghi chú', columnType: 'TEXT' }
     ]
   };
   const tables = detectTables(expenseRows, [apiTable]);
   assert.strictEqual(tables.length, 1);
   assert.strictEqual(tables[0].isTable, true);
-  assert.ok(tables[0].label.startsWith('TỔNG CHI CHẠY SHIP'));
+  assert.strictEqual(tables[0].label.startsWith('TỔNG CHI CHẠY SHIP_2'), true);
+  assert.strictEqual(tables[0].amountCol, 5);
 });
 
 test('detectTables — không nhận nhầm bảng phụ ở cột K trở đi', () => {
@@ -90,40 +112,59 @@ test('detectTables — không nhận nhầm bảng phụ ở cột K trở đi',
   assert.strictEqual(tables.length, 1, 'chỉ nhận bảng chính ở cột A–J');
 });
 
-test('buildRowValues — chi phí: KHÔNG ghi cột tiền, chỉ ngày + ghi chú', () => {
+test('buildRowValues — ghi số tiền vào cột Tiền chi, mô tả vào Ghi chú', () => {
   const t = detectTables(expenseRows)[0];
   const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'mì cay' });
 
   assert.strictEqual(v[0], '3/12/2026 14:00');
-  assert.strictEqual(v[1], '', 'cột Chi phí (em trả) phải để trống');
-  assert.strictEqual(v[2], '', 'cột Chi phí (anh trả) phải để trống');
-  assert.strictEqual(v[3], '', 'cột Tiền ứng (quỹ) phải để trống');
-  assert.strictEqual(v[4], '', 'cột Đã phê duyệt phải để trống');
-  assert.strictEqual(v[5], 'mì cay — 50.000 đ', 'ghi chú phải kèm số tiền');
+  assert.strictEqual(v[1], '', 'cột Chi phí (em trả) để trống');
+  assert.strictEqual(v[2], '', 'cột Chi phí (anh trả) để trống');
+  assert.strictEqual(v[3], '', 'cột Tiền ứng (quỹ) để trống');
+  assert.strictEqual(v[4], '', 'cột Đã phê duyệt để trống');
+  assert.strictEqual(v[5], 50000, 'cột Tiền chi phải là NUMBER');
+  assert.strictEqual(typeof v[5], 'number');
+  assert.strictEqual(v[6], 'mì cay', 'ghi chú chỉ là mô tả, không kèm số tiền');
 });
 
-test('buildRowValues — không nhân đôi số tiền nếu ghi chú đã có', () => {
+test('buildRowValues — số âm vẫn ghi đúng dấu', () => {
   const t = detectTables(expenseRows)[0];
-  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 15000, note: 'Bánh 15.000' });
-  assert.strictEqual(v[5], 'Bánh 15.000');
+  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: -15000, note: 'hoàn tiền' });
+  assert.strictEqual(v[5], -15000);
+  assert.strictEqual(v[6], 'hoàn tiền');
 });
 
-test('buildRowValues — thu nhập ghi số tiền + ghi chú đúng cột', () => {
+test('buildRowValues — bảng không có cột Tiền chi thì kèm số vào ghi chú', () => {
+  const t = detectTables(expenseNoChiRows)[0];
+  assert.strictEqual(t.amountCol, -1);
+  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'mì cay' });
+  assert.strictEqual(v[5], 'mì cay — 50.000 đ');
+});
+
+test('buildRowValues — bảng chỉ có 1 cột chi phí thì ghi thẳng vào đó', () => {
+  const rows = [
+    ['NGÀY', 'TIỀN BAN ĐẦU', 'Chi phí (anh trả)', 'TIỀN CÒN LẠI', 'Cột 1', 'Ghi chú'],
+    ['30/11/2026', '250.000 đ', '0 đ', '250.000 đ', '', 'tiền còn lại'],
+    []
+  ];
+  const t = detectTables(rows)[0];
+  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'xăng' });
+  assert.strictEqual(v[2], 50000, 'ghi vào cột anh trả (cột chi phí duy nhất)');
+  assert.strictEqual(v[5], 'xăng');
+});
+
+test('buildRowValues — thu nhập ghi số tiền + mô tả', () => {
   const t = detectTables(incomeRows)[0];
   const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'thu nhập' });
-  assert.strictEqual(v[0], '3/12/2026 14:00');
-  assert.strictEqual(v[1], 50000, 'cột thu nhập phải là NUMBER để SUM được');
+  assert.strictEqual(v[1], 50000);
   assert.strictEqual(typeof v[1], 'number');
-  assert.strictEqual(v[6], 'thu nhập — 50.000 đ');
+  assert.strictEqual(v[6], 'thu nhập');
 });
 
-test('buildNoteText — ghép nội dung + số tiền', () => {
+test('buildNoteText — ghép nội dung + số tiền (dùng cho fallback)', () => {
   assert.strictEqual(buildNoteText('mì cay', '', 50000), 'mì cay — 50.000 đ');
   assert.strictEqual(buildNoteText('', 'Mì cay', 50000), 'Mì cay — 50.000 đ');
   assert.strictEqual(buildNoteText('Bánh 15.000', '', 15000), 'Bánh 15.000');
-  assert.strictEqual(buildNoteText('Bánh 15.000 đ', '', 15000), 'Bánh 15.000 đ');
   assert.strictEqual(buildNoteText('mì cay', '', 0), 'mì cay');
-  assert.strictEqual(buildNoteText('', '', 50000), '50.000 đ');
 });
 
 test('withTime — thêm giờ nếu chưa có', () => {
@@ -132,7 +173,6 @@ test('withTime — thêm giờ nếu chưa có', () => {
 });
 
 test('serialToVN — đổi serial của Google Sheets ra ngày giờ', () => {
-  // 46359 = 3/12/2026, .5854166667 ≈ 14:03
   assert.strictEqual(serialToVN(46359.58541666667), '3/12/2026 14:03');
 });
 

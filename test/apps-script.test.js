@@ -51,7 +51,9 @@ test('Apps Script — nhận diện ô trống (kể cả placeholder "xx đ")',
 // ---------- Mô phỏng Sheet (1-based) để test onEdit ----------
 const HEADER_ROW = 21;
 const DATA_ROW = 34;
-const COL = { date: 1, em: 2, anh: 3, quy: 4, approve: 5, note: 6 };
+
+// Bảng mới: NGÀY | em | anh | quỹ | Đã phê duyệt | Tiền chi | Ghi chú
+const COL = { date: 1, em: 2, anh: 3, quy: 4, approve: 5, chi: 6, note: 7 };
 
 function makeSheet(rows) {
   return {
@@ -78,23 +80,24 @@ function makeEvent(sheet, row, col) {
 
 function baseRows(overrides) {
   const rows = {
-    [HEADER_ROW]: ['', 'NGÀY', 'Chi phí (em trả)', 'Chi phí (anh trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Ghi chú'],
-    [DATA_ROW]: ['', '03/12/2026', 'xx đ', 'xx đ', 'xx đ', '', 'Bánh 15.000']
+    [HEADER_ROW]: ['', 'NGÀY', 'Chi phí (em trả)', 'Chi phí (anh trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Tiền chi', 'Ghi chú'],
+    [DATA_ROW]: ['', '03/12/2026', 'xx đ', 'xx đ', 'xx đ', '', 15000, 'Bánh mì']
   };
   return Object.assign(rows, overrides || {});
 }
 
-test('Apps Script — chọn Em thì điền số tiền vào cột em trả', () => {
+test('Apps Script — chọn Em: lấy tiền từ cột Tiền chi, điền cột em, xoá Tiền chi', () => {
   const rows = baseRows();
   const sheet = makeSheet(rows);
   rows[DATA_ROW][COL.approve] = 'Em';
   sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
 
-  assert.strictEqual(rows[DATA_ROW][COL.em], 15000, 'cột em trả phải được điền 15000');
+  assert.strictEqual(rows[DATA_ROW][COL.em], 15000, 'cột em trả phải được điền');
+  assert.strictEqual(rows[DATA_ROW][COL.chi], '', 'cột Tiền chi phải được xoá');
   assert.strictEqual(rows[DATA_ROW][COL.anh], 'xx đ', 'cột anh trả giữ nguyên');
 });
 
-test('Apps Script — chọn Anh thì điền vào cột anh trả', () => {
+test('Apps Script — chọn Anh: điền cột anh', () => {
   const rows = baseRows();
   const sheet = makeSheet(rows);
   rows[DATA_ROW][COL.approve] = 'Anh';
@@ -102,51 +105,74 @@ test('Apps Script — chọn Anh thì điền vào cột anh trả', () => {
 
   assert.strictEqual(rows[DATA_ROW][COL.anh], 15000);
   assert.strictEqual(rows[DATA_ROW][COL.em], 'xx đ');
+  assert.strictEqual(rows[DATA_ROW][COL.chi], '');
 });
 
-test('Apps Script — đổi Em sang Anh thì chuyển số tiền, không nhân đôi', () => {
+test('Apps Script — dòng cũ (tiền chỉ có trong ghi chú) vẫn xử lý được', () => {
+  const rows = baseRows();
+  rows[DATA_ROW][COL.chi] = '';            // cột Tiền chi trống
+  rows[DATA_ROW][COL.note] = 'Bánh 15.000'; // tiền nằm trong ghi chú
+  const sheet = makeSheet(rows);
+  rows[DATA_ROW][COL.approve] = 'Em';
+  sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
+
+  assert.strictEqual(rows[DATA_ROW][COL.em], 15000);
+});
+
+test('Apps Script — đổi Em sang Anh thì chuyển tiền, không nhân đôi', () => {
   const rows = baseRows();
   rows[DATA_ROW][COL.em] = 15000;
+  rows[DATA_ROW][COL.chi] = '';
   rows[DATA_ROW][COL.approve] = 'Em';
   const sheet = makeSheet(rows);
 
   rows[DATA_ROW][COL.approve] = 'Anh';
   sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
 
-  assert.strictEqual(rows[DATA_ROW][COL.anh], 15000, 'cột anh trả phải có 15000');
-  assert.strictEqual(rows[DATA_ROW][COL.em], '', 'cột em trả phải được xoá');
+  assert.strictEqual(rows[DATA_ROW][COL.anh], 15000);
+  assert.strictEqual(rows[DATA_ROW][COL.em], '');
 });
 
-test('Apps Script — không ghi đè số tiền người dùng đã nhập tay', () => {
+test('Apps Script — không ghi đè số tiền nhập tay khác', () => {
   const rows = baseRows();
-  rows[DATA_ROW][COL.anh] = 99000; // nhập tay
-  rows[DATA_ROW][COL.approve] = 'Em';
+  rows[DATA_ROW][COL.anh] = 99000;
   const sheet = makeSheet(rows);
-
+  rows[DATA_ROW][COL.approve] = 'Em';
   sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
 
-  assert.strictEqual(rows[DATA_ROW][COL.anh], 99000, 'dữ liệu nhập tay phải giữ nguyên');
-  assert.strictEqual(rows[DATA_ROW][COL.em], 'xx đ', 'không ghi khi cột còn lại đã có số khác');
+  assert.strictEqual(rows[DATA_ROW][COL.anh], 99000, 'dữ liệu nhập tay giữ nguyên');
+  assert.strictEqual(rows[DATA_ROW][COL.em], 'xx đ', 'không ghi khi cột còn lại có số khác');
 });
 
-test('Apps Script — ghi chú không có số tiền thì bỏ qua', () => {
+test('Apps Script — không có số tiền nào thì bỏ qua', () => {
   const rows = baseRows();
+  rows[DATA_ROW][COL.chi] = '';
   rows[DATA_ROW][COL.note] = 'mì cay';
-  rows[DATA_ROW][COL.approve] = 'Em';
   const sheet = makeSheet(rows);
-
+  rows[DATA_ROW][COL.approve] = 'Em';
   sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
 
-  assert.strictEqual(rows[DATA_ROW][COL.em], 'xx đ', 'không điền khi không tìm thấy số tiền');
+  assert.strictEqual(rows[DATA_ROW][COL.em], 'xx đ');
+});
+
+test('Apps Script — cột mô tả đặt tên "Nội dung" vẫn nhận', () => {
+  const rows = baseRows();
+  rows[HEADER_ROW][COL.note] = 'Nội dung';
+  rows[DATA_ROW][COL.chi] = '';
+  rows[DATA_ROW][COL.note] = 'Bánh 20.000';
+  const sheet = makeSheet(rows);
+  rows[DATA_ROW][COL.approve] = 'Em';
+  sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
+
+  assert.strictEqual(rows[DATA_ROW][COL.em], 20000);
 });
 
 test('Apps Script — số âm được điền đúng dấu', () => {
   const rows = baseRows();
-  rows[DATA_ROW][COL.note] = 'Bánh -15.000';
-  rows[DATA_ROW][COL.approve] = 'Em';
+  rows[DATA_ROW][COL.chi] = -15000;
   const sheet = makeSheet(rows);
-
+  rows[DATA_ROW][COL.approve] = 'Em';
   sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
 
-  assert.strictEqual(rows[DATA_ROW][COL.em], -15000, 'phải điền -15000, không phải 15000');
+  assert.strictEqual(rows[DATA_ROW][COL.em], -15000);
 });

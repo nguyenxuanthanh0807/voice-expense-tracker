@@ -231,7 +231,18 @@ function buildTable(rows, headerRow, apiTable) {
   const dateCol = Math.max(0, names.findIndex(n => n === 'ngày' || n === 'tháng'));
   const emCol = idxOf('em trả');
   const anhCol = idxOf('anh trả');
-  const noteCol = Math.max(0, idxOf('ghi chú'));
+
+  // Cột mô tả: "Ghi chú" hoặc "Nội dung"
+  let noteCol = idxOf('ghi chú');
+  if (noteCol < 0) noteCol = idxOf('nội dung');
+  if (noteCol < 0) noteCol = 5;
+
+  // Cột "Tiền chi" — nơi app ghi số tiền, chờ phân loại em/anh
+  const amountCol = idxOf('tiền chi');
+  const amountProp = amountCol >= 0
+    ? (colProps || []).find(c => (c.columnIndex || 0) === amountCol)
+    : null;
+  const amountColType = amountProp && amountProp.columnType ? amountProp.columnType : '';
 
   // Loại bảng
   let kind = 'generic';
@@ -258,7 +269,9 @@ function buildTable(rows, headerRow, apiTable) {
     anhCol: anhCol >= 0 ? anhCol : 2,
     hasEmCol: emCol >= 0,
     hasAnhCol: anhCol >= 0,
-    noteCol: noteCol || 5,
+    noteCol,
+    amountCol,
+    amountColType,
     columnNames: names,
     rows: Math.max(0, lastDataRow - headerRow)
   };
@@ -381,17 +394,26 @@ function buildRowValues(table, data) {
 
   put(table.dateCol || 0, withTime(date));
 
-  // Số tiền phải ghi dạng SỐ (không phải "50.000 đ") để SUM/định dạng tiền tệ hoạt động
-  const noteText = buildNoteText(note, data.category, amount);
+  // Mô tả chi tiêu (không kèm số tiền — số tiền nằm ở cột riêng)
+  const desc = String(note || data.category || '').trim();
 
   if (table.kind === 'expense') {
-    // Bảng chi phí: KHÔNG ghi cột tiền (em trả / anh trả / quỹ).
-    // Người dùng vào Google Sheet phân loại ai trả sau.
-    put(table.noteCol, noteText);
+    if (table.amountCol >= 0) {
+      // Có cột "Tiền chi" → ghi số tiền vào đó, mô tả vào Ghi chú/Nội dung
+      put(table.amountCol, amount);
+      put(table.noteCol, desc);
+    } else if (table.hasEmCol !== table.hasAnhCol) {
+      // Bảng chỉ có 1 cột chi phí (vd TIỀN CHI CỦA ANH) → ghi thẳng vào đó
+      put(table.hasEmCol ? table.emCol : table.anhCol, amount);
+      put(table.noteCol, desc);
+    } else {
+      // Không có cột tiền phù hợp → kèm số tiền vào mô tả để không mất dữ liệu
+      put(table.noteCol, buildNoteText(note, data.category, amount));
+    }
   } else {
     // income / fund / generic: ghi số tiền vào cột thứ 2
     put(1, amount);
-    put(table.noteCol, noteText);
+    put(table.noteCol, desc);
   }
 
   while (row.length > 0 && row[row.length - 1] === '') row.pop();
@@ -567,6 +589,13 @@ app.get('/dashboard', async (req, res) => {
       currentTableKey = table.key;
       headerRowValues = rows[table.headerRow] || [];
 
+      // Cảnh báo nếu cột tiền của Table đang là TEXT (không cộng được)
+      if (table.amountCol >= 0 && table.amountColType === 'TEXT') {
+        const colName = String(headerRowValues[table.amountCol] || table.columnNames[table.amountCol] || 'Tiền chi').trim();
+        warning = `Cột "${colName}" đang là kiểu TEXT nên số tiền không cộng được. ` +
+          'Trong Google Sheets: bấm tiêu đề cột → Change type → Currency.';
+      }
+
       // Cột hiển thị: chỉ cột có tiêu đề thật, ẩn cột "Đã phê duyệt" (để trống chờ duyệt)
       const cols = [];
       const maxCol = Math.min(table.columnNames.length, 10);
@@ -684,6 +713,14 @@ app.post('/api/submit-expense', async (req, res) => {
 
     const result = await insertRowInTable(sheets, current.title, gid, table, rowValues);
 
+    // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
+    let warning = null;
+    if (table.amountCol >= 0 && table.amountColType === 'TEXT') {
+      const colName = String(table.columnNames[table.amountCol] || 'Tiền chi').trim();
+      warning = `Cột "${colName}" đang là kiểu TEXT nên số tiền không cộng được. ` +
+        'Trong Google Sheets: bấm tiêu đề cột → Change type → Currency.';
+    }
+
     // Token hoàn tác (5 phút) — gắn với đúng dòng vừa ghi
     const undoToken = signUndo({
       gid,
@@ -692,7 +729,7 @@ app.post('/api/submit-expense', async (req, res) => {
       exp: Date.now() + UNDO_TTL_MS
     });
 
-    res.json({ success: true, sheetTitle: current.title, ...result, undoToken });
+    res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning });
   } catch (err) {
     console.error('Submit error:', err);
     res.status(500).json({ error: 'Lỗi khi ghi vào Google Sheet!', detail: err.message });
