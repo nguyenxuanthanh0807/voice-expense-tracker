@@ -122,4 +122,25 @@ id-voice-expense@voice-expense-tracker-516606.iam.gserviceaccount.com
 api/index.js     # entry point cho Vercel (export Express app)
 vercel.json      # cấu hình build + include views/, public/
 .vercelignore    # không đưa credentials.json, .env, scripts/... lên host
+.github/workflows/ci.yml      # CI: test + kiểm tra cú pháp
+.github/workflows/deploy.yml  # CD tay: gọi Vercel Deploy Hook
 ```
+
+## CI/CD
+
+| Thành phần | Ai chạy | Khi nào |
+|---|---|---|
+| Test + syntax check | GitHub Actions (`ci.yml`) | mỗi push / pull request |
+| Deploy production | Vercel Git integration | mỗi push lên `master` |
+| Deploy tay | GitHub Actions (`deploy.yml`) | bấm Run workflow |
+
+Muốn dùng deploy tay:
+
+1. Vercel → Project → **Settings → Git → Deploy Hooks** → Create Hook (branch `master`)
+2. Copy URL hook
+3. GitHub repo → **Settings → Secrets and variables → Actions** → New secret
+   - Name: `VERCEL_DEPLOY_HOOK`
+   - Value: URL vừa copy
+4. Vào tab **Actions** → *Deploy (Vercel)* → **Run workflow**
+
+Chưa cấu hình secret thì workflow chỉ in thông báo và bỏ qua, không fail.

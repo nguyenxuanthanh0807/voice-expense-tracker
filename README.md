@@ -126,6 +126,34 @@ Khi chạy `npm start`, terminal in ra địa chỉ LAN, ví dụ:
 | Domain | yourapp.vercel.app | Free |
 | SSL/HTTPS | Auto bởi hosting provider | Free |
 
+## 🔄 CI/CD
+
+```
+push / pull request
+   └─ GitHub Actions (ci.yml)
+        ├─ npm ci
+        ├─ node --check (server, api, public/js, scripts)
+        ├─ npm test            → 22 test (parser, nhận diện bảng, ghi dòng)
+        └─ khởi động app + gọi thử trang chủ
+
+push lên master
+   └─ Vercel tự build & deploy (~30s)  ← CD chính
+```
+
+- **CI**: `.github/workflows/ci.yml` — chạy trên Node 20 và 22
+- **CD**: Vercel Git integration, không cần cấu hình gì thêm
+- **Deploy tay**: `.github/workflows/deploy.yml` (Actions → Deploy (Vercel) → Run workflow)
+  - Cần secret `VERCEL_DEPLOY_HOOK` (Vercel → Project → Settings → Git → Deploy Hooks)
+  - Chưa có secret thì workflow tự bỏ qua, không báo lỗi
+
+Chạy test ở máy:
+
+```bash
+npm test        # 22 test, không cần credentials
+npm run check   # dry-run trên Sheet thật (không ghi)
+npm run verify  # kiểm tra credentials + kết nối
+```
+
 ## 🔒 Bảo mật
 
 - Service Account key chỉ nằm ở server, không gửi xuống client

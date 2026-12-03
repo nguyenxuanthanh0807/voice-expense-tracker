@@ -1,0 +1,63 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const Parser = require('../public/js/parser.js');
+
+const fmt = d => `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+
+test('parseAmount — số + đơn vị', () => {
+  assert.strictEqual(Parser.parseAmount('mì cay 50 nghìn'), 50000);
+  assert.strictEqual(Parser.parseAmount('95k'), 95000);
+  assert.strictEqual(Parser.parseAmount('2 triệu'), 2000000);
+  assert.strictEqual(Parser.parseAmount('1tr5'), 1500000);
+  assert.strictEqual(Parser.parseAmount('95.000'), 95000);
+  assert.strictEqual(Parser.parseAmount('1.500.000'), 1500000);
+});
+
+test('parseAmount — số bằng chữ tiếng Việt', () => {
+  assert.strictEqual(Parser.parseAmount('chín lăm k'), 95000);
+  assert.strictEqual(Parser.parseAmount('sáu trăm năm mươi nghìn'), 650000);
+  assert.strictEqual(Parser.parseAmount('hai triệu'), 2000000);
+  assert.strictEqual(Parser.parseAmount('năm mươi lăm nghìn'), 55000);
+});
+
+test('parseAmount — không có số thì trả 0', () => {
+  assert.strictEqual(Parser.parseAmount('mì cay'), 0);
+  assert.strictEqual(Parser.parseAmount(''), 0);
+});
+
+test('parse — chi phí, người trả, danh mục', () => {
+  const r = Parser.parse('mì cay 50 nghìn anh trả');
+  assert.strictEqual(r.amount, 50000);
+  assert.strictEqual(r.payer, 'anh');
+  assert.strictEqual(r.category, 'Mì cay');
+  assert.strictEqual(r.type, 'expense');
+});
+
+test('parse — em trả', () => {
+  const r = Parser.parse('cơm tấm chín lăm k em trả');
+  assert.strictEqual(r.amount, 95000);
+  assert.strictEqual(r.payer, 'em');
+  assert.strictEqual(r.category, 'Cơm tấm');
+});
+
+test('parse — thu nhập', () => {
+  const r = Parser.parse('thu nhập hôm nay sáu trăm năm mươi nghìn');
+  assert.strictEqual(r.amount, 650000);
+  assert.strictEqual(r.type, 'income');
+});
+
+test('parse — ngày hôm qua', () => {
+  const r = Parser.parse('bánh mì hai mươi nghìn hôm qua');
+  const yesterday = new Date(Date.now() - 86400000);
+  assert.strictEqual(r.date, fmt(yesterday));
+});
+
+test('parse — mặc định hôm nay', () => {
+  const r = Parser.parse('đổ xăng hai trăm nghìn anh trả');
+  assert.strictEqual(r.date, fmt(new Date()));
+});
+
+test('parse — danh mục không nhận ra thì để trống', () => {
+  const r = Parser.parse('cái gì đó 20k');
+  assert.strictEqual(r.category, '');
+});

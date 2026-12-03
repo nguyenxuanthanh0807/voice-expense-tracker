@@ -109,7 +109,8 @@ async function resolveSheetTitle(sheets, gid) {
 async function readAllValues(sheets, sheetTitle) {
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: SPREADSHEET_ID,
-    range: `'${sheetTitle}'!A1:R300`
+    // A1:J = toàn bộ cột A–J (không giới hạn số dòng)
+    range: `'${sheetTitle}'!A1:J`
   });
   return res.data.values || [];
 }
