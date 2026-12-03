@@ -32,13 +32,18 @@ function formatVND(n) {
   return new Intl.NumberFormat('vi-VN').format(n) + ' đ';
 }
 
+let submitting = false;
+let undoTimer = null;
+
 async function submitToSheet() {
+  if (submitting) return; // chống ghi trùng khi bấm 2 lần
   if (!parsedData) {
     showToast('Chưa có dữ liệu để gửi', 'err');
     return;
   }
 
   const btn = document.getElementById('submitBtn');
+  submitting = true;
   btn.disabled = true;
   btn.textContent = '⏳ Đang ghi...';
 
@@ -68,12 +73,100 @@ async function submitToSheet() {
     }
 
     showToast(`✅ Đã ghi vào "${result.label || 'Sheet'}" — dòng ${result.insertedRow}`, 'ok');
-    setTimeout(() => location.reload(), 1400);
+
+    const added = appendHistoryRow(result);
+    showUndo(result);
+    resetParsedPanel();
+
+    if (!added) setTimeout(() => location.reload(), 1200); // chưa có bảng lịch sử → tải lại
   } catch (err) {
     console.error(err);
     showToast('❌ ' + err.message, 'err');
-    btn.disabled = false;
     btn.textContent = '📤 Ghi vào Google Sheet';
+    btn.disabled = false;
+  } finally {
+    submitting = false;
+  }
+}
+
+/** Xoá phần đã phân tích để tránh ghi lại lần nữa */
+function resetParsedPanel() {
+  parsedData = null;
+  currentTranscript = '';
+  const submit = document.getElementById('submitBtn');
+  submit.style.display = 'none';
+  submit.disabled = false;
+  submit.textContent = '📤 Ghi vào Google Sheet';
+  document.getElementById('parsedResult').style.display = 'none';
+  document.getElementById('transcriptBox').style.display = 'none';
+  document.getElementById('transcriptBox').innerHTML = '';
+  document.getElementById('manualInput').value = '';
+  setStatus('Nhấn nút để bắt đầu nói');
+}
+
+/** Thêm dòng vừa ghi lên đầu bảng lịch sử */
+function appendHistoryRow(result) {
+  const tbody = document.querySelector('.history-table tbody');
+  const cols = window.HISTORY_COLS || [];
+  const values = result.readBack || result.values || [];
+  if (!tbody || cols.length === 0) return false;
+
+  const tr = document.createElement('tr');
+  cols.forEach(c => {
+    const td = document.createElement('td');
+    td.textContent = (values[c.i] === undefined || values[c.i] === '') ? '-' : values[c.i];
+    tr.appendChild(td);
+  });
+  tbody.prepend(tr);
+  return true;
+}
+
+/** Hiện thanh Hoàn tác (5 phút) */
+function showUndo(result) {
+  const bar = document.getElementById('undoBar');
+  const text = document.getElementById('undoText');
+  const btn = document.getElementById('undoBtn');
+  if (!bar || !result.undoToken) return;
+
+  text.textContent = `Đã ghi dòng ${result.insertedRow}`;
+  btn.disabled = false;
+  btn.textContent = '↩ Hoàn tác';
+  bar.dataset.token = result.undoToken;
+  bar.classList.add('show');
+
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => bar.classList.remove('show'), 5 * 60 * 1000);
+}
+
+/** Hoàn tác: xoá dòng vừa ghi */
+async function undoLast() {
+  const bar = document.getElementById('undoBar');
+  const btn = document.getElementById('undoBtn');
+  const token = bar ? bar.dataset.token : '';
+  if (!token) return;
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Đang xoá...';
+
+  try {
+    const res = await fetch('/api/undo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    const r = await res.json();
+    if (!res.ok || !r.success) throw new Error(r.error || r.detail || 'Hoàn tác thất bại');
+
+    const tbody = document.querySelector('.history-table tbody');
+    if (tbody && tbody.firstElementChild) tbody.firstElementChild.remove();
+
+    bar.classList.remove('show');
+    bar.dataset.token = '';
+    showToast(`↩ Đã hoàn tác — xoá dòng ${r.deletedRow}`, 'ok');
+  } catch (err) {
+    showToast('❌ ' + err.message, 'err');
+    btn.disabled = false;
+    btn.textContent = '↩ Hoàn tác';
   }
 }
 

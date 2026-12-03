@@ -8,9 +8,10 @@ Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự độ
 - ⌨️ **Gõ tay dự phòng** — Máy không có micro / mở bằng HTTP vẫn dùng được
 - 📊 **Tự động điền Google Sheet** — Parse → chèn dòng vào đúng bảng
 - 📋 **Chọn sheet & bảng** — Tự liệt kê mọi tab trong Doc và mọi bảng trong tab
+- ↩️ **Hoàn tác 5 phút** — Ghi nhầm thì xoá lại ngay, không cần mở Sheet
+- 📱 **Cài như app (PWA)** — Thêm vào màn hình chính, mở toàn màn hình, có icon riêng
 - 🚪 **Không cần đăng nhập** — Server tự xác thực bằng Service Account
 - 💸 **Thông minh** — Phân tích lệnh: "mì cay 50k anh trả" → tự hiểu chi phí Anh 50.000đ
-- 📱 **Dùng được trên điện thoại** — Cùng WiFi, hoặc tunnel HTTPS để dùng micro
 - 🆓 **HOÀN TOÀN MIỄN PHÍ** — Không cần domain, hosting, hay mua API gì cả
 
 ## 🚀 Cài đặt nhanh
@@ -61,6 +62,12 @@ Khi ghi, app:
 - Ghi số tiền vào đúng cột `Chi phí (em trả)` hoặc `Chi phí (anh trả)`
 - Để **trống** cột `Đã phê duyệt` — dành cho bạn duyệt sau
 - Chèn dòng ngay trên dòng tổng của bảng, không đè dữ liệu
+- Hiện thanh **↩ Hoàn tác** (5 phút) để xoá lại nếu ghi nhầm
+
+### Cài lên điện thoại (PWA)
+
+Mở link bằng Chrome/Safari → menu → **Thêm vào màn hình chính**.
+App chạy toàn màn hình, có icon riêng, không có thanh địa chỉ.
 
 ### Kiểm tra trước khi ghi (không ghi gì cả)
 

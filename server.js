@@ -10,6 +10,7 @@ const { google } = require('googleapis');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -447,7 +448,57 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
     });
   }
 
-  return { insertedRow: rowNumber, tableKey: table.key, label: table.label, values: rowValues };
+  // Đọc lại dòng vừa ghi (để lấy đúng giá trị Sheet đã chuẩn hoá)
+  const check = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `'${sheetTitle}'!A${rowNumber}:J${rowNumber}`
+  });
+  const readBack = (check.data.values || [[]])[0] || [];
+
+  return {
+    insertedRow: rowNumber,
+    tableKey: table.key,
+    label: table.label,
+    values: rowValues,
+    readBack
+  };
+}
+
+// ---------- Hoàn tác (undo) — token ký HMAC, hết hạn 5 phút ----------
+const UNDO_SECRET = process.env.UNDO_SECRET || `vet:${SPREADSHEET_ID}`;
+const UNDO_TTL_MS = 5 * 60 * 1000;
+
+/** Vân tay của 1 dòng để chắc chắn xoá đúng dòng app vừa ghi */
+function rowFingerprint(values) {
+  return crypto.createHash('sha1')
+    .update((values || []).map(v => String(v == null ? '' : v)).join('|'))
+    .digest('base64url')
+    .slice(0, 16);
+}
+
+function signUndo(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', UNDO_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+/** @returns {object|null} payload nếu token hợp lệ và chưa hết hạn */
+function verifyUndo(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  const expect = crypto.createHmac('sha256', UNDO_SECRET).update(body).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!p || typeof p.row !== 'number' || typeof p.gid !== 'number') return null;
+    if (!p.exp || p.exp < Date.now()) return null;
+    return p;
+  } catch (e) {
+    return null;
+  }
 }
 
 // ---------- Helpers ----------
@@ -625,10 +676,70 @@ app.post('/api/submit-expense', async (req, res) => {
     }
 
     const result = await insertRowInTable(sheets, current.title, gid, table, rowValues);
-    res.json({ success: true, sheetTitle: current.title, ...result });
+
+    // Token hoàn tác (5 phút) — gắn với đúng dòng vừa ghi
+    const undoToken = signUndo({
+      gid,
+      row: result.insertedRow,
+      fp: rowFingerprint(result.readBack),
+      exp: Date.now() + UNDO_TTL_MS
+    });
+
+    res.json({ success: true, sheetTitle: current.title, ...result, undoToken });
   } catch (err) {
     console.error('Submit error:', err);
     res.status(500).json({ error: 'Lỗi khi ghi vào Google Sheet!', detail: err.message });
+  }
+});
+
+// ---------- API: hoàn tác dòng vừa ghi ----------
+app.post('/api/undo', async (req, res) => {
+  const payload = verifyUndo(req.body && req.body.token);
+  if (!payload) {
+    return res.status(400).json({
+      error: 'Liên kết hoàn tác không hợp lệ hoặc đã hết hạn (5 phút).'
+    });
+  }
+
+  try {
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    const current = meta.find(m => m.sheetId === payload.gid);
+    if (!current) return res.status(400).json({ error: 'Không tìm thấy sheet để hoàn tác.' });
+
+    const cur = await sheets.spreadsheets.values.get({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${current.title}'!A${payload.row}:J${payload.row}`
+    });
+    const row = (cur.data.values || [[]])[0] || [];
+
+    if (rowFingerprint(row) !== payload.fp) {
+      return res.status(409).json({
+        error: 'Dòng này đã thay đổi (hoặc bị dịch) nên không hoàn tác tự động được. ' +
+          'Bạn kiểm tra và xoá tay trong Sheet nhé.'
+      });
+    }
+
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: {
+        requests: [{
+          deleteDimension: {
+            range: {
+              sheetId: payload.gid,
+              dimension: 'ROWS',
+              startIndex: payload.row - 1,
+              endIndex: payload.row
+            }
+          }
+        }]
+      }
+    });
+
+    res.json({ success: true, deletedRow: payload.row });
+  } catch (err) {
+    console.error('Undo error:', err);
+    res.status(500).json({ error: 'Không xoá được dòng.', detail: err.message });
   }
 });
 
@@ -701,7 +812,10 @@ Object.assign(app, {
   isAmountCell,
   isHeaderRemnant,
   isTotalRow,
-  isTableHeaderRow
+  isTableHeaderRow,
+  signUndo,
+  verifyUndo,
+  rowFingerprint
 });
 
 module.exports = app;
