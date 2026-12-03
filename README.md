@@ -66,6 +66,13 @@ Khi ghi, app:
 - Chèn dòng ngay trên dòng tổng của bảng, không đè dữ liệu
 - Hiện thanh **↩ Hoàn tác** (5 phút) để xoá lại nếu ghi nhầm
 
+### Tự động điền tiền khi phê duyệt
+
+Cài thêm 1 Apps Script (2 phút) để khi bạn chọn `Anh`/`Em` ở cột **Đã phê duyệt**,
+số tiền trong ghi chú tự chuyển vào cột tương ứng.
+
+👉 Hướng dẫn: **[docs/HUONG-DAN-PHE-DUYET.md](docs/HUONG-DAN-PHE-DUYET.md)**
+
 ### Cài lên điện thoại (PWA)
 
 Mở link bằng Chrome/Safari → menu → **Thêm vào màn hình chính**.
