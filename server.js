@@ -669,8 +669,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
-  app,
+// ---------- Exports ----------
+// Gắn helper vào chính Express app để:
+//  - Vercel nhận đây là handler (module.exports là function)
+//  - scripts/ vẫn destructure được: const { detectTables } = require('../server')
+Object.assign(app, {
   detectTables,
   buildTable,
   buildRowValues,
@@ -691,4 +694,6 @@ module.exports = {
   isHeaderRemnant,
   isTotalRow,
   isTableHeaderRow
-};
+});
+
+module.exports = app;
