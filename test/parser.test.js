@@ -25,6 +25,25 @@ test('parseAmount — không có số thì trả 0', () => {
   assert.strictEqual(Parser.parseAmount(''), 0);
 });
 
+test('parseAmount — số âm giữ dấu', () => {
+  assert.strictEqual(Parser.parseAmount('-50k'), -50000);
+  assert.strictEqual(Parser.parseAmount('-50.000'), -50000);
+  assert.strictEqual(Parser.parseAmount('-1.500.000'), -1500000);
+  assert.strictEqual(Parser.parseAmount('âm 50 nghìn'), -50000);
+  assert.strictEqual(Parser.parseAmount('trừ 15.000'), -15000);
+  assert.strictEqual(Parser.parseAmount('Bánh -15.000'), -15000);
+});
+
+test('parseAmount — số dương không bị ảnh hưởng', () => {
+  assert.strictEqual(Parser.parseAmount('mì cay 50k'), 50000);
+  assert.strictEqual(Parser.parseAmount('28-29/11'), 28000); // khoảng ngày, không phải âm
+});
+
+test('parse — số âm giữ nguyên trong kết quả', () => {
+  const r = Parser.parse('hoàn tiền -50k');
+  assert.strictEqual(r.amount, -50000);
+});
+
 test('parse — chi phí, người trả, danh mục', () => {
   const r = Parser.parse('mì cay 50 nghìn anh trả');
   assert.strictEqual(r.amount, 50000);

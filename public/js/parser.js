@@ -25,14 +25,27 @@ const Parser = (function () {
   };
 
   /**
+   * Có dấu hiệu số âm không? ("-50k", "âm 50 nghìn", "trừ 15.000")
+   */
+  function isNegative(t) {
+    return /(^|\s)[-−–]\s*\d/.test(t) || /(^|\s)(âm|trừ)(?=\s|$|\d)/.test(t);
+  }
+
+  /**
    * Parse một chuỗi số tiếng Việt (đã chuẩn hóa) thành số.
    * Hỗ trợ: "năm mươi nghìn", "sáu trăm năm mươi nghìn",
-   *         "chín lăm k", "hai triệu", "50 nghìn", "95000", "95.000"
+   *         "chín lăm k", "hai triệu", "50 nghìn", "95000", "95.000",
+   *         số âm: "-50k", "âm 50 nghìn", "trừ 15.000"
    */
   function parseAmount(text) {
     if (!text) return 0;
-    let t = ' ' + text.toLowerCase().replace(/\s+/g, ' ').trim() + ' ';
+    const t = ' ' + text.toLowerCase().replace(/\s+/g, ' ').trim() + ' ';
+    const value = parsePositiveAmount(t);
+    return isNegative(t) ? -value : value;
+  }
 
+  /** Phần parse số dương (không xét dấu) */
+  function parsePositiveAmount(t) {
     // 1) "1tr2", "1tr5" → 1.2tr, 1.5tr
     const trShort = t.match(/(\d+)\s*tr\s*(\d)/);
     if (trShort) {

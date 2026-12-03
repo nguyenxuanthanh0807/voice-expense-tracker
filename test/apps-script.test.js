@@ -26,7 +26,11 @@ test('Apps Script — tách số tiền từ ghi chú', () => {
     ['1.500.000 đ', 1500000],
     ['2tr5', 2500000],
     ['mua áo 491.000 đ', 491000],
-    ['15.000', 15000]
+    ['15.000', 15000],
+    ['Bánh -15.000', -15000],
+    ['-50k', -50000],
+    ['âm 25k', -25000],
+    ['trừ 15.000', -15000]
   ];
   for (const [input, expected] of cases) {
     assert.strictEqual(parseAmountFromText(input), expected, `input: ${input}`);
@@ -134,4 +138,15 @@ test('Apps Script — ghi chú không có số tiền thì bỏ qua', () => {
   sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
 
   assert.strictEqual(rows[DATA_ROW][COL.em], 'xx đ', 'không điền khi không tìm thấy số tiền');
+});
+
+test('Apps Script — số âm được điền đúng dấu', () => {
+  const rows = baseRows();
+  rows[DATA_ROW][COL.note] = 'Bánh -15.000';
+  rows[DATA_ROW][COL.approve] = 'Em';
+  const sheet = makeSheet(rows);
+
+  sandbox.onEdit(makeEvent(sheet, DATA_ROW, COL.approve));
+
+  assert.strictEqual(rows[DATA_ROW][COL.em], -15000, 'phải điền -15000, không phải 15000');
 });

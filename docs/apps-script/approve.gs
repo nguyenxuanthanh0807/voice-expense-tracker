@@ -19,11 +19,20 @@
  * =====================================================
  */
 
-/** Tách số tiền từ chuỗi ghi chú. VD: "cơm 15k" → 15000 */
+/** Có dấu hiệu số âm không? ("-50k", "âm 50 nghìn", "trừ 15.000") */
+function isNegativeText(s) {
+  return /(^|\s)[-−–]\s*\d/.test(s) || /(^|\s)(âm|trừ)(?=\s|$|\d)/.test(s);
+}
+
+/** Tách số tiền từ chuỗi ghi chú. VD: "cơm 15k" → 15000, "Bánh -15.000" → -15000 */
 function parseAmountFromText(text) {
   if (!text) return 0;
   const s = String(text).toLowerCase().replace(/\u00a0/g, ' ');
+  const value = parsePositiveText(s);
+  return isNegativeText(s) ? -value : value;
+}
 
+function parsePositiveText(s) {
   // "2tr5" = 2.500.000
   const short = s.match(/(\d+)\s*tr\s*(\d)/);
   if (short) {
