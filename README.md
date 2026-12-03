@@ -1,146 +1,135 @@
-# uTest Testing Resources
+# 🎤 Voice Expense Tracker
 
-> Comprehensive testing resources for uTest mobile and browser testing cycles.
+Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự động vào Google Sheets.
 
-## 📁 Repository Structure
+## ✨ Tính năng
 
-```
-testing-resources/
-├── skills/
-│   └── utest-bug-reporting/     # Skill: Hướng dẫn log bug uTest
-│       └── SKILL.md
-├── Academy/                     # Tài liệu uTest Academy (tiếng Việt)
-│   ├── README.md
-│   ├── 00-quy-dinh-chung.md
-│   ├── guide-bug-report.md
-│   ├── guide-utest-mobile-app.md
-│   └── ...
-├── cycles/                      # Theo từng test cycle
-│   ├── shoe-carnival-2026-11/   # Cycle 3 - Mobile (đã tạo workspace)
-│   │   ├── README.md
-│   │   ├── test-case.md
-│   │   ├── bug-01-back-button/
-│   │   └── bug-02-coupons/
-│   └── booking-charles-proxy-2026-11/   # Cycle 4 - Charles Proxy (hiện tại)
-│       ├── README.md            # Tổng quan cycle
-│       ├── test-case.md         # Test case submission
-│       └── charles-setup.md     # Charles setup + capture checklist
-└── README.md                    # File này
+- 🎙️ **Ghi âm giọng nói** — Nhận diện tiếng Việt qua Web Speech API (không cần mua API)
+- 📊 **Tự động điền Google Sheet** — Parse → append row vào sheet đúng tab
+- 👥 **Multi-user OAuth** — 2 người dùng login bằng Google (Anh + Em)
+- 💸 **Thông minh** — Phân tích lệnh: "mì cay 50k anh trả" → tự hiểu chi phí Anh 50.000đ
+- 🆓 **HOÀN TOÀN MIỄN PHÍ** — Không cần domain, hosting, hay mua API gì cả
+
+## 🚀 Cài đặt nhanh
+
+### 1. Clone & Install
+
+```bash
+git clone <repo-url>
+cd voice-expense-tracker
+npm install
 ```
 
-## 🎯 Quick Start
+### 2. Setup Google Cloud (FREE)
 
-### Khi có task uTest mới
+1. Truy cập [Google Cloud Console](https://console.cloud.google.com/)
+2. Tạo project mới → Enable **Google Sheets API v4**
+3. Credentials → **OAuth 2.0 Client ID** → loại **Web application**
+   - Redirect URI: `http://localhost:3000/auth/google/callback`
+4. Download `credentials.json` và copy nội dung vào `.env`:
 
-1. **Mở workspace:** `F:\testing-resources`
-2. **Đọc skill:** `skills/utest-bug-reporting/SKILL.md`
-3. **Tạo cycle folder:** `cycles/<cycle-name>/`
-4. **Test trên device thật** (iPhone/Android)
-5. **Lưu bug report + evidence** vào cycle folder
-6. **Submit lên uTest**
-7. **Commit + push** lên GitHub
+```env
+GOOGLE_CLIENT_ID=<client-id-tu-google-cloud>
+GOOGLE_CLIENT_SECRET=<client-secret-tu-google-cloud>
+SESSION_SECRET=random_string_32_chars_at_least
+SPREADSHEET_ID=1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0
+PORT=3000
+```
 
-### Workflow chi tiết
+### 3. Cấp quyền cho Google Account truy cập Sheet
 
-| Bước | Hành động | Ở đâu |
-|------|-----------|-------|
-| 1 | Nhận task từ uTest | uTest.com |
-| 2 | Mở OpenCode session | `F:\testing-resources` |
-| 3 | Đọc skill + Academy | `skills/`, `Academy/` |
-| 4 | Tạo cycle folder | `cycles/<cycle-name>/` |
-| 5 | Test trên device | Device thật |
-| 6 | Viết bug report | `cycles/<cycle-name>/bug-XX/` |
-| 7 | Thu thập evidence | Screenshot + Video + Log |
-| 8 | Submit lên uTest | uTest.com |
-| 9 | Commit + push | GitHub |
+1. Mở Google Sheet: https://docs.google.com/spreadsheets/d/1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0/edit
+2. File → Share → nhập email tài khoản Google đã tạo OAuth
+3. Cấp quyền **Editor**
 
-## 📋 Bug Report Checklist
+### 4. Chạy App
 
-Trước khi submit, kiểm tra:
+```bash
+npm start          # Production
+npm run dev        # Development (auto-reload)
+```
 
-- [ ] Title đúng format `Device - Area - Issue` (≤50 ký tự)
-- [ ] Đã đếm ký tự của title
-- [ ] Type / Frequency / Priority / Source đã chọn đúng
-- [ ] Frequency khớp tỉ lệ repro thật
-- [ ] Đủ 3 file: screenshot + video + log
-- [ ] PII đã blur ở cả 3 file
-- [ ] Không lộ từ "tester"/"test"/"qa"
-- [ ] Reproduce được trên 2 lần
+Mở trình duyệt: http://localhost:3000
 
-## 📚 Learning Resources
+## 📱 Cách sử dụng
 
-### Skill uTest Bug Reporting
-- **Location:** `skills/utest-bug-reporting/SKILL.md`
-- **Contents:** Title format, form fields, body template, attachments, checklist
+### Ghi nhận chi phí
+1. Login bằng Google
+2. Nhấn nút mic 🎙️ màu đỏ
+3. Nói: **"mì cay năm mươi nghìn anh trả"** hoặc **"cơm tấm chín lăm k em trả"**
+4. Xem dữ liệu đã parse → nhấn "Gửi vào Google Sheet"
 
-### uTest Academy Materials
-- **Location:** `Academy/`
-- **Contents:** Bug report guides, test cycle process, mobile testing, web debugging
+### Quick Commands
+- 💸 **Ghi nhận chi phí** — Chuyển sang tab Chi phí
+- 💰 **Ghi nhận thu nhập** — Chuyển sang tab Thu nhập
+- 🏦 **Quỹ** — Ghi nhận xuất quỹ
 
-### External Resources
-- [uTest Academy](https://www.utest.com/academy/)
-- [awesome-testing](https://github.com/TheJambo/awesome-testing)
-- [howtheytest](https://github.com/abhivaikar/howtheytest)
+### Ví dụ lệnh thoại
 
-## 🔧 Tools
+| Lệnh thoại | Kết quả |
+|-----------|---------|
+| "mì cay 50 nghìn anh trả" | Chi phí Anh, mì cay, 50.000đ |
+| "cơm tấm chín lăm k em trả" | Chi phí Em, cơm tấm, 95.000đ |
+| "thu nhập hôm nay sáu trăm năm mươi nghìn" | Thu nhập, 650.000đ |
+| "xuất quỹ tuần mười hai ba mốt tháng mười hai" | Ghi nhận quỹ tuần 12-13/12 |
+| "năm mươi lăm nghìn anh trả bánh mì" | Chi phí Anh, 55.000đ, bánh mì |
 
-### Charles Proxy Log (web cycles)
-| Item | Value |
-|------|-------|
-| Format | `.chls` / `.chlz` (Save Session) |
-| SSL proxying | Host `*`, Port `443` |
-| Verify decrypted | 🔵 / ⚡ icons — not 🔒 / ❌ |
-| Guide | `Academy/guide-web-debugging-proxy.md` |
+## 🏗️ Công nghệ
 
-### iOS Device Log Collection
-| Tool | Platform | Status |
-|------|----------|--------|
-| **3uTools** | Windows | ✅ Approved by TTL |
-| **iMazing** | Windows/Mac | Alternative |
-| **idevicesyslog** | Windows/Mac/Linux | Command line |
+| Thành phần | Giải pháp | Chi phí |
+|-----------|----------|---------|
+| Framework | Node.js + Express | Free |
+| Authentication | Passport.js + Google OAuth 2.0 | Free |
+| Voice Recognition | Web Speech API (browser built-in) | Free |
+| Database | Google Sheets (API v4) | Free |
+| Hosting | Vercel / Render / Railway | Free tier |
+| Domain | yourapp.vercel.app | Free |
+| SSL/HTTPS | Auto bởi hosting provider | Free |
 
-### PII Blurring
-- **StripPii** (iOS/Mac) - Blur, frosted glass, keyword redact
-- **Photoshop/GIMP** - Manual blur
+## 🔒 Bảo mật
 
-## 📊 Current Cycle Status
+- Token OAuth lưu trong server-side session (không gửi cho client)
+- `.env`, `credentials.json`, `token.json` nằm trong `.gitignore`
+- Không lưu PII trong app
 
-### Charles Proxy Testing - Booking.com (Nov 2026) · cycle 4/6
+## 📁 Cấu trúc project
 
-| Item | Status |
-|------|--------|
-| Workspace | ✅ Created (`cycles/booking-charles-proxy-2026-11/`) |
-| Charles setup checklist | ✅ Prepared |
-| Test case | Not started |
-| Bug reports | 0 / 3 |
-| **Cycle Status** | **In Progress** |
+```
+voice-expense-tracker/
+├── server.js              # Express server chính
+├── .env                   # Config secrets (không commit!)
+├── package.json
+├── public/
+│   ├── js/
+│   │   ├── recognition.js # Web Speech API handler
+│   │   ├── parser.js      # Parse tiếng Việt → structured data
+│   │   └── ui.js          # Giao diện tương tác
+│   └── style.css
+├── views/
+│   ├── login.ejs          # Trang đăng nhập
+│   └── dashboard.ejs      # Trang chính (mic + lịch sử)
+└── README.md
+```
 
-### Shoe Carnival Mobile Testing (Nov 2026) · cycle 3/6
+## 🌐 Deploy lên Vercel (MIỄN PHÍ)
 
-| Item | Status |
-|------|--------|
-| Bug #1 (Back button) | Draft |
-| Bug #2 (Coupons categories) | Draft |
-| Test case | In Progress |
-| **Cycle Status** | **Paused** |
+```bash
+# Install Vercel CLI
+npm i -g vercel
 
-## 🔒 Security Notes
+# Login Vercel
+vercel login
 
-- **Never commit PII** (emails, names, phones, addresses)
-- **Blur PII** in all screenshots, videos, and logs
-- **Regenerate tokens** after sharing in conversations
-- **Use SSH keys** for GitHub authentication
+# Deploy
+vercel
+```
 
----
+Hoặc:
+1. Push repo lên GitHub
+2. Vào [vercel.com](https://vercel.com) → Connect GitHub repo
+3. Set environment variables trong Vercel Dashboard
+4. Deploy!
 
-## 📝 Contributing
+## 📄 License
 
-1. Fork this repository
-2. Create a new cycle folder for each test cycle
-3. Follow the bug report checklist
-4. Submit a pull request
-
----
-
-**Maintained by:** nguyenxuanthanh0807
-**Last Updated:** 2026-11-23
+MIT
