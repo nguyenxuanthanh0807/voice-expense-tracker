@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.x', '22.x']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Kiểm tra cú pháp
+        run: |
+          node --check server.js
+          node --check api/index.js
+          node --check public/js/parser.js
+          node --check public/js/ui.js
+          node --check public/js/recognition.js
+          node --check public/sw.js
+          node --check scripts/check-sheet.js
+          node --check scripts/verify-credentials.js
+          node --check scripts/make-icons.js
+
+      - name: Validate manifest + vercel.json
+        run: |
+          node -e "const m=JSON.parse(require('fs').readFileSync('public/manifest.webmanifest','utf8')); if(!m.icons||!m.icons.length) throw new Error('manifest thiếu icons'); console.log('✅ manifest OK')"
+          node -e "JSON.parse(require('fs').readFileSync('vercel.json','utf8')); console.log('✅ vercel.json OK')"
+
+      - name: Chạy test
+        run: npm test
+
+      - name: Kiểm tra app khởi động được (không có credentials)
+        env:
+          SPREADSHEET_ID: '1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0'
+          SHEET_GID: '1194278633'
+        run: |
+          node -e "
+            const app = require('./server.js');
+            const srv = app.listen(0, '127.0.0.1', async () => {
+              const port = srv.address().port;
+              const r = await fetch('http://127.0.0.1:' + port + '/');
+              const html = await r.text();
+              if (r.status !== 200) { console.error('HTTP ' + r.status); process.exit(1); }
+              if (!html.includes('Voice Expense Tracker')) { console.error('Trang chủ sai nội dung'); process.exit(1); }
+              console.log('✅ Trang chủ OK (' + html.length + ' bytes)');
+              srv.close();
+            });
+          "

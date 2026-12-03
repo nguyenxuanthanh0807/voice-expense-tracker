@@ -1,0 +1,42 @@
+name: Deploy (Vercel)
+
+# CD chính đã do Vercel lo: mỗi lần push lên master là Vercel tự deploy.
+# Workflow này chỉ để deploy lại bằng tay (không cần commit mới).
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'Ghi chú cho lần deploy này'
+        required: false
+        default: 'manual redeploy'
+
+jobs:
+  deploy:
+    name: Trigger Vercel Deploy Hook
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra secret
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::Chưa cấu hình secret VERCEL_DEPLOY_HOOK — bỏ qua deploy."
+            echo "Tạo tại: Vercel → Project → Settings → Git → Deploy Hooks"
+            echo "Rồi thêm URL đó vào: GitHub → Settings → Secrets and variables → Actions"
+          else
+            echo "✅ Đã có deploy hook"
+          fi
+
+      - name: Deploy
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "Bỏ qua."
+            exit 0
+          fi
+          echo "Đang trigger deploy: ${{ github.event.inputs.note }}"
+          curl -fsS -X POST "$HOOK" -o /dev/null -w "Deploy hook trả về HTTP %{http_code}\n"
