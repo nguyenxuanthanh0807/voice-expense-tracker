@@ -313,17 +313,22 @@ function colLetter(n) {
   return s || 'A';
 }
 
-/** Giờ hiện tại "14:35" */
+/** Giờ hiện tại theo múi giờ VN: "14:35" */
+const TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
+
 function getTimeVN() {
-  const t = new Date();
-  const p = n => String(n).padStart(2, '0');
-  return `${p(t.getHours())}:${p(t.getMinutes())}`;
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(new Date());
 }
 
-/** Hôm nay "3/12/2026" */
+/** Hôm nay theo múi giờ VN: "3/12/2026" */
 function getTodayVN() {
-  const t = new Date();
-  return `${t.getDate()}/${t.getMonth() + 1}/${t.getFullYear()}`;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric'
+  }).formatToParts(new Date());
+  const get = t => (parts.find(p => p.type === t) || {}).value || '';
+  return `${Number(get('day'))}/${Number(get('month'))}/${get('year')}`;
 }
 
 /** Ngày + giờ: "3/12/2026 14:35" */
@@ -686,8 +691,10 @@ Object.assign(app, {
   colLetter,
   formatVND,
   getTodayVN,
+  getTimeVN,
   getNowVN,
   withTime,
+  serialToVN,
   normalizeCell,
   isDateCell,
   isAmountCell,
