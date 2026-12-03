@@ -247,7 +247,7 @@ function buildTable(rows, headerRow, apiTable) {
         : `Bảng dòng ${headerRow + 1}`);
 
   return {
-    key: String(headerRow),
+    key: apiTable && apiTable.name ? apiTable.name : String(headerRow),
     headerRow,
     lastDataRow,
     kind,
@@ -357,9 +357,22 @@ function serialToVN(serial) {
   return `${base.getUTCDate()}/${base.getUTCMonth() + 1}/${base.getUTCFullYear()} ${p(hh)}:${p(mm)}`;
 }
 
+/** Gộp nội dung chi tiêu + số tiền vào 1 chuỗi ghi chú */
+function buildNoteText(note, category, amount) {
+  const base = String(note || category || '').trim();
+  const num = Number(amount) || 0;
+  if (!num) return base;
+
+  const money = formatVND(num);                          // "15.000 đ"
+  const plain = String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); // "15.000"
+  if (base.includes(money) || base.includes(plain)) return base;
+  return base ? `${base} — ${money}` : money;
+}
+
 /** Dựng mảng giá trị để ghi vào một bảng */
 function buildRowValues(table, data) {
-  const { date, amount, payer, note } = data;
+  const { date, note } = data;
+  const amount = Number(data.amount) || 0;
   const row = [];
   const put = (i, v) => {
     while (row.length < i) row.push('');
@@ -369,25 +382,16 @@ function buildRowValues(table, data) {
   put(table.dateCol || 0, withTime(date));
 
   // Số tiền phải ghi dạng SỐ (không phải "50.000 đ") để SUM/định dạng tiền tệ hoạt động
-  const value = Number(amount) || 0;
+  const noteText = buildNoteText(note, data.category, amount);
 
   if (table.kind === 'expense') {
-    const isEm = payer === 'em';
-    const hasCol = isEm ? table.hasEmCol : table.hasAnhCol;
-    if (!hasCol) {
-      throw new Error(
-        `Bảng "${table.label}" không có cột "${isEm ? 'em trả' : 'anh trả'}". ` +
-        'Hãy chọn bảng khác.'
-      );
-    }
-    put(table.emCol, isEm ? value : '');
-    put(table.anhCol, isEm ? '' : value);
-    // Cột "Đã phê duyệt" để TRỐNG — người dùng tự duyệt sau
-    put(table.noteCol, note || '');
+    // Bảng chi phí: KHÔNG ghi cột tiền (em trả / anh trả / quỹ).
+    // Người dùng vào Google Sheet phân loại ai trả sau.
+    put(table.noteCol, noteText);
   } else {
-    // income / fund / generic: số tiền ở cột thứ 2, ghi chú ở cột ghi chú
-    put(1, value);
-    put(table.noteCol, note || '');
+    // income / fund / generic: ghi số tiền vào cột thứ 2
+    put(1, amount);
+    put(table.noteCol, noteText);
   }
 
   while (row.length > 0 && row[row.length - 1] === '') row.pop();
@@ -797,6 +801,7 @@ Object.assign(app, {
   detectTables,
   buildTable,
   buildRowValues,
+  buildNoteText,
   insertRowInTable,
   readAllValues,
   resolveSheetTitle,

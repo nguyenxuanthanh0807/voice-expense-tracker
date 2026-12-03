@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const app = require('../server.js');
 
 const {
-  detectTables, buildRowValues, colLetter, withTime, serialToVN,
+  detectTables, buildRowValues, buildNoteText, colLetter, withTime, serialToVN,
   isHeaderRemnant, isTotalRow, isDateCell
 } = app;
 
@@ -90,43 +90,40 @@ test('detectTables — không nhận nhầm bảng phụ ở cột K trở đi',
   assert.strictEqual(tables.length, 1, 'chỉ nhận bảng chính ở cột A–J');
 });
 
-test('buildRowValues — em trả ghi vào cột em, cột Đã phê duyệt để trống', () => {
+test('buildRowValues — chi phí: KHÔNG ghi cột tiền, chỉ ngày + ghi chú', () => {
   const t = detectTables(expenseRows)[0];
-  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, payer: 'em', note: 'mì cay' });
-  assert.deepStrictEqual(v, ['3/12/2026 14:00', 50000, '', '', '', 'mì cay']);
-  assert.strictEqual(typeof v[1], 'number', 'số tiền phải là NUMBER để SUM được');
-  assert.strictEqual(v[4], '', 'cột "Đã phê duyệt" phải để trống');
+  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'mì cay' });
+
+  assert.strictEqual(v[0], '3/12/2026 14:00');
+  assert.strictEqual(v[1], '', 'cột Chi phí (em trả) phải để trống');
+  assert.strictEqual(v[2], '', 'cột Chi phí (anh trả) phải để trống');
+  assert.strictEqual(v[3], '', 'cột Tiền ứng (quỹ) phải để trống');
+  assert.strictEqual(v[4], '', 'cột Đã phê duyệt phải để trống');
+  assert.strictEqual(v[5], 'mì cay — 50.000 đ', 'ghi chú phải kèm số tiền');
 });
 
-test('buildRowValues — anh trả ghi vào cột anh', () => {
+test('buildRowValues — không nhân đôi số tiền nếu ghi chú đã có', () => {
   const t = detectTables(expenseRows)[0];
-  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, payer: 'anh', note: 'mì cay' });
-  assert.deepStrictEqual(v, ['3/12/2026 14:00', '', 50000, '', '', 'mì cay']);
-  assert.strictEqual(typeof v[2], 'number');
+  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 15000, note: 'Bánh 15.000' });
+  assert.strictEqual(v[5], 'Bánh 15.000');
 });
 
 test('buildRowValues — thu nhập ghi số tiền + ghi chú đúng cột', () => {
   const t = detectTables(incomeRows)[0];
-  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, payer: 'em', note: 'thu nhập' });
-  assert.deepStrictEqual(v, ['3/12/2026 14:00', 50000, '', '', '', '', 'thu nhập']);
+  const v = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'thu nhập' });
+  assert.strictEqual(v[0], '3/12/2026 14:00');
+  assert.strictEqual(v[1], 50000, 'cột thu nhập phải là NUMBER để SUM được');
   assert.strictEqual(typeof v[1], 'number');
+  assert.strictEqual(v[6], 'thu nhập — 50.000 đ');
 });
 
-test('buildRowValues — bảng chỉ có cột "anh trả" thì báo lỗi khi em trả', () => {
-  const rows = [
-    ['NGÀY', 'TIỀN BAN ĐẦU', 'Chi phí (anh trả)', 'TIỀN CÒN LẠI', 'Cột 1', 'Ghi chú'],
-    ['30/11/2026', '250.000 đ', '0 đ', '250.000 đ', '', 'tiền còn lại'],
-    []
-  ];
-  const t = detectTables(rows)[0];
-  assert.strictEqual(t.hasEmCol, false);
-  assert.throws(
-    () => buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, payer: 'em', note: 'x' }),
-    /không có cột "em trả"/
-  );
-  assert.doesNotThrow(
-    () => buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, payer: 'anh', note: 'x' })
-  );
+test('buildNoteText — ghép nội dung + số tiền', () => {
+  assert.strictEqual(buildNoteText('mì cay', '', 50000), 'mì cay — 50.000 đ');
+  assert.strictEqual(buildNoteText('', 'Mì cay', 50000), 'Mì cay — 50.000 đ');
+  assert.strictEqual(buildNoteText('Bánh 15.000', '', 15000), 'Bánh 15.000');
+  assert.strictEqual(buildNoteText('Bánh 15.000 đ', '', 15000), 'Bánh 15.000 đ');
+  assert.strictEqual(buildNoteText('mì cay', '', 0), 'mì cay');
+  assert.strictEqual(buildNoteText('', '', 50000), '50.000 đ');
 });
 
 test('withTime — thêm giờ nếu chưa có', () => {

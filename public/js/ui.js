@@ -8,7 +8,6 @@ function renderParsed(data) {
   document.getElementById('pDate').textContent = data.date || '-';
   document.getElementById('pCategory').textContent = data.category || '(từ câu nói)';
   document.getElementById('pAmount').textContent = formatVND(data.amount);
-  document.getElementById('pPayer').textContent = data.payer === 'anh' ? '🧑 Anh' : '👩 Em';
   document.getElementById('pNote').textContent = data.note || '-';
 
   // Tự chọn bảng phù hợp (Thu nhập / Chi phí)
@@ -55,7 +54,6 @@ async function submitToSheet() {
       date: parsedData.date,
       category: parsedData.category,
       amount: parsedData.amount,
-      payer: parsedData.payer,
       note: parsedData.category || parsedData.note,
       tableKey: tableSelect ? tableSelect.value : '',
       sheetId: sheetSelect ? sheetSelect.value : ''

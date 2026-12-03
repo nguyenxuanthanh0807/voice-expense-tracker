@@ -48,14 +48,8 @@ const showRow = r => (r || []).map(cell).join(' | ').replace(/(\s*\|\s*)+$/, '')
       console.log(`   trên : ${showRow(rows[t.lastDataRow]).slice(0, 95)}`);
       console.log(`   dưới : ${showRow(rows[t.lastDataRow + 1]).slice(0, 95)}`);
 
-      for (const payer of ['em', 'anh']) {
-        try {
-          const v = buildRowValues(t, { date: '', amount: 50000, payer, note: 'mì cay' });
-          console.log(`   ghi (${payer} trả): ${JSON.stringify(v)}`);
-        } catch (e) {
-          console.log(`   ghi (${payer} trả): ⚠️ ${e.message}`);
-        }
-      }
+      const v = buildRowValues(t, { date: '', amount: 50000, note: 'mì cay' });
+      console.log(`   dòng sẽ ghi: ${JSON.stringify(v)}`);
     }
   }
 

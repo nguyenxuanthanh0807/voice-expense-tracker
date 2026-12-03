@@ -61,8 +61,8 @@ Mở trình duyệt: http://localhost:3000
 
 Khi ghi, app:
 - Lưu **ngày + giờ** vào cột `NGÀY`
-- Ghi số tiền vào đúng cột `Chi phí (em trả)` hoặc `Chi phí (anh trả)`
-- Để **trống** cột `Đã phê duyệt` — dành cho bạn duyệt sau
+- Ghi **nội dung + số tiền** vào cột `Ghi chú` (vd: `Mì cay — 50.000 đ`)
+- **Để trống** các cột tiền (`Chi phí (em trả)`, `Chi phí (anh trả)`, `Tiền ứng (quỹ)`) và cột `Đã phê duyệt` — bạn vào Sheet phân loại ai trả sau
 - Chèn dòng ngay trên dòng tổng của bảng, không đè dữ liệu
 - Hiện thanh **↩ Hoàn tác** (5 phút) để xoá lại nếu ghi nhầm
 
