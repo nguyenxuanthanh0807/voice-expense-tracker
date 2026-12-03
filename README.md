@@ -1,5 +1,7 @@
 # 🎤 Voice Expense Tracker
 
+[![CI](https://github.com/nguyenxuanthanh0807/voice-expense-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/nguyenxuanthanh0807/voice-expense-tracker/actions/workflows/ci.yml)
+
 Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự động vào Google Sheets.
 
 ## ✨ Tính năng
