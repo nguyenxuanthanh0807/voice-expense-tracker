@@ -3,292 +3,220 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= title %></title>
+  <title><%= title %> — Voice Expense Tracker</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #f0f2f5;
+      background: #eef1f6;
       min-height: 100vh;
+      color: #1f2430;
     }
     .header {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: white;
-      padding: 20px;
+      padding: 16px 22px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
     }
-    .header h1 { font-size: 20px; }
-    .user-info { display: flex; align-items: center; gap: 10px; }
-    .user-info img { width: 35px; height: 35px; border-radius: 50%; }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .user-info { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    .user-info img { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); }
     .logout-btn {
-      background: rgba(255,255,255,0.2);
-      color: white;
-      border: none;
-      padding: 8px 15px;
-      border-radius: 8px;
-      cursor: pointer;
-      text-decoration: none;
-      font-size: 13px;
+      background: rgba(255,255,255,0.18);
+      color: white; border: none; padding: 7px 14px;
+      border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px;
     }
-    .main-content {
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 20px;
+    .logout-btn:hover { background: rgba(255,255,255,0.3); }
+
+    .main { max-width: 640px; margin: 0 auto; padding: 20px; }
+
+    .card {
+      background: white; border-radius: 16px; padding: 24px;
+      box-shadow: 0 4px 18px rgba(20,30,60,.07); margin-bottom: 20px;
     }
-    /* Voice Recorder Section */
-    .voice-section {
-      background: white;
-      border-radius: 15px;
-      padding: 25px;
-      text-align: center;
-      margin-bottom: 20px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    .card h2 { font-size: 17px; margin-bottom: 16px; color: #2a2f3c; }
+
+    .sheet-badge {
+      display: inline-block; background: #eef1ff; color: #4c5bd4;
+      font-size: 12px; padding: 4px 10px; border-radius: 20px; margin-bottom: 14px;
     }
-    .voice-section h2 { color: #333; margin-bottom: 15px; font-size: 18px; }
-    .mic-btn {
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
-      border: none;
-      background: linear-gradient(135deg, #ff6b6b, #ee5a24);
-      color: white;
-      font-size: 35px;
-      cursor: pointer;
-      transition: all 0.3s;
-      box-shadow: 0 5px 20px rgba(238,90,36,0.4);
-    }
-    .mic-btn:hover { transform: scale(1.1); }
-    .mic-btn.listening {
-      animation: pulse 1s infinite;
-      background: linear-gradient(135deg, #ff4757, #ff6b81);
-    }
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(255,71,87,0.4); }
-      50% { box-shadow: 0 0 0 20px rgba(255,71,87,0); }
-    }
-    .status-text { margin-top: 15px; color: #888; font-size: 14px; min-height: 20px; }
-    .transcript-box {
-      margin-top: 15px;
-      padding: 12px;
-      background: #f8f9fa;
-      border-radius: 10px;
-      font-size: 15px;
-      color: #333;
-      min-height: 40px;
-      display: none;
-    }
-    /* Parser Result */
-    .parsed-result {
-      background: #e8f5e9;
-      border: 2px solid #4caf50;
-      border-radius: 10px;
-      padding: 15px;
-      margin-top: 15px;
-      display: none;
-    }
-    .parsed-result h3 { color: #2e7d32; margin-bottom: 10px; font-size: 16px; }
-    .parsed-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; }
-    .parsed-label { color: #666; }
-    .parsed-value { color: #333; font-weight: bold; }
-    /* Submit Button */
-    .submit-btn {
-      margin-top: 15px;
-      background: #4caf50;
-      color: white;
-      border: none;
-      padding: 12px 30px;
-      border-radius: 10px;
-      font-size: 15px;
-      cursor: pointer;
-      display: none;
-      width: 100%;
-    }
-    .submit-btn:hover { background: #43a047; }
-    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    /* Tab Selection */
+
     .tab-select {
-      margin-top: 15px;
-      padding: 10px;
-      border-radius: 8px;
-      border: 2px solid #ddd;
-      font-size: 14px;
-      width: 100%;
+      width: 100%; padding: 12px; border-radius: 10px;
+      border: 2px solid #e2e6ef; font-size: 14px; margin-bottom: 18px;
+      background: #fafbff; color: #333;
     }
-    /* Quick Buttons */
-    .quick-buttons { display: flex; gap: 8px; margin-top: 15px; flex-wrap: wrap; }
-    .quick-btn {
-      padding: 8px 15px;
-      border-radius: 20px;
-      border: 2px solid #667eea;
-      background: white;
-      color: #667eea;
-      font-size: 13px;
-      cursor: pointer;
-      transition: all 0.2s;
+    .tab-select:focus { outline: none; border-color: #667eea; }
+
+    .mic-wrap { text-align: center; padding: 6px 0 10px; }
+    .mic-btn {
+      width: 92px; height: 92px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+      color: white; font-size: 38px; cursor: pointer;
+      transition: transform .2s, box-shadow .2s;
+      box-shadow: 0 8px 24px rgba(238,90,36,.35);
     }
-    .quick-btn:hover, .quick-btn.active {
-      background: #667eea;
-      color: white;
+    .mic-btn:hover { transform: scale(1.06); }
+    .mic-btn.listening { animation: pulse 1.2s infinite; background: linear-gradient(135deg,#ff4757,#ff6b81); }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(255,71,87,.45); }
+      50% { box-shadow: 0 0 0 22px rgba(255,71,87,0); }
     }
-    /* History Section */
-    .history-section {
-      background: white;
-      border-radius: 15px;
-      padding: 20px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    .status { margin-top: 14px; color: #7a8194; font-size: 14px; min-height: 20px; }
+
+    .transcript {
+      margin-top: 14px; padding: 14px; background: #f6f8fc;
+      border-radius: 12px; font-size: 15px; line-height: 1.5;
+      min-height: 44px; display: none; color: #2a2f3c;
     }
-    .history-section h2 { color: #333; margin-bottom: 15px; font-size: 18px; }
+    .transcript .interim { color: #98a0b3; font-style: italic; }
+
+    .parsed {
+      margin-top: 16px; background: #effaf1; border: 1.5px solid #b7e4c0;
+      border-radius: 12px; padding: 16px; display: none;
+    }
+    .parsed h3 { font-size: 15px; color: #1e7b34; margin-bottom: 10px; }
+    .prow { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; border-bottom: 1px dashed #d8ecdc; }
+    .prow:last-child { border-bottom: none; }
+    .prow .k { color: #6b7280; }
+    .prow .v { color: #1f2937; font-weight: 600; }
+
+    .submit-btn {
+      margin-top: 16px; width: 100%; padding: 14px;
+      background: #22a04a; color: white; border: none; border-radius: 12px;
+      font-size: 15px; font-weight: 600; cursor: pointer; display: none;
+    }
+    .submit-btn:hover { background: #1c8c40; }
+    .submit-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+    .quick { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .quick button {
+      flex: 1; min-width: 120px; padding: 10px; border-radius: 10px;
+      border: 2px solid #667eea; background: white; color: #667eea;
+      font-size: 13px; cursor: pointer; font-weight: 500;
+    }
+    .quick button:hover { background: #667eea; color: white; }
+
     .history-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .history-table th { background: #667eea; color: white; padding: 10px; text-align: left; }
-    .history-table td { padding: 10px; border-bottom: 1px solid #eee; }
-    .history-table tr:hover { background: #f8f9fa; }
-    .empty-state { text-align: center; padding: 30px; color: #999; }
-    /* Success Message */
-    .success-msg {
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      background: #4caf50;
-      color: white;
-      padding: 15px 25px;
-      border-radius: 10px;
-      display: none;
-      animation: slideIn 0.3s ease;
+    .history-table th { background: #667eea; color: white; padding: 9px 8px; text-align: left; font-weight: 500; }
+    .history-table td { padding: 9px 8px; border-bottom: 1px solid #eef1f6; vertical-align: top; }
+    .history-table tr:last-child td { border-bottom: none; }
+    .empty { text-align: center; color: #98a0b3; padding: 26px; font-size: 14px; }
+
+    .notice {
+      background: #fff7e6; border: 1px solid #ffd591; color: #a35b00;
+      padding: 12px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 16px;
     }
-    @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
-    /* Error Message */
-    .error-msg {
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      background: #f44336;
-      color: white;
-      padding: 15px 25px;
-      border-radius: 10px;
-      display: none;
+
+    .tips { background: #fff8ee; border-radius: 16px; padding: 20px; }
+    .tips h3 { color: #b45309; font-size: 15px; margin-bottom: 10px; }
+    .tip { font-size: 13px; color: #92400e; padding: 4px 0; }
+
+    .toast {
+      position: fixed; top: 18px; right: 18px; color: white;
+      padding: 14px 22px; border-radius: 12px; font-size: 14px;
+      display: none; z-index: 99; box-shadow: 0 6px 20px rgba(0,0,0,.2);
     }
-    /* Tips */
-    .tips-section {
-      background: #fff3e0;
-      border-radius: 15px;
-      padding: 20px;
-      margin-top: 20px;
-    }
-    .tips-section h3 { color: #e65100; margin-bottom: 10px; font-size: 16px; }
-    .tip-item { padding: 5px 0; font-size: 13px; color: #bf360c; }
-    @media (max-width: 480px) {
-      .header { flex-direction: column; gap: 10px; text-align: center; }
+    .toast.ok { background: #22a04a; }
+    .toast.err { background: #e3342f; }
+    @keyframes slideIn { from { transform: translateX(110%); } to { transform: translateX(0); } }
+
+    @media (max-width: 520px) {
       .history-table { font-size: 11px; }
-      .history-table th, .history-table td { padding: 6px; }
+      .history-table th, .history-table td { padding: 6px 5px; }
+      .quick button { min-width: 100%; }
     }
   </style>
 </head>
 <body>
-  <!-- Header -->
   <div class="header">
     <h1>🎤 Voice Expense Tracker</h1>
     <div class="user-info">
-      <% if (user && user._json && user._json.picture) { %>
-        <img src="<%= user._json.picture %>" alt="Avatar">
-      <% } %>
-      <span style="font-size:14px"><%= user && user.displayName ? user.displayName : 'User' %></span>
+      <% if (user && user.picture) { %><img src="<%= user.picture %>" alt=""><% } %>
+      <span><%= user && user.displayName ? user.displayName : 'User' %></span>
       <a href="/logout" class="logout-btn">Đăng xuất</a>
     </div>
   </div>
 
-  <!-- Main Content -->
-  <div class="main-content">
-    <!-- Voice Recorder -->
-    <div class="voice-section">
+  <div class="main">
+    <% if (warning) { %>
+      <div class="notice">⚠️ <%= warning %></div>
+    <% } %>
+
+    <div class="card">
       <h2>Nói để ghi nhận thu chi</h2>
-      
-      <!-- Tab selection -->
+      <div class="sheet-badge">📄 Sheet: <%= sheetTitle %></div>
+
       <select class="tab-select" id="sheetTab">
-        <option value="expense_detail">📋 Tab Chi phí (em trả / anh trả)</option>
-        <option value="income_tracking">💰 Tab Thu nhập (Nhân bản)</option>
+        <option value="expense_detail">📋 Chi phí (em trả / anh trả)</option>
+        <option value="income_tracking">💰 Thu nhập (thực tế)</option>
       </select>
 
-      <!-- Mic button -->
-      <br><br>
-      <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎙️</button>
-      
-      <p class="status-text" id="statusText">Nhấn nút để bắt đầu nói</p>
-      
-      <!-- Transcript -->
-      <div class="transcript-box" id="transcriptBox"></div>
-      
-      <!-- Parsed result -->
-      <div class="parsed-result" id="parsedResult">
-        <h3>✅ Dữ liệu đã phân tích:</h3>
-        <div class="parsed-row"><span class="parsed-label">Ngày:</span><span class="parsed-value" id="pDate">-</span></div>
-        <div class="parsed-row"><span class="parsed-label">Danh mục:</span><span class="parsed-value" id="pCategory">-</span></div>
-        <div class="parsed-row"><span class="parsed-label">Số tiền:</span><span class="parsed-value" id="pAmount">-</span></div>
-        <div class="parsed-row"><span class="parsed-label">Người trả:</span><span class="parsed-value" id="pPayer">-</span></div>
-        <div class="parsed-row"><span class="parsed-label">Ghi chú:</span><span class="parsed-value" id="pNote">-</span></div>
+      <div class="mic-wrap">
+        <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎙️</button>
+        <p class="status" id="statusText">Nhấn nút để bắt đầu nói</p>
       </div>
 
-      <!-- Submit button -->
-      <button class="submit-btn" id="submitBtn" onclick="submitToSheet()">
-        📤 Gửi vào Google Sheet
-      </button>
+      <div class="transcript" id="transcriptBox"></div>
 
-      <!-- Quick buttons -->
-      <div class="quick-buttons">
-        <button class="quick-btn" onclick="sayQuick('expense')">💸 Ghi nhận chi phí</button>
-        <button class="quick-btn" onclick="sayQuick('income')">💰 Ghi nhận thu nhập</button>
-        <button class="quick-btn" onclick="sayQuick('fund')">🏦 Quỹ</button>
+      <div class="parsed" id="parsedResult">
+        <h3>✅ Đã phân tích</h3>
+        <div class="prow"><span class="k">Ngày</span><span class="v" id="pDate">-</span></div>
+        <div class="prow"><span class="k">Danh mục</span><span class="v" id="pCategory">-</span></div>
+        <div class="prow"><span class="k">Số tiền</span><span class="v" id="pAmount">-</span></div>
+        <div class="prow"><span class="k">Người trả</span><span class="v" id="pPayer">-</span></div>
+        <div class="prow"><span class="k">Ghi chú</span><span class="v" id="pNote">-</span></div>
+      </div>
+
+      <button class="submit-btn" id="submitBtn" onclick="submitToSheet()">📤 Ghi vào Google Sheet</button>
+
+      <div class="quick">
+        <button onclick="quickMode('expense')">💸 Chi phí</button>
+        <button onclick="quickMode('income')">💰 Thu nhập</button>
       </div>
     </div>
 
-    <!-- History -->
-    <div class="history-section">
+    <div class="card">
       <h2>📜 Lịch sử gần đây</h2>
-      <% if (expenseData.length > 0) { %>
+      <% if (recent && recent.length > 0) { %>
         <table class="history-table">
           <thead>
-            <tr>
-              <th>Ngày</th>
-              <th>Chi phí (Em)</th>
-              <th>Chi phí (Anh)</th>
-              <th>Ghi chú</th>
-            </tr>
+            <tr><th>Ngày</th><th>Em trả</th><th>Anh trả</th><th>Ghi chú</th></tr>
           </thead>
           <tbody>
-            <% expenseData.slice(-15).reverse().forEach(row => { %>
+            <% recent.forEach(row => { %>
               <tr>
                 <td><%= row[0] || '-' %></td>
                 <td><%= row[1] || '-' %></td>
                 <td><%= row[2] || '-' %></td>
-                <td><%= row[5] || row[row.length - 1] || '-' %></td>
+                <td><%= row[5] || row[4] || '-' %></td>
               </tr>
             <% }) %>
           </tbody>
         </table>
       <% } else { %>
-        <div class="empty-state">Chưa có dữ liệu. Hãy bắt đầu ghi âm! 🎙️</div>
+        <div class="empty">Chưa có dữ liệu. Hãy bấm mic và nói! 🎙️</div>
       <% } %>
     </div>
 
-    <!-- Tips -->
-    <div class="tips-section">
-      <h3>💡 Mẹo nói lệnh hiệu quả:</h3>
-      <div class="tip-item">→ "mì cay 50 nghìn anh trả" → Chi phí Anh, mì cay, 50.000đ</div>
-      <div class="tip-item">→ "cơm tấm chín lăm k em trả" → Chi phí Em, cơm tấm, 95.000đ</div>
-      <div class="tip-item">→ "thu nhập hôm nay sáu trăm năm mươi nghìn" → Thu nhập 650.000đ</div>
-      <div class="tip-item">→ "xuất quỹ tuần mười hai ba mươi mốt tháng mười hai"</div>
-      <div class="tip-item">→ "năm mươi lăm nghìn anh trả bánh mì" → 55.000đ, anh, bánh mì</div>
+    <div class="tips">
+      <h3>💡 Ví dụ câu nói</h3>
+      <div class="tip">• "mì cay năm mươi nghìn anh trả"</div>
+      <div class="tip">• "cơm tấm chín lăm k em trả"</div>
+      <div class="tip">• "đổ xăng hai trăm nghìn anh trả"</div>
+      <div class="tip">• "thu nhập hôm nay sáu trăm năm mươi nghìn"</div>
+      <div class="tip">• "bánh mì hai mươi nghìn hôm qua"</div>
     </div>
   </div>
 
-  <!-- Notifications -->
-  <div class="success-msg" id="successMsg">✅ Đã ghi thành công vào Google Sheet!</div>
-  <div class="error-msg" id="errorMsg"></div>
+  <div class="toast" id="toast"></div>
 
-  <!-- JavaScript -->
-  <script src="/js/recognition.js"></script>
   <script src="/js/parser.js"></script>
+  <script src="/js/recognition.js"></script>
   <script src="/js/ui.js"></script>
 </body>
 </html>

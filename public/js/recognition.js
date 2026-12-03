@@ -1,126 +1,107 @@
 // =====================================================
-// VOICE RECOGNITION - Web Speech API (tiếng Việt)
+// VOICE RECOGNITION — Web Speech API (tiếng Việt)
 // =====================================================
 
 let recognition = null;
 let isRecording = false;
 let currentTranscript = '';
 let parsedData = null;
+let manualStop = false;
 
-/**
- * Initialize Speech Recognition for Vietnamese
- */
 function initSpeechRecognition() {
-  // Check browser support
-  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-    showStatus('⚠️ Trình duyệt không hỗ trợ ghi âm giọng nói. Dùng Chrome hoặc Edge.');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setStatus('⚠️ Trình duyệt không hỗ trợ nhận diện giọng nói. Dùng Chrome/Edge.');
+    document.getElementById('micBtn').disabled = true;
     return false;
   }
 
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  recognition = new SpeechRecognition();
-
-  // Vietnamese language
+  recognition = new SR();
   recognition.lang = 'vi-VN';
   recognition.continuous = true;
   recognition.interimResults = true;
-  recognition.maxAlternatives = 3;
+  recognition.maxAlternatives = 1;
 
-  recognition.onresult = function(event) {
-    let interimTranscript = '';
-    let finalTranscript = '';
-
+  recognition.onresult = (event) => {
+    let interim = '';
+    let final = '';
     for (let i = event.resultIndex; i < event.results.length; i++) {
-      const transcript = event.results[i][0].transcript;
-      if (event.results[i].isFinal) {
-        finalTranscript += transcript + ' ';
-      } else {
-        interimTranscript += transcript;
-      }
+      const txt = event.results[i][0].transcript;
+      if (event.results[i].isFinal) final += txt + ' ';
+      else interim += txt;
     }
 
-    // Show real-time interim result
-    document.getElementById('transcriptBox').style.display = 'block';
-    if (finalTranscript) {
-      document.getElementById('transcriptBox').innerHTML = '<strong>Nhận diện xong:</strong><br>' + finalTranscript;
-      currentTranscript = finalTranscript.trim();
-      // Parse the final transcript
+    const box = document.getElementById('transcriptBox');
+    box.style.display = 'block';
+
+    if (final) {
+      currentTranscript = (currentTranscript + ' ' + final).trim();
+      box.innerHTML = '<strong>Bạn nói:</strong> ' + escapeHtml(currentTranscript);
       parsedData = Parser.parse(currentTranscript);
-      displayParsedData(parsedData);
+      renderParsed(parsedData);
     } else {
-      document.getElementById('transcriptBox').innerHTML = '<em>Đang lắng nghe...</em><br>' + interimTranscript;
+      box.innerHTML = '<strong>Bạn nói:</strong> ' + escapeHtml(currentTranscript) +
+        ' <span class="interim">' + escapeHtml(interim) + '</span>';
     }
   };
 
-  recognition.onerror = function(event) {
-    console.error('Speech error:', event.error);
+  recognition.onerror = (event) => {
     if (event.error === 'no-speech') {
-      showStatus('😅 Không nghe thấy gì, hãy thử lại...');
+      setStatus('😅 Không nghe thấy gì, thử lại nhé...');
     } else if (event.error === 'not-allowed') {
-      showStatus('❌ Vui lòng cho phép truy cập micro!');
+      setStatus('❌ Bạn cần cho phép truy cập micro.');
+    } else if (event.error === 'aborted') {
+      // bỏ qua
     } else {
-      showStatus('❌ Lỗi: ' + event.error);
+      setStatus('❌ Lỗi: ' + event.error);
     }
-    stopRecordingUI();
   };
 
-  recognition.onend = function() {
-    // Auto-restart if still recording
-    if (isRecording) {
-      try {
-        recognition.start();
-      } catch(e) {
-        stopRecordingUI();
-      }
+  recognition.onend = () => {
+    // Nếu người dùng chưa bấm dừng và đang trong chế độ ghi → tự khởi động lại
+    if (isRecording && !manualStop) {
+      try { recognition.start(); } catch (e) { stopRecordingUI(); }
     } else {
-      document.getElementById('submitBtn').style.display = 'block';
+      stopRecordingUI();
     }
   };
 
   return true;
 }
 
-/**
- * Toggle voice recording on/off
- */
 function toggleRecording() {
-  if (isRecording) {
-    stopRecording();
-  } else {
-    startRecording();
-  }
+  if (isRecording) stopRecording();
+  else startRecording();
 }
 
 function startRecording() {
-  if (!recognition) {
-    if (!initSpeechRecognition()) return;
-  }
+  if (!recognition && !initSpeechRecognition()) return;
+  manualStop = false;
+  currentTranscript = '';
+  parsedData = null;
+
+  document.getElementById('transcriptBox').style.display = 'none';
+  document.getElementById('transcriptBox').innerHTML = '';
+  document.getElementById('parsedResult').style.display = 'none';
+  document.getElementById('submitBtn').style.display = 'none';
 
   try {
     recognition.start();
     isRecording = true;
-    
-    // Update UI
     document.getElementById('micBtn').classList.add('listening');
     document.getElementById('micBtn').textContent = '⏹️';
-    showStatus('🎙️ Đang ghi âm... Nói đi!');
-    document.getElementById('transcriptBox').style.display = 'none';
-    document.getElementById('parsedResult').style.display = 'none';
-    document.getElementById('submitBtn').style.display = 'none';
-  } catch(e) {
-    console.error('Start recording error:', e);
+    setStatus('🎙️ Đang ghi âm... Nói đi!');
+  } catch (e) {
+    console.error('start error:', e);
   }
 }
 
 function stopRecording() {
+  manualStop = true;
   isRecording = false;
-  
   if (recognition) {
-    try {
-      recognition.stop();
-    } catch(e) {}
+    try { recognition.stop(); } catch (e) {}
   }
-  
   stopRecordingUI();
 }
 
@@ -128,17 +109,24 @@ function stopRecordingUI() {
   isRecording = false;
   document.getElementById('micBtn').classList.remove('listening');
   document.getElementById('micBtn').textContent = '🎙️';
-  showStatus('Nhấn nút để bắt đầu nói');
   if (currentTranscript) {
+    setStatus('Đã ghi xong. Kiểm tra rồi bấm "Ghi vào Google Sheet".');
     document.getElementById('submitBtn').style.display = 'block';
+  } else {
+    setStatus('Nhấn nút để bắt đầu nói');
   }
 }
 
-function showStatus(text) {
+function setStatus(text) {
   document.getElementById('statusText').textContent = text;
 }
 
-// Initialize on page load
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initSpeechRecognition();
 });
