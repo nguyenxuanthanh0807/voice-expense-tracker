@@ -170,6 +170,14 @@ async function undoLast() {
   }
 }
 
+/** Đưa con trỏ vào ô gõ tay (khi micro không dùng được) */
+function focusManualInput() {
+  const el = document.getElementById('manualInput');
+  if (!el) return;
+  try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+  if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 /** Gõ tay câu nói (dùng khi không có micro / mở qua HTTP) */
 function parseManual() {
   const input = document.getElementById('manualInput');

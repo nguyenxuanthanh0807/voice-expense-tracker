@@ -20,11 +20,24 @@ function initSpeechRecognition() {
     return false;
   }
 
+  const ua = navigator.userAgent || '';
+  const isInApp = /FBAN|FBAV|Instagram|Zalo|Line\/|Twitter/i.test(ua);
+  const isIOS = /iPad|iPhone|iPod/.test(ua);
+  const isIOSChrome = isIOS && /CriOS/.test(ua);
+
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    setStatus('⚠️ Trình duyệt không hỗ trợ nhận diện giọng nói. Dùng Chrome/Edge, hoặc gõ tay bên dưới.');
-    document.getElementById('micBtn').disabled = true;
+    const hint = isIOSChrome
+      ? 'Trên iPhone, Chrome không hỗ trợ nhận giọng nói — mở bằng Safari.'
+      : 'Trình duyệt không hỗ trợ nhận diện giọng nói. Dùng Chrome/Edge.';
+    setStatus('⚠️ ' + hint + ' Hoặc gõ tay bên dưới.');
+    const btn = document.getElementById('micBtn');
+    if (btn) btn.disabled = true;
     return false;
+  }
+
+  if (isInApp) {
+    setStatus('⚠️ Đang mở trong app (Messenger/Zalo). Nếu mic lỗi, mở bằng Chrome/Safari hoặc gõ tay bên dưới.');
   }
 
   recognition = new SR();
@@ -57,14 +70,27 @@ function initSpeechRecognition() {
   };
 
   recognition.onerror = (event) => {
-    if (event.error === 'no-speech') {
+    const err = event.error;
+
+    if (err === 'no-speech') {
       setStatus('😅 Không nghe thấy gì, thử lại nhé...');
-    } else if (event.error === 'not-allowed') {
-      setStatus('❌ Bạn cần cho phép truy cập micro.');
-    } else if (event.error === 'aborted') {
-      // bỏ qua
+    } else if (err === 'aborted') {
+      // người dùng tự dừng — bỏ qua
+    } else if (err === 'not-allowed' || err === 'service-not-allowed') {
+      setStatus('❌ Trình duyệt chặn micro. Cấp quyền micro cho trình duyệt, hoặc dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
+      focusManualInput();
+    } else if (err === 'audio-capture') {
+      setStatus('❌ Không tìm thấy micro trên máy. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
+      focusManualInput();
+    } else if (err === 'network') {
+      setStatus('❌ Lỗi mạng khi nhận giọng nói. Kiểm tra kết nối rồi thử lại, hoặc gõ tay bên dưới.');
+      focusManualInput();
+    } else if (err === 'language-not-supported') {
+      setStatus('❌ Trình duyệt không hỗ trợ tiếng Việt. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
+      focusManualInput();
     } else {
-      setStatus('❌ Lỗi: ' + event.error);
+      setStatus('❌ Lỗi micro: ' + err + ' — dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
+      focusManualInput();
     }
   };
 
