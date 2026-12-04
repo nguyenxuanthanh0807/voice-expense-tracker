@@ -288,3 +288,53 @@ Lưu ý khi serverless:
 - App **không lưu state** trên server; mọi dữ liệu nằm trong Google Sheet.
 - Token Hoàn tác ký bằng `UNDO_SECRET` (hoặc `SPREADSHEET_ID`) nên vẫn dùng được
   giữa các lần gọi hàm khác nhau.
+
+---
+
+## 11. Môi trường Staging (test trước khi lên production)
+
+| | Production | Staging |
+|---|---|---|
+| Nhánh Git | `master` | `staging` |
+| Vercel | Environment **Production** | Environment **Preview** |
+| URL | https://voice-expense-tracker-murex.vercel.app | https://voice-expense-tracker-git-staging-voice-expense.vercel.app |
+| Tab dữ liệu | `THÁNG 12` — gid `1194278633` | `Bản sao của THÁNG 12` — gid `470002712` |
+| Dữ liệu | thật | test, ghi/xoá thoải mái |
+
+### Cấu hình Staging (Vercel → Environment Variables → Preview)
+
+| Biến | Giá trị |
+|---|---|
+| `SPREADSHEET_ID` | `1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0` (cùng file) |
+| `SHEET_GID` | `470002712` (tab test) |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | JSON service account |
+| `GOOGLE_CLIENT_ID` | OAuth Client ID |
+| `SESSION_SECRET` | chuỗi random ≥ 32 ký tự |
+| `OWNER_EMAIL` | `nguyenthuythanh9999@gmail.com` |
+
+> Thêm origin staging vào **Authorized JavaScript origins** của OAuth Client:
+> `https://voice-expense-tracker-git-staging-voice-expense.vercel.app`
+
+### Quy trình
+
+```bash
+# 1. Đưa code cần test lên staging
+git checkout staging
+git merge feat/<ten-nhanh>
+git push                       # Vercel tự deploy preview
+
+# 2. Test trên link staging
+
+# 3. Ổn rồi mới lên production
+git checkout master
+git merge staging
+git push                       # Vercel tự deploy production
+```
+
+### Lưu ý
+
+- Preview deployment mặc định bật **Vercel Authentication** → mở bằng trình duyệt đang
+  đăng nhập Vercel, hoặc tắt ở **Settings → Deployment Protection** nếu muốn mở trên điện thoại.
+- Tab `Người Dùng` và `NHẬT KÝ` nằm trong cùng file nên **dùng chung** với production.
+  Muốn tách hoàn toàn: copy cả file Sheet, đổi `SPREADSHEET_ID` cho Preview.
+- Sau khi đổi Environment Variables phải **Redeploy** nhánh `staging`.
