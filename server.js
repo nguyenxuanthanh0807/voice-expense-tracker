@@ -802,6 +802,8 @@ function lanAddresses() {
 // ---------- Đăng nhập Google + phân quyền ----------
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'nguyenthuythanh9999@gmail.com').toLowerCase().trim();
+// Cho phép nhiều email admin, cách nhau dấu phẩy
+const OWNER_EMAILS = OWNER_EMAIL.split(',').map(e => e.trim()).filter(Boolean);
 const SESSION_COOKIE = 'vet_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 ngày
 const SESSION_SECRET = process.env.SESSION_SECRET || `vet-session:${SPREADSHEET_ID}`;
@@ -925,7 +927,7 @@ function isActiveStatus(status) {
 function findUser(users, email) {
   const e = normalizeEmail(email);
   if (!e) return null;
-  if (e === OWNER_EMAIL) {
+  if (OWNER_EMAILS.includes(e)) {
     const found = (users || []).find(u => u.email === e);
     return { email: e, name: found && found.name ? found.name : 'Admin', role: 'owner', active: true };
   }
@@ -949,12 +951,12 @@ async function ensureUsersSheet(sheets) {
     valueInputOption: 'RAW',
     requestBody: { values: [USERS_HEADERS] }
   });
-  if (OWNER_EMAIL) {
+  if (OWNER_EMAILS.length > 0) {
     await sheets.spreadsheets.values.append({
       spreadsheetId: SPREADSHEET_ID,
       range: `'${USERS_SHEET}'!A:E`,
       valueInputOption: 'RAW',
-      requestBody: { values: [[OWNER_EMAIL, 'Admin', 'owner', 'hoạt động', 'tự tạo']] }
+      requestBody: { values: OWNER_EMAILS.map(e => [e, 'Admin', 'owner', 'hoạt động', 'tự tạo']) }
     });
   }
   return USERS_SHEET;
@@ -1537,6 +1539,7 @@ Object.assign(app, {
   parseCookies,
   findUser,
   isActiveStatus,
+  OWNER_EMAILS,
   isHttps,
   getUsers,
   invalidateUsersCache,
