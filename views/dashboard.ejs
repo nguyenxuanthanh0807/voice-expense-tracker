@@ -175,6 +175,11 @@
     }
     .undo-bar button:hover { background: #f59e0b; }
     .undo-bar button:disabled { opacity: .6; cursor: not-allowed; }
+    .undo-bar .undo-close {
+      background: transparent; color: #cbd5e1; border: none; cursor: pointer;
+      font-size: 16px; line-height: 1; padding: 6px 8px; border-radius: 8px; font-weight: 400;
+    }
+    .undo-bar .undo-close:hover { background: rgba(255,255,255,.12); color: #fff; }
 
     @media (max-width: 520px) {
       .history-table { font-size: 11px; }
@@ -304,6 +309,7 @@
   <div class="undo-bar" id="undoBar">
     <span id="undoText"></span>
     <button id="undoBtn" onclick="undoLast()">↩ Hoàn tác</button>
+    <button class="undo-close" type="button" onclick="dismissUndo()" aria-label="Đóng" title="Đóng">✕</button>
   </div>
 
   <script>

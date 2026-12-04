@@ -152,6 +152,15 @@ function showUndo(result) {
   undoTimer = setTimeout(() => bar.classList.remove('show'), 5 * 60 * 1000);
 }
 
+/** Đóng thanh Hoàn tác (không xoá gì) */
+function dismissUndo() {
+  const bar = document.getElementById('undoBar');
+  if (!bar) return;
+  bar.classList.remove('show');
+  bar.dataset.token = '';
+  clearTimeout(undoTimer);
+}
+
 /** Hoàn tác: xoá dòng vừa ghi */
 async function undoLast() {
   const bar = document.getElementById('undoBar');
