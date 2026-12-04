@@ -545,6 +545,69 @@ function buildRowValues(table, data) {
   return row;
 }
 
+/**
+ * Copy công thức của dòng phía trên vào các cột app KHÔNG ghi,
+ * để các cột tính toán (Chênh lệch, Tiền quỹ, Trạng thái…) tự chạy.
+ * writtenCols: Set các cột (0-based) app đã ghi giá trị.
+ */
+async function copyFormulasFromAbove(sheets, sheetTitle, gid, table, rowIndex, writtenCols) {
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  const firstDataRow = table.headerRow + 1;             // 0-based
+  if (!colCount || rowIndex <= firstDataRow) return 0;
+
+  const range = `'${sheetTitle}'!` +
+    `${colLetter(startCol + 1)}${firstDataRow + 1}:${colLetter(startCol + colCount)}${rowIndex + 1}`;
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range,
+    valueRenderOption: 'FORMULA'
+  });
+  const values = res.data.values || [];
+
+  // Dòng gần nhất phía trên có công thức ở cột mà app không ghi
+  const hasFormula = (row) => (row || []).some((v, c) =>
+    typeof v === 'string' && v.startsWith('=') && !writtenCols.has(startCol + c));
+
+  let srcOffset = -1;
+  for (let i = values.length - 1; i >= 0; i--) {
+    if (hasFormula(values[i])) { srcOffset = i; break; }
+  }
+  if (srcOffset < 0) return 0;
+
+  const srcRowIndex = firstDataRow + srcOffset;         // 0-based
+  const srcRow = values[srcOffset] || [];
+  const requests = [];
+  srcRow.forEach((v, c) => {
+    const col = startCol + c;
+    if (writtenCols.has(col)) return;
+    if (typeof v !== 'string' || !v.startsWith('=')) return;
+    requests.push({
+      copyPaste: {
+        source: {
+          sheetId: gid,
+          startRowIndex: srcRowIndex, endRowIndex: srcRowIndex + 1,
+          startColumnIndex: col, endColumnIndex: col + 1
+        },
+        destination: {
+          sheetId: gid,
+          startRowIndex: rowIndex, endRowIndex: rowIndex + 1,
+          startColumnIndex: col, endColumnIndex: col + 1
+        },
+        pasteType: 'PASTE_FORMULA',
+        pasteOrientation: 'NORMAL'
+      }
+    });
+  });
+  if (requests.length === 0) return 0;
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests }
+  });
+  return requests.length;
+}
+
 // ---------- Chèn 1 dòng vào cuối một bảng ----------
 async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
   const insertAt = table.lastDataRow + 1;
@@ -567,13 +630,31 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
   });
 
   const rowNumber = insertAt + 1;
-  const lastCol = colLetter(rowValues.length);
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: SPREADSHEET_ID,
-    range: `'${sheetTitle}'!A${rowNumber}:${lastCol}${rowNumber}`,
-    valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [rowValues] }
+  // CHỈ ghi những ô có giá trị — không ghi ô trống, để công thức của dòng
+  // (Chênh lệch, Tiền quỹ, Trạng thái…) vẫn chạy như khi kéo công thức trong Sheet
+  const data = [];
+  rowValues.forEach((v, i) => {
+    if (v === '' || v == null) return;
+    data.push({
+      range: `'${sheetTitle}'!${colLetter(i + 1)}${rowNumber}`,
+      values: [[v]]
+    });
   });
+  if (data.length > 0) {
+    await sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: { valueInputOption: 'USER_ENTERED', data }
+    });
+  }
+
+  // Copy công thức của dòng phía trên vào các cột còn lại (để công thức tự chạy)
+  const writtenCols = new Set();
+  rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
+  try {
+    await copyFormulasFromAbove(sheets, sheetTitle, gid, table, insertAt, writtenCols);
+  } catch (e) {
+    console.warn('Không copy được công thức cho dòng mới:', e.message);
+  }
 
   // Cột ngày kiểu TEXT → ghi ngày dạng chữ để Sheet không đổi thành số serial
   if (table.dateColType === 'TEXT') {
