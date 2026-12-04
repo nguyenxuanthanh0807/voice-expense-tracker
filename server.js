@@ -7,6 +7,7 @@
 require('dotenv').config();
 const express = require('express');
 const { google } = require('googleapis');
+const { OAuth2Client } = require('google-auth-library');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -798,13 +799,361 @@ function lanAddresses() {
   return out;
 }
 
+// ---------- Đăng nhập Google + phân quyền ----------
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'nguyenthuythanh9999@gmail.com').toLowerCase().trim();
+const SESSION_COOKIE = 'vet_session';
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 ngày
+const SESSION_SECRET = process.env.SESSION_SECRET || `vet-session:${SPREADSHEET_ID}`;
+const USERS_SHEET = 'Người Dùng';
+const LOG_SHEET = 'NHẬT KÝ';
+const USERS_CACHE_MS = 60 * 1000;
+
+const USERS_HEADERS = ['Email', 'Tên', 'Vai trò', 'Trạng thái', 'Ghi chú'];
+const LOG_HEADERS = [
+  'Thời gian', 'Email', 'Tên', 'Hành động', 'Tab', 'Bảng', 'Dòng',
+  'Ngày ghi', 'Nội dung', 'Số tiền', 'Chi tiết'
+];
+
+function normalizeEmail(v) {
+  return String(v == null ? '' : v).toLowerCase().trim();
+}
+
+/** Chuẩn hoá chuỗi ngày để ghép nhật ký: "04/12/2026 10:50:00" → "4/12/2026 10:50" */
+function normalizeDateKey(v) {
+  let s = normalizeCell(v).replace(/\s+/g, ' ').trim();
+  s = s.replace(/^(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(\d{1,2}:\d{2}):\d{2}$/, '$1 $2');
+  s = s.replace(/^0?(\d{1,2})\/0?(\d{1,2})\/(\d{2,4})/,
+    (m, d, mo, y) => `${Number(d)}/${Number(mo)}/${y}`);
+  return s;
+}
+
+/** "04/12/2026 10:36:12" theo múi giờ VN */
+function getTimestampVN() {
+  const t = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  }).format(new Date());
+  return `${getTodayVN()} ${t}`;
+}
+
+// --- Session cookie (ký HMAC, không cần database) ---
+function signSession(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifySession(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const expect = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  const a = Buffer.from(sig || '');
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!payload || !payload.email || !payload.exp || payload.exp < Date.now()) return null;
+    return payload;
+  } catch (e) {
+    return null;
+  }
+}
+
+function parseCookies(header) {
+  const out = {};
+  String(header || '').split(';').forEach(part => {
+    const i = part.indexOf('=');
+    if (i < 0) return;
+    const k = part.slice(0, i).trim();
+    if (!k) return;
+    out[k] = decodeURIComponent(part.slice(i + 1).trim());
+  });
+  return out;
+}
+
+function isHttps(req) {
+  return req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+}
+
+function setSessionCookie(req, res, payload) {
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(signSession(payload))}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`
+  ];
+  if (isHttps(req)) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(req, res) {
+  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (isHttps(req)) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+// --- Xác thực Google ID token ---
+let _oauthClient = null;
+
+function getOAuthClient() {
+  if (!_oauthClient) _oauthClient = new OAuth2Client(GOOGLE_CLIENT_ID);
+  return _oauthClient;
+}
+
+async function verifyGoogleCredential(credential) {
+  if (!GOOGLE_CLIENT_ID) throw new Error('Chưa cấu hình GOOGLE_CLIENT_ID');
+  const ticket = await getOAuthClient().verifyIdToken({
+    idToken: credential,
+    audience: GOOGLE_CLIENT_ID
+  });
+  const p = ticket.getPayload();
+  if (!p || !p.email || !p.email_verified) throw new Error('Tài khoản Google chưa xác minh email');
+  return p;
+}
+
+// --- Danh sách người dùng (tab "Người Dùng") ---
+let _usersCache = { at: 0, list: null };
+
+function isActiveStatus(status) {
+  const s = normalizeCell(status);
+  if (!s) return true;
+  return !/(tạm dừng|tam dung|khoá|khoa|ngừng|ngung|inactive|disabled|off)/.test(s);
+}
+
+/** Tìm user trong danh sách; OWNER_EMAIL luôn có quyền owner */
+function findUser(users, email) {
+  const e = normalizeEmail(email);
+  if (!e) return null;
+  if (e === OWNER_EMAIL) {
+    const found = (users || []).find(u => u.email === e);
+    return { email: e, name: found && found.name ? found.name : 'Admin', role: 'owner', active: true };
+  }
+  const u = (users || []).find(x => x.email === e);
+  if (!u) return null;
+  return { email: u.email, name: u.name, role: u.role || 'editor', active: isActiveStatus(u.status) };
+}
+
+async function ensureUsersSheet(sheets) {
+  const meta = await getSpreadsheetMeta(sheets);
+  const found = meta.find(m => normalizeCell(m.title) === normalizeCell(USERS_SHEET));
+  if (found) return found.title;
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests: [{ addSheet: { properties: { title: USERS_SHEET } } }] }
+  });
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `'${USERS_SHEET}'!A1:E1`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [USERS_HEADERS] }
+  });
+  if (OWNER_EMAIL) {
+    await sheets.spreadsheets.values.append({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${USERS_SHEET}'!A:E`,
+      valueInputOption: 'RAW',
+      requestBody: { values: [[OWNER_EMAIL, 'Admin', 'owner', 'hoạt động', 'tự tạo']] }
+    });
+  }
+  return USERS_SHEET;
+}
+
+async function getUsers(sheets) {
+  if (_usersCache.list && Date.now() - _usersCache.at < USERS_CACHE_MS) return _usersCache.list;
+
+  let list = [];
+  try {
+    const title = await ensureUsersSheet(sheets);
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${title}'!A2:E`
+    });
+    list = (res.data.values || []).map(r => ({
+      email: normalizeEmail((r || [])[0]),
+      name: String((r || [])[1] || '').trim(),
+      role: normalizeCell((r || [])[2]) || 'editor',
+      status: normalizeCell((r || [])[3]) || 'hoạt động',
+      note: String((r || [])[4] || '').trim()
+    })).filter(u => u.email);
+  } catch (e) {
+    console.warn('Không đọc được tab Người Dùng:', e.message);
+  }
+  _usersCache = { at: Date.now(), list };
+  return list;
+}
+
+function invalidateUsersCache() {
+  _usersCache = { at: 0, list: null };
+}
+
+// --- Nhật ký thao tác (tab "NHẬT KÝ") ---
+let _logSheetTitle = null;
+
+async function ensureLogSheet(sheets) {
+  if (_logSheetTitle) return _logSheetTitle;
+  const meta = await getSpreadsheetMeta(sheets);
+  const found = meta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
+  if (found) {
+    _logSheetTitle = found.title;
+    return _logSheetTitle;
+  }
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests: [{ addSheet: { properties: { title: LOG_SHEET } } }] }
+  });
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `'${LOG_SHEET}'!A1:K1`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [LOG_HEADERS] }
+  });
+  _logSheetTitle = LOG_SHEET;
+  return _logSheetTitle;
+}
+
+/**
+ * Ghi 1 dòng nhật ký. Không bao giờ làm hỏng luồng chính.
+ * @param {object} entry { user, action, sheet, table, row, content, amount, detail }
+ */
+async function appendLog(entry) {
+  try {
+    const sheets = getSheetsClient();
+    const title = await ensureLogSheet(sheets);
+    const u = entry.user || {};
+    const row = [
+      getTimestampVN(),
+      normalizeEmail(u.email),
+      u.name || '',
+      entry.action || '',
+      entry.sheet || '',
+      entry.table || '',
+      entry.row == null ? '' : String(entry.row),
+      entry.date || '',
+      entry.content || '',
+      entry.amount == null ? '' : String(entry.amount),
+      entry.detail || ''
+    ];
+    await sheets.spreadsheets.values.append({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${title}'!A:K`,
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: { values: [row] }
+    });
+  } catch (e) {
+    console.warn('Không ghi được nhật ký:', e.message);
+  }
+}
+
+/** Đọc nhật ký (tối đa `limit` dòng gần nhất) để hiển thị "Người nhập" */
+async function readLog(sheets, limit) {
+  try {
+    const title = await ensureLogSheet(sheets);
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${title}'!A2:K`
+    });
+    const rows = res.data.values || [];
+    return rows.slice(-limit).reverse();
+  } catch (e) {
+    return [];
+  }
+}
+
+// ---------- Middleware đăng nhập ----------
+app.use((req, res, next) => {
+  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  req.user = verifySession(token);
+  next();
+});
+
+// Chưa cấu hình GOOGLE_CLIENT_ID → chạy như cũ (mở công khai), hiện cảnh báo trên UI
+function authRequired() {
+  return !!GOOGLE_CLIENT_ID;
+}
+
+function requireLogin(req, res, next) {
+  if (!authRequired() || req.user) return next();
+  if (req.path.startsWith('/api/')) {
+    return res.status(401).json({ error: 'Chưa đăng nhập. Hãy đăng nhập bằng Google.' });
+  }
+  return res.redirect('/?error=login');
+}
+
 // ---------- Routes ----------
 
 app.get('/', (req, res) => {
-  res.render('welcome', { title: 'Voice Expense Tracker' });
+  if (req.user && authRequired()) return res.redirect('/dashboard');
+  res.render('welcome', {
+    title: 'Voice Expense Tracker',
+    googleClientId: GOOGLE_CLIENT_ID,
+    loggedIn: !!req.user,
+    user: req.user || null,
+    error: req.query.error || ''
+  });
 });
 
-app.get('/dashboard', async (req, res) => {
+// --- Đăng nhập Google ---
+app.post('/api/auth/google', async (req, res) => {
+  try {
+    if (!authRequired()) {
+      return res.status(500).json({ error: 'Server chưa cấu hình GOOGLE_CLIENT_ID.' });
+    }
+    const credential = req.body && req.body.credential;
+    if (!credential) return res.status(400).json({ error: 'Thiếu credential.' });
+
+    const payload = await verifyGoogleCredential(credential);
+    const sheets = getSheetsClient();
+    const users = await getUsers(sheets);
+    const user = findUser(users, payload.email);
+
+    if (!user) {
+      await appendLog({ user: { email: payload.email, name: payload.name }, action: 'từ chối', detail: 'email không có trong danh sách' });
+      return res.status(403).json({ error: 'Email này không có quyền dùng app.' });
+    }
+    if (!user.active) {
+      await appendLog({ user, action: 'từ chối', detail: 'tài khoản đang tạm dừng' });
+      return res.status(403).json({ error: 'Tài khoản đang tạm dừng.' });
+    }
+
+    setSessionCookie(req, res, {
+      email: user.email,
+      name: user.name || payload.name || '',
+      picture: payload.picture || '',
+      role: user.role,
+      exp: Date.now() + SESSION_TTL_MS
+    });
+    await appendLog({ user, action: 'đăng nhập' });
+
+    res.json({
+      success: true,
+      user: { email: user.email, name: user.name || payload.name || '', picture: payload.picture || '', role: user.role }
+    });
+  } catch (err) {
+    console.error('Login error:', err.message);
+    res.status(401).json({ error: 'Đăng nhập thất bại: ' + err.message });
+  }
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  if (req.user) appendLog({ user: req.user, action: 'đăng xuất' });
+  clearSessionCookie(req, res);
+  res.json({ success: true });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  res.json({
+    authRequired: authRequired(),
+    user: req.user
+      ? { email: req.user.email, name: req.user.name, picture: req.user.picture, role: req.user.role }
+      : null
+  });
+});
+
+app.get('/dashboard', requireLogin, async (req, res) => {
   let recent = [];
   let sheetTitle = '—';
   let warning = null;
@@ -814,6 +1163,7 @@ app.get('/dashboard', async (req, res) => {
   let currentTableKey = req.query.tableKey || null;
   let historyCols = [];
   let headerRowValues = [];
+  let recentBy = [];
 
   try {
     const sheets = getSheetsClient();
@@ -883,6 +1233,22 @@ app.get('/dashboard', async (req, res) => {
           recent.push(row);
         }
       }
+
+      // Ai đã nhập? Ghép với tab NHẬT KÝ theo (tab | bảng | ngày ghi)
+      try {
+        const logRows = await readLog(sheets, 300);
+        const byKey = {};
+        for (const r of logRows) {
+          if (normalizeCell((r || [])[3]) !== 'ghi') continue;
+          const key = `${normalizeCell((r || [])[4])}|${normalizeCell((r || [])[5])}|${normalizeDateKey((r || [])[7])}`;
+          if (!byKey[key]) byKey[key] = String((r || [])[1] || '').trim();
+        }
+        const dcol = table.dateCol || 0;
+        recentBy = recent.map(row =>
+          byKey[`${normalizeCell(sheetTitle)}|${normalizeCell(table.key)}|${normalizeDateKey(row[dcol])}`] || '');
+      } catch (e) {
+        // không ghép được cũng không sao
+      }
     }
   } catch (err) {
     console.error('Dashboard error:', err.message);
@@ -898,12 +1264,15 @@ app.get('/dashboard', async (req, res) => {
     currentTableKey,
     historyCols,
     recent,
+    recentBy,
+    user: req.user || null,
+    authRequired: authRequired(),
     warning
   });
 });
 
 // ---------- API: danh sách tab ----------
-app.get('/api/sheets', async (req, res) => {
+app.get('/api/sheets', requireLogin, async (req, res) => {
   try {
     const sheets = getSheetsClient();
     res.json({ sheets: await listSheets(sheets), defaultSheetId: SHEET_GID });
@@ -913,7 +1282,7 @@ app.get('/api/sheets', async (req, res) => {
 });
 
 // ---------- API: danh sách bảng trong 1 tab ----------
-app.get('/api/tables', async (req, res) => {
+app.get('/api/tables', requireLogin, async (req, res) => {
   try {
     const gid = Number(req.query.sheetId) || SHEET_GID;
     const sheets = getSheetsClient();
@@ -927,7 +1296,7 @@ app.get('/api/tables', async (req, res) => {
 });
 
 // ---------- API: ghi vào sheet ----------
-app.post('/api/submit-expense', async (req, res) => {
+app.post('/api/submit-expense', requireLogin, async (req, res) => {
   try {
     const { date, category, amount, payer, note, sheetId, tableKey } = req.body;
     const amountNum = Number(amount) || 0;
@@ -962,6 +1331,18 @@ app.post('/api/submit-expense', async (req, res) => {
 
     const result = await insertRowInTable(sheets, current.title, gid, table, rowValues, rows);
 
+    await appendLog({
+      user: req.user,
+      action: 'ghi',
+      sheet: current.title,
+      table: table.key,
+      row: result.insertedRow,
+      date: String(rowValues[table.dateCol || 0] || ''),
+      content: note || category || '',
+      amount: amountNum,
+      detail: result.mode === 'fill' ? 'điền dòng trống' : 'chèn dòng mới'
+    });
+
     // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
     let warning = null;
     if (table.amountCol >= 0 && table.amountColType === 'TEXT') {
@@ -987,12 +1368,13 @@ app.post('/api/submit-expense', async (req, res) => {
     res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning });
   } catch (err) {
     console.error('Submit error:', err);
+    await appendLog({ user: req.user, action: 'lỗi', detail: err.message });
     res.status(500).json({ error: 'Lỗi khi ghi vào Google Sheet!', detail: err.message });
   }
 });
 
 // ---------- API: hoàn tác dòng vừa ghi ----------
-app.post('/api/undo', async (req, res) => {
+app.post('/api/undo', requireLogin, async (req, res) => {
   const payload = verifyUndo(req.body && req.body.token);
   if (!payload) {
     return res.status(400).json({
@@ -1029,6 +1411,10 @@ app.post('/api/undo', async (req, res) => {
           ranges: payload.cols.map(c => `'${current.title}'!${colLetter(c + 1)}${payload.row}`)
         }
       });
+      await appendLog({
+        user: req.user, action: 'hoàn tác', sheet: current.title, row: payload.row,
+        detail: 'xoá nội dung dòng'
+      });
       return res.json({ success: true, clearedRow: payload.row });
     }
 
@@ -1048,6 +1434,10 @@ app.post('/api/undo', async (req, res) => {
       }
     });
 
+    await appendLog({
+      user: req.user, action: 'hoàn tác', sheet: current.title, row: payload.row,
+      detail: 'xoá dòng'
+    });
     res.json({ success: true, deletedRow: payload.row });
   } catch (err) {
     console.error('Undo error:', err);
@@ -1056,7 +1446,7 @@ app.post('/api/undo', async (req, res) => {
 });
 
 // ---------- API: đọc lịch sử ----------
-app.get('/api/history/:tableKey', async (req, res) => {
+app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
   try {
     const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
@@ -1124,6 +1514,21 @@ Object.assign(app, {
   formatDateColumn,
   ensureDateTimeColumn,
   normalizeCell,
+  normalizeEmail,
+  normalizeDateKey,
+  signSession,
+  verifySession,
+  parseCookies,
+  findUser,
+  isActiveStatus,
+  isHttps,
+  getUsers,
+  invalidateUsersCache,
+  appendLog,
+  readLog,
+  ensureLogSheet,
+  ensureUsersSheet,
+  getTimestampVN,
   isDateCell,
   isAmountCell,
   isHeaderRemnant,

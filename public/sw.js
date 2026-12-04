@@ -3,10 +3,9 @@
 // API luôn gọi mạng (không cache) để dữ liệu không bị cũ
 // =====================================================
 
-const CACHE = 'vet-v2';
+const CACHE = 'vet-v3';
 const PRECACHE = [
   '/',
-  '/dashboard',
   '/manifest.webmanifest',
   '/js/parser.js',
   '/js/recognition.js',

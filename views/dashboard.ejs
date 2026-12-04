@@ -30,6 +30,22 @@
     }
     .header h1 { font-size: 18px; font-weight: 600; }
 
+    .user-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+      border: 2px solid rgba(255,255,255,.75); flex: none;
+    }
+    .avatar-text {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,.22); font-weight: 700;
+    }
+    .user-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .95; }
+    .logout-btn {
+      background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.45);
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
+    }
+    .logout-btn:hover { background: rgba(255,255,255,.3); }
+
     .main { max-width: 640px; margin: 0 auto; padding: 20px; }
 
     .card {
@@ -123,6 +139,7 @@
     .history-table th { background: #667eea; color: white; padding: 9px 8px; text-align: left; font-weight: 500; }
     .history-table td { padding: 9px 8px; border-bottom: 1px solid #eef1f6; vertical-align: top; }
     .history-table tr:last-child td { border-bottom: none; }
+    .by-cell { color: #6b7488; font-size: 11px; white-space: nowrap; }
     .empty { text-align: center; color: #98a0b3; padding: 26px; font-size: 14px; }
 
     .notice {
@@ -170,11 +187,25 @@
 <body>
   <div class="header">
     <h1>🎤 Voice Expense Tracker</h1>
+    <% if (user) { %>
+      <div class="user-chip">
+        <% if (user.picture) { %>
+          <img class="avatar" src="<%= user.picture %>" alt="">
+        <% } else { %>
+          <span class="avatar avatar-text"><%= String(user.name || user.email || '?').slice(0, 1).toUpperCase() %></span>
+        <% } %>
+        <span class="user-name" title="<%= user.email %>"><%= user.name || user.email %></span>
+        <button class="logout-btn" onclick="logout()">Đăng xuất</button>
+      </div>
+    <% } %>
   </div>
 
   <div class="main">
     <% if (warning) { %>
       <div class="notice">⚠️ <%= warning %></div>
+    <% } %>
+    <% if (typeof authRequired !== 'undefined' && !authRequired) { %>
+      <div class="notice">⚠️ Chưa cấu hình đăng nhập Google (<code>GOOGLE_CLIENT_ID</code>) — app đang mở công khai.</div>
     <% } %>
 
     <div class="card">
@@ -241,12 +272,14 @@
           <thead>
             <tr>
               <% historyCols.forEach(c => { %><th><%= c.label %></th><% }) %>
+              <th>Người nhập</th>
             </tr>
           </thead>
           <tbody>
-            <% recent.forEach(row => { %>
+            <% recent.forEach((row, ri) => { %>
               <tr>
                 <% historyCols.forEach(c => { %><td><%= (row[c.i] || '-') %></td><% }) %>
+                <td class="by-cell"><%= (recentBy[ri] || '—') %></td>
               </tr>
             <% }) %>
           </tbody>
@@ -284,6 +317,11 @@
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
       });
+    }
+
+    async function logout() {
+      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+      location.href = '/';
     }
   </script>
   <script src="/js/parser.js"></script>

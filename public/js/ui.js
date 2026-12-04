@@ -76,6 +76,8 @@ async function submitToSheet() {
       body: JSON.stringify(payload)
     });
 
+    if (handleUnauthorized(res)) return;
+
     const result = await res.json();
     if (!res.ok || !result.success) {
       throw new Error(result.detail || result.error || 'Gửi thất bại');
@@ -166,6 +168,7 @@ async function undoLast() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     });
+    if (handleUnauthorized(res)) return;
     const r = await res.json();
     if (!res.ok || !r.success) throw new Error(r.error || r.detail || 'Hoàn tác thất bại');
 
@@ -216,6 +219,14 @@ function quickMode(type) {
   };
   setStatus('🎙️ ' + examples[type]);
   startRecording();
+}
+
+/** Phiên đăng nhập hết hạn → quay về trang đăng nhập */
+function handleUnauthorized(res) {
+  if (res.status !== 401) return false;
+  showToast('Phiên đăng nhập đã hết hạn — đang quay về trang đăng nhập…', 'err');
+  setTimeout(() => { location.href = '/'; }, 1200);
+  return true;
 }
 
 function showToast(msg, kind) {
