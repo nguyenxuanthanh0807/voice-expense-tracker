@@ -51,6 +51,41 @@ Mở `credentials.json` → copy `client_email`, rồi vào Google Sheet → **S
 
 > ⚠️ Quên bước này là lỗi phổ biến nhất: app deploy thành công nhưng `/dashboard` báo **403**.
 
+### 1.4. (Nên bật) Đăng nhập Google
+
+App dùng **Google Identity Services** để đăng nhập; server chỉ cần **Client ID** (không cần Client Secret).
+
+1. Google Cloud Console → **APIs & Services → OAuth consent screen**
+   - User type: **External** → Publishing status: **Testing**
+   - **Test users**: thêm email của bạn và người dùng (tối đa 100, không cần Google verify)
+2. **Credentials → Create Credentials → OAuth client ID**
+   - Application type: **Web application**
+   - **Authorized JavaScript origins**:
+     ```
+     https://voice-expense-tracker-murex.vercel.app
+     http://localhost:3000
+     ```
+     (thêm domain preview nếu muốn test trên nhánh, vd
+     `https://voice-expense-tracker-git-feat-google-login-<team>.vercel.app`)
+3. Copy **Client ID** → dùng cho biến `GOOGLE_CLIENT_ID` (mục 2).
+
+**Bỏ trống `GOOGLE_CLIENT_ID`** → app chạy như cũ, **không có đăng nhập** (ai có link cũng ghi được).
+Bật lên thì `/dashboard` và mọi `/api/*` đều yêu cầu đăng nhập.
+
+**Quản lý người được phép** — tab `Người Dùng` trong chính file Sheet (app tự tạo lần đầu):
+
+| Email | Tên | Vai trò | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| nguyenthuythanh9999@gmail.com | Admin | owner | hoạt động | tự tạo |
+| em@gmail.com | Em | editor | hoạt động | |
+
+- `OWNER_EMAIL` (env) **luôn** được phép, kể cả khi tab bị sửa sai → không bao giờ tự khoá mình ra ngoài.
+- Thêm người: thêm dòng mới. Chặn người: đổi `Trạng thái` = `tạm dừng`.
+- Thay đổi có hiệu lực sau **≤60 giây** (cache), không cần deploy lại.
+
+**Nhật ký** — tab `NHẬT KÝ` (app tự tạo): ghi lại mọi lần **đăng nhập / ghi / hoàn tác / lỗi / từ chối**,
+kèm email người thao tác.
+
 ---
 
 ## 2. Cách 1 — Vercel + GitHub (khuyến nghị)
@@ -80,8 +115,16 @@ Trong mục **Environment Variables**:
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | ✅ | **toàn bộ nội dung** `credentials.json` (dán 1 dòng) |
 | `SPREADSHEET_ID` | ✅ | `1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0` |
 | `SHEET_GID` | ✅ | `1194278633` |
+| `GOOGLE_CLIENT_ID` | nên có | OAuth Client ID (mục 1.4) — bỏ trống thì app **không có đăng nhập** |
+| `SESSION_SECRET` | nên có | chuỗi ngẫu nhiên ≥ 32 ký tự để ký cookie phiên |
+| `OWNER_EMAIL` | nên có | `nguyenthuythanh9999@gmail.com` — admin, luôn có quyền |
 | `APP_TIMEZONE` | — | `Asia/Ho_Chi_Minh` (mặc định đã đúng) |
 | `UNDO_SECRET` | — | khoá ký token Hoàn tác (mặc định lấy theo `SPREADSHEET_ID`) |
+
+> Tạo `SESSION_SECRET` nhanh:
+> ```bash
+> node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+> ```
 
 > `GOOGLE_APPLICATION_CREDENTIALS` chỉ dùng khi chạy ở máy — **không** cần trên Vercel.
 > `PORT` cũng không cần, Vercel tự cấp.
@@ -201,6 +244,10 @@ CI chạy: `node --check` các file JS, validate `manifest.webmanifest` + `verce
 | Hiện tượng | Nguyên nhân | Cách sửa |
 |---|---|---|
 | `/dashboard` báo **403** | Chưa share Sheet cho service account | Share quyền **Editor** cho `client_email` |
+| Đăng nhập báo `origin_mismatch` | Domain chưa khai báo trong OAuth Client | Thêm origin vào **Authorized JavaScript origins** (mục 1.4) |
+| Đăng nhập báo "Email này không có quyền" | Email chưa có trong tab `Người Dùng` | Thêm dòng vào tab `Người Dùng` (chờ ≤60s) |
+| Bị đăng xuất liên tục | Thiếu `SESSION_SECRET` (mỗi lần deploy đổi khoá) | Đặt `SESSION_SECRET` cố định |
+| Không đăng nhập được trên iPhone (PWA) | Google chặn sign-in trong chế độ standalone | Mở link bằng **Safari** để đăng nhập, sau đó mở lại PWA |
 | **500** "Chưa cấu hình Service Account" | Thiếu/sai `GOOGLE_SERVICE_ACCOUNT_JSON` | Dán lại JSON **trên 1 dòng**, giữ nguyên `\n` trong `private_key` |
 | Mic không bấm được | Trang chạy HTTP (không phải HTTPS) | Dùng link `https://…`; hoặc dùng nút **Gõ tay** |
 | Sửa code rồi mà app vẫn như cũ | Service worker cache `ui.js` | Tải lại app **2 lần** / xoá cache trình duyệt |

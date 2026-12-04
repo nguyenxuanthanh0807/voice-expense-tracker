@@ -12,7 +12,8 @@ Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự độ
 - 📋 **Chọn sheet & bảng** — Tự liệt kê mọi tab trong Doc và mọi bảng trong tab
 - ↩️ **Hoàn tác 5 phút** — Ghi nhầm thì xoá lại ngay, không cần mở Sheet
 - 📱 **Cài như app (PWA)** — Thêm vào màn hình chính, mở toàn màn hình, có icon riêng
-- 🚪 **Không cần đăng nhập** — Server tự xác thực bằng Service Account
+- 🔐 **Đăng nhập Google** — Chỉ email trong tab `Người Dùng` mới vào được; nhớ phiên 30 ngày
+- 🧾 **Nhật ký ai nhập** — Tab `NHẬT KÝ` ghi lại mọi lần ghi / hoàn tác / đăng nhập / lỗi
 - 💸 **Thông minh** — Phân tích lệnh: "mì cay 50k anh trả" → tự hiểu chi phí Anh 50.000đ
 - 🆓 **HOÀN TOÀN MIỄN PHÍ** — Không cần domain, hosting, hay mua API gì cả
 
