@@ -1064,9 +1064,25 @@ async function readLog(sheets, limit) {
 }
 
 // ---------- Middleware đăng nhập ----------
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
   req.user = verifySession(token);
+
+  // Kiểm tra lại danh sách mỗi request (cache 60s) → "tạm dừng" có hiệu lực ngay
+  if (req.user && authRequired()) {
+    try {
+      const users = await getUsers(getSheetsClient());
+      const u = findUser(users, req.user.email);
+      if (!u || !u.active) {
+        clearSessionCookie(req, res);
+        req.user = null;
+      } else {
+        req.user = { ...req.user, name: u.name || req.user.name, role: u.role };
+      }
+    } catch (e) {
+      // không đọc được danh sách → giữ phiên hiện tại
+    }
+  }
   next();
 });
 
