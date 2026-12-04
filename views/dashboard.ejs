@@ -46,7 +46,7 @@
     }
     .logout-btn:hover { background: rgba(255,255,255,.3); }
 
-    .main { max-width: 640px; margin: 0 auto; padding: 20px; }
+    .main { max-width: 640px; margin: 0 auto; padding: 20px 20px 96px; }
 
     .card {
       background: white; border-radius: 16px; padding: 24px;
@@ -135,11 +135,15 @@
     }
     .quick button:hover { background: #667eea; color: white; }
 
-    .history-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .history-table th { background: #667eea; color: white; padding: 9px 8px; text-align: left; font-weight: 500; }
-    .history-table td { padding: 9px 8px; border-bottom: 1px solid #eef1f6; vertical-align: top; }
+    .history-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    .history-table th { background: #667eea; color: white; padding: 9px 8px; text-align: left; font-weight: 500; white-space: nowrap; }
+    .history-table td { padding: 9px 8px; border-bottom: 1px solid #eef1f6; vertical-align: top; white-space: nowrap; }
     .history-table tr:last-child td { border-bottom: none; }
     .by-cell { color: #6b7488; font-size: 11px; white-space: nowrap; }
+    .table-scroll {
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      margin: 0 -6px; padding: 0 6px 6px;
+    }
     .empty { text-align: center; color: #98a0b3; padding: 26px; font-size: 14px; }
 
     .notice {
@@ -182,8 +186,17 @@
     .undo-bar .undo-close:hover { background: rgba(255,255,255,.12); color: #fff; }
 
     @media (max-width: 520px) {
-      .history-table { font-size: 11px; }
-      .history-table th, .history-table td { padding: 6px 5px; }
+      .header { padding: 12px 14px; gap: 8px; }
+      .header h1 { font-size: 15px; }
+      .user-chip { font-size: 12px; gap: 6px; }
+      .avatar { width: 26px; height: 26px; }
+      .user-name { max-width: 84px; }
+      .logout-btn { padding: 5px 8px; font-size: 11px; }
+      .main { padding: 14px 12px 96px; }
+      .card { padding: 16px; border-radius: 14px; }
+      .card h2 { font-size: 15px; }
+      .history-table { font-size: 11.5px; }
+      .history-table th, .history-table td { padding: 7px 6px; }
       .quick button { min-width: 100%; }
       .manual { flex-direction: column; }
     }
@@ -273,6 +286,7 @@
     <div class="card">
       <h2>📜 Lịch sử gần đây — <%= sheetTitle %></h2>
       <% if (recent && recent.length > 0 && historyCols && historyCols.length > 0) { %>
+        <div class="table-scroll">
         <table class="history-table">
           <thead>
             <tr>
@@ -289,6 +303,7 @@
             <% }) %>
           </tbody>
         </table>
+        </div>
       <% } else { %>
         <div class="empty">Chưa có dữ liệu. Hãy bấm mic (hoặc gõ tay) và nói! 🎙️</div>
       <% } %>
