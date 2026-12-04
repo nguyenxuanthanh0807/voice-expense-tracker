@@ -168,8 +168,10 @@ test('buildNoteText — ghép nội dung + số tiền (dùng cho fallback)', ()
 });
 
 test('withTime — thêm giờ nếu chưa có', () => {
-  assert.match(withTime('3/12/2026'), /^3\/12\/2026 \d{2}:\d{2}$/);
+  assert.match(withTime('3/12/2026'), /^3\/12\/2026 \d{2}:\d{2}(:\d{2})?$/);
   assert.strictEqual(withTime('3/12/2026 14:00'), '3/12/2026 14:00');
+  // có giây để 2 lần ghi trong cùng 1 phút vẫn khác nhau
+  assert.match(withTime('3/12/2026'), /^3\/12\/2026 \d{2}:\d{2}:\d{2}$/);
 });
 
 test('serialToVN — đổi serial của Google Sheets ra ngày giờ', () => {

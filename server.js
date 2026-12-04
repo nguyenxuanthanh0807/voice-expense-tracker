@@ -361,11 +361,18 @@ function getNowVN() {
   return `${getTodayVN()} ${getTimeVN()}`;
 }
 
-/** Thêm giờ vào chuỗi ngày nếu chưa có */
+/** Giờ hiện tại theo múi giờ VN: "14:35:07" */
+function getTimeWithSecondsVN() {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  }).format(new Date());
+}
+
+/** Thêm giờ (kèm giây) vào chuỗi ngày nếu chưa có */
 function withTime(dateStr) {
   if (!dateStr) return getNowVN();
   if (/\d{1,2}:\d{2}/.test(dateStr)) return dateStr;
-  return `${dateStr} ${getTimeVN()}`;
+  return `${dateStr} ${getTimeWithSecondsVN()}`;
 }
 
 /** Serial number của Google Sheets → "3/12/2026 14:04" */
@@ -1255,15 +1262,23 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       // Ai đã nhập? Ghép với tab NHẬT KÝ theo (tab | bảng | ngày ghi)
       try {
         const logRows = await readLog(sheets, 300);
-        const byKey = {};
+        const byKey = {};     // tab | bảng | ngày giờ | nội dung
+        const byDate = {};    // tab | bảng | ngày giờ (dự phòng)
         for (const r of logRows) {
           if (normalizeCell((r || [])[3]) !== 'ghi') continue;
-          const key = `${normalizeCell((r || [])[4])}|${normalizeCell((r || [])[5])}|${normalizeDateKey((r || [])[7])}`;
-          if (!byKey[key]) byKey[key] = String((r || [])[1] || '').trim();
+          const base = `${normalizeCell((r || [])[4])}|${normalizeCell((r || [])[5])}|${normalizeDateKey((r || [])[7])}`;
+          const email = String((r || [])[1] || '').trim();
+          const noteKey = `${base}|${normalizeCell((r || [])[8])}`;
+          if (!byKey[noteKey]) byKey[noteKey] = email;
+          if (!byDate[base]) byDate[base] = email;
         }
         const dcol = table.dateCol || 0;
-        recentBy = recent.map(row =>
-          byKey[`${normalizeCell(sheetTitle)}|${normalizeCell(table.key)}|${normalizeDateKey(row[dcol])}`] || '');
+        const ncol = table.noteCol >= 0 ? table.noteCol : -1;
+        recentBy = recent.map(row => {
+          const base = `${normalizeCell(sheetTitle)}|${normalizeCell(table.key)}|${normalizeDateKey(row[dcol])}`;
+          const noteKey = ncol >= 0 ? `${base}|${normalizeCell(row[ncol])}` : base;
+          return byKey[noteKey] || byDate[base] || '';
+        });
       } catch (e) {
         // không ghép được cũng không sao
       }
@@ -1525,6 +1540,7 @@ Object.assign(app, {
   formatVND,
   getTodayVN,
   getTimeVN,
+  getTimeWithSecondsVN,
   getNowVN,
   withTime,
   serialToVN,
