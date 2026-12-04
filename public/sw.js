@@ -3,7 +3,7 @@
 // API luôn gọi mạng (không cache) để dữ liệu không bị cũ
 // =====================================================
 
-const CACHE = 'vet-v1';
+const CACHE = 'vet-v2';
 const PRECACHE = [
   '/',
   '/dashboard',

@@ -5,7 +5,7 @@
 function renderParsed(data) {
   if (!data) return;
 
-  document.getElementById('pDate').textContent = data.date || '-';
+  document.getElementById('pDate').textContent = withTimeVN(data.date) || '-';
   document.getElementById('pCategory').textContent = data.category || '(từ câu nói)';
   document.getElementById('pAmount').textContent = formatVND(data.amount);
   document.getElementById('pNote').textContent = data.note || '-';
@@ -15,6 +15,17 @@ function renderParsed(data) {
 
   document.getElementById('parsedResult').style.display = 'block';
   document.getElementById('submitBtn').style.display = 'block';
+}
+
+/** "4/12/2026" → "4/12/2026 08:51" (giờ VN), giữ nguyên nếu đã có giờ */
+function withTimeVN(dateStr) {
+  const s = String(dateStr || '').trim();
+  if (!s) return '';
+  if (/\d{1,2}:\d{2}/.test(s)) return s;
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(new Date());
+  return `${s} ${time}`;
 }
 
 /** Chọn bảng có nhãn khớp với loại dữ liệu */
@@ -51,7 +62,7 @@ async function submitToSheet() {
     const sheetSelect = document.getElementById('sheetSelect');
 
     const payload = {
-      date: parsedData.date,
+      date: withTimeVN(parsedData.date),
       category: parsedData.category,
       amount: parsedData.amount,
       note: parsedData.category || parsedData.note,

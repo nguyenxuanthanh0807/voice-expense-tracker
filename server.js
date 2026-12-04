@@ -77,7 +77,8 @@ function getServiceAccountEmail() {
 // ---------- Metadata: các tab + các Table trong doc ----------
 const META_FIELDS =
   'sheets(properties(sheetId,title,index),' +
-  'tables(name,range,columnProperties(columnIndex,columnName,columnType)))';
+  'protectedRanges(range),' +
+  'tables(name,tableId,range,columnProperties(columnIndex,columnName,columnType,dataValidationRule)))';
 
 async function getSpreadsheetMeta(sheets) {
   const res = await sheets.spreadsheets.get({
@@ -88,6 +89,7 @@ async function getSpreadsheetMeta(sheets) {
     sheetId: sh.properties.sheetId,
     title: sh.properties.title,
     index: sh.properties.index,
+    protectedRanges: sh.protectedRanges || [],
     tables: sh.tables || []
   }));
 }
@@ -121,7 +123,8 @@ function normalizeCell(v) {
   return (v == null ? '' : String(v)).toLowerCase().trim();
 }
 
-const DATE_RE = /^\d{1,2}\s*[\/\-]\s*\d{1,2}(\s*[\/\-]\s*\d{2,4})?$/;
+// "28/11/2026", "28/11", "28-29/11", và có giờ: "3/12/2026 15:34"
+const DATE_RE = /^\d{1,2}\s*[\/\-]\s*\d{1,2}(\s*[\/\-]\s*\d{2,4})?(\s+\d{1,2}:\d{2}(:\d{2})?)?$/;
 
 /** Ô có phải ngày dạng 28/11/2026 hoặc 28/11 */
 function isDateCell(v) {
@@ -229,6 +232,8 @@ function buildTable(rows, headerRow, apiTable) {
   const idxOf = (kw) => names.findIndex(n => n.includes(kw));
 
   const dateCol = Math.max(0, names.findIndex(n => n === 'ngày' || n === 'tháng'));
+  const dateProp = colProps.find(c => (c.columnIndex == null ? 0 : c.columnIndex) === (dateCol - startCol));
+  const dateColType = dateProp && dateProp.columnType ? dateProp.columnType : '';
   const emCol = idxOf('em trả');
   const anhCol = idxOf('anh trả');
 
@@ -264,7 +269,11 @@ function buildTable(rows, headerRow, apiTable) {
     kind,
     label,
     isTable: !!apiTable,
+    tableId: apiTable && apiTable.tableId ? apiTable.tableId : null,
+    columnProperties: colProps,
+    startCol,
     dateCol,
+    dateColType,
     emCol: emCol >= 0 ? emCol : 1,
     anhCol: anhCol >= 0 ? anhCol : 2,
     hasEmCol: emCol >= 0,
@@ -370,6 +379,122 @@ function serialToVN(serial) {
   return `${base.getUTCDate()}/${base.getUTCMonth() + 1}/${base.getUTCFullYear()} ${p(hh)}:${p(mm)}`;
 }
 
+/** Định dạng hiển thị cho cột ngày */
+const DATE_ONLY_FORMAT = { type: 'DATE', pattern: 'dd/mm/yyyy' };
+const DATE_TIME_FORMAT = { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' };
+
+/**
+ * Chọn định dạng cho 1 ô ngày: có giờ thì hiện cả ngày + giờ.
+ * value là giá trị thô (UNFORMATTED_VALUE) — số serial hoặc chuỗi.
+ */
+function pickDateFormat(value) {
+  if (typeof value === 'number') {
+    return value % 1 !== 0 ? DATE_TIME_FORMAT : DATE_ONLY_FORMAT;
+  }
+  const s = String(value == null ? '' : value);
+  if (/\d{1,2}:\d{2}/.test(s)) return DATE_TIME_FORMAT;
+  if (/\d{1,2}\s*[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{2,4}/.test(s)) return DATE_ONLY_FORMAT;
+  return null;
+}
+
+/**
+ * Ô (0-based) có nằm trong vùng bảo vệ nào không.
+ */
+function isProtectedCell(protections, sheetId, rowIndex, colIndex) {
+  return (protections || []).some(p => {
+    const r = p.range || {};
+    if (r.sheetId != null && r.sheetId !== sheetId) return false;
+    const inRows = (r.startRowIndex == null || rowIndex >= r.startRowIndex) &&
+      (r.endRowIndex == null || rowIndex < r.endRowIndex);
+    const inCols = (r.startColumnIndex == null || colIndex >= r.startColumnIndex) &&
+      (r.endColumnIndex == null || colIndex < r.endColumnIndex);
+    return inRows && inCols;
+  });
+}
+
+/**
+ * Đặt định dạng ngày (+ giờ) cho cả cột ngày của 1 bảng.
+ * Ô nào có giờ → "dd/mm/yyyy hh:mm", ô chỉ có ngày → "dd/mm/yyyy".
+ * lastRow1Based: dòng cuối cần xử lý (mặc định = dòng dữ liệu cuối của bảng).
+ * protections: danh sách protectedRanges của sheet — ô bị khoá sẽ được bỏ qua.
+ */
+async function formatDateColumn(sheets, sheetTitle, gid, table, lastRow1Based, protections) {
+  const col = table.dateCol || 0;
+  // Cột kiểu TEXT: ngày được ghi dạng chữ, không cần number format
+  if (table.dateColType === 'TEXT') return 0;
+  const dc = colLetter(col + 1);
+  const from = table.headerRow + 2;                       // 1-based, dòng dữ liệu đầu tiên
+  const to = lastRow1Based || (table.lastDataRow + 1);    // 1-based, dòng cuối
+  if (!(to >= from)) return 0;
+
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `'${sheetTitle}'!${dc}${from}:${dc}${to}`,
+    valueRenderOption: 'UNFORMATTED_VALUE'
+  });
+  const values = (res.data.values || []).map(r => (r || [])[0]);
+
+  const requests = [];
+  values.forEach((v, i) => {
+    const numberFormat = pickDateFormat(v);
+    if (!numberFormat) return;
+    const rowIndex = from - 1 + i;                        // 0-based
+    if (isProtectedCell(protections, gid, rowIndex, col)) return;
+    requests.push({
+      repeatCell: {
+        range: {
+          sheetId: gid,
+          startRowIndex: rowIndex,
+          endRowIndex: rowIndex + 1,
+          startColumnIndex: col,
+          endColumnIndex: col + 1
+        },
+        cell: { userEnteredFormat: { numberFormat } },
+        fields: 'userEnteredFormat.numberFormat'
+      }
+    });
+  });
+
+  // Chia lô để tránh request quá lớn với bảng dài
+  for (let i = 0; i < requests.length; i += 200) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: { requests: requests.slice(i, i + 200) }
+    });
+  }
+  return requests.length;
+}
+
+/**
+ * Google Sheets Table quy định định dạng của từng cột — muốn cột ngày hiện cả giờ
+ * thì phải đổi columnType từ DATE → DATE_TIME (đặt numberFormat trực tiếp sẽ bị ghi đè).
+ * Chỉ đổi khi cột đang là DATE; cột DROPDOWN/TEXT thì để nguyên.
+ */
+async function ensureDateTimeColumn(sheets, gid, table) {
+  if (!table.tableId || table.dateColType !== 'DATE') return false;
+
+  const props = (table.columnProperties || []).map((p, i) => ({
+    ...p,
+    columnIndex: p.columnIndex == null ? i : p.columnIndex
+  }));
+  const target = props.find(p => p.columnIndex === (table.dateCol - table.startCol));
+  if (!target || target.columnType !== 'DATE') return false;
+
+  target.columnType = 'DATE_TIME';
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: {
+      requests: [{
+        updateTable: {
+          table: { tableId: table.tableId, columnProperties: props },
+          fields: 'columnProperties'
+        }
+      }]
+    }
+  });
+  return true;
+}
+
 /** Gộp nội dung chi tiêu + số tiền vào 1 chuỗi ghi chú */
 function buildNoteText(note, category, amount) {
   const base = String(note || category || '').trim();
@@ -450,31 +575,53 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
     requestBody: { values: [rowValues] }
   });
 
-  // Nếu ô ngày có giờ → đặt định dạng hiển thị ngày + giờ cho ô đó
-  const dateIdx = table.dateCol || 0;
-  if (/\d{1,2}:\d{2}/.test(String(rowValues[dateIdx] || ''))) {
-    await sheets.spreadsheets.batchUpdate({
+  // Cột ngày kiểu TEXT → ghi ngày dạng chữ để Sheet không đổi thành số serial
+  if (table.dateColType === 'TEXT') {
+    const dateIdx = table.dateCol || 0;
+    const dc = colLetter(dateIdx + 1);
+    await sheets.spreadsheets.values.update({
       spreadsheetId: SPREADSHEET_ID,
-      requestBody: {
-        requests: [{
-          repeatCell: {
-            range: {
-              sheetId: gid,
-              startRowIndex: insertAt,
-              endRowIndex: insertAt + 1,
-              startColumnIndex: dateIdx,
-              endColumnIndex: dateIdx + 1
-            },
-            cell: {
-              userEnteredFormat: {
-                numberFormat: { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' }
-              }
-            },
-            fields: 'userEnteredFormat.numberFormat'
-          }
-        }]
-      }
+      range: `'${sheetTitle}'!${dc}${rowNumber}`,
+      valueInputOption: 'RAW',
+      requestBody: { values: [[String(rowValues[dateIdx] || '')]] }
     });
+  }
+
+  // Cột ngày của Table phải là DATE_TIME mới hiện được giờ (numberFormat bị Table ghi đè)
+  try {
+    await ensureDateTimeColumn(sheets, gid, table);
+  } catch (e) {
+    console.warn('Không đổi được cột ngày sang ngày+giờ:', e.message);
+  }
+
+  // Đặt định dạng ngày (+ giờ) cho cột ngày — sửa luôn các dòng cũ bị định dạng chỉ ngày
+  try {
+    await formatDateColumn(sheets, sheetTitle, gid, table, rowNumber);
+  } catch (e) {
+    // Cột bị khoá (protected) → ít nhất đặt định dạng cho đúng dòng vừa chèn
+    const dateIdx = table.dateCol || 0;
+    try {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId: SPREADSHEET_ID,
+        requestBody: {
+          requests: [{
+            repeatCell: {
+              range: {
+                sheetId: gid,
+                startRowIndex: insertAt,
+                endRowIndex: insertAt + 1,
+                startColumnIndex: dateIdx,
+                endColumnIndex: dateIdx + 1
+              },
+              cell: { userEnteredFormat: { numberFormat: DATE_TIME_FORMAT } },
+              fields: 'userEnteredFormat.numberFormat'
+            }
+          }]
+        }
+      });
+    } catch (e2) {
+      console.warn('Không đặt được định dạng ngày+giờ:', e2.message);
+    }
   }
 
   // Đọc lại dòng vừa ghi (để lấy đúng giá trị Sheet đã chuẩn hoá)
@@ -852,6 +999,9 @@ Object.assign(app, {
   getNowVN,
   withTime,
   serialToVN,
+  pickDateFormat,
+  formatDateColumn,
+  ensureDateTimeColumn,
   normalizeCell,
   isDateCell,
   isAmountCell,

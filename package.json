@@ -9,6 +9,8 @@
     "check": "node scripts/check-sheet.js",
     "verify": "node scripts/verify-credentials.js",
     "test": "node --test",
+    "format-dates": "node scripts/format-dates.js",
+    "date-column-text": "node scripts/date-column-to-text.js",
     "icons": "node scripts/make-icons.js"
   },
   "dependencies": {

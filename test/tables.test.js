@@ -176,6 +176,45 @@ test('serialToVN — đổi serial của Google Sheets ra ngày giờ', () => {
   assert.strictEqual(serialToVN(46359.58541666667), '3/12/2026 14:03');
 });
 
+test('buildTable — giữ kiểu cột ngày của Table (DATE / DATE_TIME)', () => {
+  const rows = [
+    ['NGÀY', 'Ghi chú'],
+    ['3/12/2026 14:00', 'x']
+  ];
+  const t = app.buildTable(rows, 0, {
+    tableId: '123',
+    name: 'Bảng test',
+    range: { startRowIndex: 0, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: 2 },
+    columnProperties: [
+      { columnIndex: 0, columnName: 'NGÀY', columnType: 'DATE' },
+      { columnIndex: 1, columnName: 'Ghi chú', columnType: 'TEXT' }
+    ]
+  });
+  assert.strictEqual(t.tableId, '123');
+  assert.strictEqual(t.dateColType, 'DATE');
+  assert.strictEqual(t.dateCol, 0);
+});
+
+test('pickDateFormat — ô có giờ thì hiện ngày + giờ', () => {
+  const { pickDateFormat } = app;
+  // serial có phần lẻ = có giờ
+  assert.deepStrictEqual(pickDateFormat(46359.64861111111), {
+    type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm'
+  });
+  // serial nguyên = chỉ có ngày
+  assert.deepStrictEqual(pickDateFormat(46355), {
+    type: 'DATE', pattern: 'dd/mm/yyyy'
+  });
+  // chuỗi đã có giờ
+  assert.strictEqual(pickDateFormat('3/12/2026 15:34').type, 'DATE_TIME');
+  // chuỗi chỉ có ngày
+  assert.strictEqual(pickDateFormat('3/12/2026').type, 'DATE');
+  // ô trống / chữ → không đụng vào
+  assert.strictEqual(pickDateFormat(''), null);
+  assert.strictEqual(pickDateFormat(null), null);
+  assert.strictEqual(pickDateFormat('mì cay'), null);
+});
+
 test('colLetter — A, Z, AA', () => {
   assert.strictEqual(colLetter(1), 'A');
   assert.strictEqual(colLetter(6), 'F');
@@ -187,6 +226,8 @@ test('isDateCell / isHeaderRemnant / isTotalRow', () => {
   assert.ok(isDateCell('28/11/2026'));
   assert.ok(isDateCell('24/11'));
   assert.ok(isDateCell('28-29/11'), 'khoảng ngày trong sheet vẫn tính là ngày');
+  assert.ok(isDateCell('3/12/2026 15:34'), 'ngày kèm giờ vẫn tính là ngày');
+  assert.ok(isDateCell('03/12/2026 15:34:00'), 'ngày kèm giờ:giây vẫn tính là ngày');
   assert.ok(!isDateCell('mì cay'));
   assert.ok(isHeaderRemnant(['', '', '', '', '', 'Ghi chú']));
   assert.ok(!isHeaderRemnant(['x', '', '', '', '', 'Ghi chú']));
