@@ -1,6 +1,12 @@
-# 🚀 DEPLOY 24/7 — Voice Expense Tracker
+# 🚀 Hướng dẫn Deploy — Voice Expense Tracker
 
-App cần chạy liên tục (máy tính tắt vẫn dùng được) → phải đưa lên host.
+App cần chạy 24/7 (tắt máy tính vẫn dùng được trên điện thoại) nên phải đưa lên host.
+Tài liệu này hướng dẫn deploy **Vercel** (khuyến nghị), kèm cách deploy tay, cách cập nhật
+bản mới và các lỗi thường gặp.
+
+---
+
+## 0. Tổng quan
 
 | Nền tảng | Miễn phí | 24/7 thật? | HTTPS (mic) | Ghi chú |
 |---|---|---|---|---|
@@ -8,67 +14,103 @@ App cần chạy liên tục (máy tính tắt vẫn dùng được) → phải 
 | Render | Có | ❌ Ngủ sau 15 phút | ✅ | Lần đầu mở chậm ~30–60s |
 | Railway | Trial $5 | ✅ | ✅ | Hết credit phải trả |
 
+**Link production hiện tại:** https://voice-expense-tracker-murex.vercel.app
+
 ---
 
-## Cách 1: Vercel + GitHub (dễ nhất, không cần cài gì)
+## 1. Chuẩn bị trước khi deploy
+
+Cần có đủ 3 thứ:
+
+### 1.1. File `credentials.json` (Service Account)
+
+Tạo tại https://console.cloud.google.com → **IAM & Admin → Service Accounts → Keys → Add key (JSON)**.
+Chi tiết: [SERVICE-ACCOUNT-SETUP.md](SERVICE-ACCOUNT-SETUP.md).
+
+Lấy nội dung JSON để dán lên Vercel (PowerShell):
+
+```powershell
+Get-Content credentials.json -Raw | Set-Clipboard
+```
+
+### 1.2. ID của Google Sheet
+
+Từ link Sheet:
+
+```
+https://docs.google.com/spreadsheets/d/1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0/edit#gid=1194278633
+                                       └──────── SPREADSHEET_ID ────────┘       └─ SHEET_GID ─┘
+```
+
+### 1.3. Share Sheet cho Service Account (quyền Editor)
+
+Mở `credentials.json` → copy `client_email`, rồi vào Google Sheet → **Share** → dán email → **Editor**.
+
+> Với project này, email là:
+> `id-voice-expense@voice-expense-tracker-516606.iam.gserviceaccount.com`
+
+> ⚠️ Quên bước này là lỗi phổ biến nhất: app deploy thành công nhưng `/dashboard` báo **403**.
+
+---
+
+## 2. Cách 1 — Vercel + GitHub (khuyến nghị)
 
 ### Bước 1 — Push code lên GitHub
 
 ```bash
 git add .
 git commit -m "chore: prepare deploy"
-git push
+git push origin master
 ```
 
 ### Bước 2 — Import project
 
 1. Vào https://vercel.com/new
-2. Chọn **Import Git Repository** → repo `voice-expense-tracker`
+2. **Import Git Repository** → chọn repo `voice-expense-tracker`
 3. **Framework Preset**: `Other`
 4. **Root Directory**: để trống
 5. **Build & Output Settings**: để mặc định (đã có `vercel.json`)
-6. Chưa bấm Deploy — sang bước 3 trước
 
 ### Bước 3 — Thêm Environment Variables
 
-Trong mục **Environment Variables**, thêm 3 biến:
+Trong mục **Environment Variables**:
 
-| Name | Value |
-|---|---|
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | **toàn bộ nội dung** file `credentials.json` (1 dòng) |
-| `SPREADSHEET_ID` | `1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0` |
-| `SHEET_GID` | `1194278633` |
+| Name | Bắt buộc | Value |
+|---|---|---|
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | ✅ | **toàn bộ nội dung** `credentials.json` (dán 1 dòng) |
+| `SPREADSHEET_ID` | ✅ | `1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0` |
+| `SHEET_GID` | ✅ | `1194278633` |
+| `APP_TIMEZONE` | — | `Asia/Ho_Chi_Minh` (mặc định đã đúng) |
+| `UNDO_SECRET` | — | khoá ký token Hoàn tác (mặc định lấy theo `SPREADSHEET_ID`) |
 
-Lấy nội dung JSON để dán (PowerShell):
-
-```powershell
-Get-Content credentials.json -Raw | Set-Clipboard
-```
-
-→ Nội dung đã nằm trong clipboard, dán vào ô Value.
+> `GOOGLE_APPLICATION_CREDENTIALS` chỉ dùng khi chạy ở máy — **không** cần trên Vercel.
+> `PORT` cũng không cần, Vercel tự cấp.
 
 ### Bước 4 — Deploy
 
-Bấm **Deploy** → đợi ~1 phút → nhận link dạng:
+Bấm **Deploy** → đợi ~1 phút → nhận link:
 
 ```
 https://voice-expense-tracker-xxxx.vercel.app
 ```
 
-Mở link đó trên điện thoại → mic hoạt động luôn (có HTTPS).
+Mở link trên điện thoại → mic hoạt động luôn (có HTTPS).
+
+### Bước 5 — Kiểm tra (xem mục 5)
 
 ---
 
-## Cách 2: Vercel CLI
+## 3. Cách 2 — Vercel CLI
 
 ```bash
 npm i -g vercel
-vercel login        # đăng nhập bằng GitHub/Google
-vercel              # deploy preview
-vercel --prod       # deploy production
+vercel login          # đăng nhập bằng GitHub/Google
+
+vercel                # deploy bản preview
+vercel --prod         # deploy production
 ```
 
-Set env vars (làm 1 lần):
+Thêm env vars (làm 1 lần, mỗi biến nhập value rồi Enter):
 
 ```bash
 vercel env add GOOGLE_SERVICE_ACCOUNT_JSON production
@@ -77,70 +119,125 @@ vercel env add SHEET_GID production
 vercel --prod
 ```
 
+> Nếu project đã có sẵn trên Vercel: chạy `vercel link` trước để nối thư mục local với project.
+
 ---
 
-## Cách 3: Render
+## 4. Cách 3 — Render
 
 1. https://render.com → **New → Web Service** → connect repo
-2. Build Command: `npm install`
-3. Start Command: `node server.js`
-4. Environment Variables: giống bảng ở trên
-5. Create
+2. **Build Command**: `npm install`
+3. **Start Command**: `node server.js`
+4. **Environment Variables**: giống bảng ở mục 2
+5. **Create**
 
-⚠️ Free tier ngủ sau 15 phút không truy cập → lần mở sau chậm. Muốn luôn thức: gói $7/tháng.
-
----
-
-## Sau khi deploy — kiểm tra
-
-| Kiểm tra | Cách |
-|---|---|
-| Trang chủ | Mở `https://<domain>/` → thấy nút "Bắt đầu ghi chi phí" |
-| Đọc được Sheet | Vào `/dashboard` → dropdown hiện đủ tab + bảng |
-| API | `https://<domain>/api/tables` → JSON danh sách bảng |
-| Ghi thật | Bấm mic (hoặc gõ tay) → "mì cay 50k anh trả" → Ghi |
-
-Nếu `/dashboard` báo `403` → chưa share Sheet cho email service account:
-
-```
-id-voice-expense@voice-expense-tracker-516606.iam.gserviceaccount.com
-```
+⚠️ Free tier ngủ sau 15 phút không truy cập → lần mở sau chậm ~30–60s. Muốn luôn thức: gói $7/tháng.
 
 ---
 
-## Lưu ý quan trọng
+## 5. Sau khi deploy — checklist kiểm tra
 
-- **Không commit** `credentials.json` và `.env` (đã có trong `.gitignore` + `.vercelignore`)
-- Trên Vercel, app đọc credentials từ biến `GOOGLE_SERVICE_ACCOUNT_JSON`, không cần file
-- Serverless có "cold start" ~1 giây ở lần truy cập đầu, sau đó nhanh
-- Vercel Hobby: giới hạn 100 GB-hàm/tháng — app này dùng rất ít, thoải mái
-- Đổi code → `git push` là Vercel tự deploy lại
+| # | Kiểm tra | Cách | Kết quả đúng |
+|---|---|---|---|
+| 1 | Trang chủ | mở `https://<domain>/` | thấy nút "Bắt đầu ghi chi phí" |
+| 2 | Đọc được Sheet | mở `/dashboard` | dropdown hiện đủ tab + bảng |
+| 3 | API | mở `/api/tables` | JSON danh sách bảng |
+| 4 | Ghi thật | bấm mic → "mì cay 50k" → Ghi | toast "✅ Đã ghi … dòng X" |
+| 5 | Công thức | xem dòng vừa ghi trong Sheet | các cột công thức vẫn chạy |
 
-## Cấu trúc deploy
+Nếu `/dashboard` báo **403** → chưa share Sheet cho service account (mục 1.3).
 
+---
+
+## 6. Cập nhật bản mới (sau khi sửa code)
+
+### Tự động (mặc định)
+
+```bash
+git add .
+git commit -m "feat: ..."
+git push origin master
 ```
-api/index.js     # entry point cho Vercel (export Express app)
-vercel.json      # cấu hình build + include views/, public/
-.vercelignore    # không đưa credentials.json, .env, scripts/... lên host
-.github/workflows/ci.yml      # CI: test + kiểm tra cú pháp
-.github/workflows/deploy.yml  # CD tay: gọi Vercel Deploy Hook
-```
 
-## CI/CD
+→ Vercel **tự deploy** mỗi lần push lên `master`. Theo dõi ở tab **Deployments**.
 
-| Thành phần | Ai chạy | Khi nào |
-|---|---|---|
-| Test + syntax check | GitHub Actions (`ci.yml`) | mỗi push / pull request |
-| Deploy production | Vercel Git integration | mỗi push lên `master` |
-| Deploy tay | GitHub Actions (`deploy.yml`) | bấm Run workflow |
-
-Muốn dùng deploy tay:
+### Deploy tay bằng GitHub Actions (khi cần)
 
 1. Vercel → Project → **Settings → Git → Deploy Hooks** → Create Hook (branch `master`)
 2. Copy URL hook
 3. GitHub repo → **Settings → Secrets and variables → Actions** → New secret
    - Name: `VERCEL_DEPLOY_HOOK`
    - Value: URL vừa copy
-4. Vào tab **Actions** → *Deploy (Vercel)* → **Run workflow**
+4. GitHub → tab **Actions** → *Deploy (Vercel)* → **Run workflow**
 
-Chưa cấu hình secret thì workflow chỉ in thông báo và bỏ qua, không fail.
+Chưa cấu hình secret thì workflow chỉ in thông báo rồi bỏ qua, không fail.
+
+### ⚠️ Đổi Environment Variables
+
+Sửa env trên Vercel **không** tự áp dụng — phải vào **Deployments → ⋯ → Redeploy**.
+
+---
+
+## 7. CI/CD
+
+| Thành phần | Ai chạy | Khi nào |
+|---|---|---|
+| Test + kiểm tra cú pháp | GitHub Actions (`ci.yml`) | mỗi push / pull request |
+| Deploy production | Vercel Git integration | mỗi push lên `master` |
+| Deploy tay | GitHub Actions (`deploy.yml`) | bấm Run workflow |
+
+CI chạy: `node --check` các file JS, validate `manifest.webmanifest` + `vercel.json`,
+`npm test`, và khởi động app thử (không cần credentials).
+
+> Nếu `git push` bị từ chối với lỗi
+> `refusing to allow a Personal Access Token to create or update workflow`,
+> token đang thiếu scope **`workflow`** → tạo PAT mới có `repo` + `workflow`,
+> hoặc đăng nhập bằng Git Credential Manager / SSH.
+
+---
+
+## 8. Lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `/dashboard` báo **403** | Chưa share Sheet cho service account | Share quyền **Editor** cho `client_email` |
+| **500** "Chưa cấu hình Service Account" | Thiếu/sai `GOOGLE_SERVICE_ACCOUNT_JSON` | Dán lại JSON **trên 1 dòng**, giữ nguyên `\n` trong `private_key` |
+| Mic không bấm được | Trang chạy HTTP (không phải HTTPS) | Dùng link `https://…`; hoặc dùng nút **Gõ tay** |
+| Sửa code rồi mà app vẫn như cũ | Service worker cache `ui.js` | Tải lại app **2 lần** / xoá cache trình duyệt |
+| Ghi báo lỗi `protected cell` | Vùng đó bị khoá trong Sheet | Sheet → Data → Protect → bỏ bảo vệ vùng cần ghi |
+| Cột `NGÀY` chỉ hiện ngày | Cột Table kiểu `DATE` | `npm run format-dates` |
+| `NGÀY` hiện số `46359,64861` | Cột Table kiểu `DROPDOWN` | `npm run date-column-text -- --yes` |
+| Cột công thức bị trống | App ghi đè ô trống | Đã sửa: chỉ ghi ô có dữ liệu + copy công thức dòng trên |
+| Dòng mới nằm cuối bảng | Bảng hết dòng trống | Bình thường: app chèn dòng mới ngay trên dòng tổng |
+| Push bị từ chối (workflow) | PAT thiếu scope `workflow` | Tạo PAT mới có `repo` + `workflow` |
+
+---
+
+## 9. Bảo mật
+
+- **Không commit** `credentials.json` và `.env` (đã có trong `.gitignore` + `.vercelignore`).
+- Trên Vercel, credentials đọc từ biến `GOOGLE_SERVICE_ACCOUNT_JSON`, không cần file.
+- Không đưa token GitHub vào URL remote dạng `https://<token>@github.com/...`
+  (token sẽ lộ trong `.git/config`). Dùng SSH key hoặc Git Credential Manager.
+- Token/PAT từng bị lộ → **thu hồi và tạo mới** ngay.
+- File Service Account key bị lộ → xoá key trong Google Cloud rồi tạo key mới.
+
+---
+
+## 10. Cấu trúc file phục vụ deploy
+
+```
+api/index.js                  # entry point cho Vercel (export Express app)
+vercel.json                   # build @vercel/node + include views/, public/
+.vercelignore                 # không đưa credentials.json, .env, scripts/, cycles/... lên host
+.github/workflows/ci.yml      # CI: test + kiểm tra cú pháp
+.github/workflows/deploy.yml  # CD tay: gọi Vercel Deploy Hook
+```
+
+Lưu ý khi serverless:
+
+- **Cold start** ~1 giây ở lần truy cập đầu, sau đó nhanh.
+- Vercel Hobby: 100 GB-hàm/tháng — app này dùng rất ít.
+- App **không lưu state** trên server; mọi dữ liệu nằm trong Google Sheet.
+- Token Hoàn tác ký bằng `UNDO_SECRET` (hoặc `SPREADSHEET_ID`) nên vẫn dùng được
+  giữa các lần gọi hàm khác nhau.

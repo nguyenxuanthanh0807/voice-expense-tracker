@@ -192,6 +192,7 @@ voice-expense-tracker/
 ├── docs/
 │   ├── HUONG-DAN-DOI-SHEET.md # Đổi file Sheet / tab mặc định
 │   └── HUONG-DAN-PHE-DUYET.md # Apps Script tự điền tiền khi phê duyệt
+├── DEPLOY.md              # Hướng dẫn deploy (Vercel / Render / CI-CD)
 ├── credentials.json       # Service Account key (không commit!)
 ├── .env                   # Config (không commit!)
 ├── package.json
@@ -208,22 +209,22 @@ voice-expense-tracker/
 
 ## 🌐 Deploy lên Vercel (MIỄN PHÍ)
 
+**Hướng dẫn đầy đủ: [DEPLOY.md](DEPLOY.md)** — chuẩn bị credentials, env vars,
+deploy tay, cập nhật bản mới và các lỗi thường gặp.
+
+Tóm tắt nhanh:
+
 ```bash
-# Install Vercel CLI
+# Cách 1: Vercel CLI
 npm i -g vercel
-
-# Login Vercel
 vercel login
-
-# Deploy
-vercel
+vercel --prod
 ```
 
-Hoặc:
-1. Push repo lên GitHub
-2. Vào [vercel.com](https://vercel.com) → Connect GitHub repo
-3. Set environment variables trong Vercel Dashboard
-4. Deploy!
+Cách 2: push repo lên GitHub → [vercel.com/new](https://vercel.com/new) → Import repo
+→ thêm 3 biến `GOOGLE_SERVICE_ACCOUNT_JSON`, `SPREADSHEET_ID`, `SHEET_GID` → Deploy.
+
+> Nhớ **share Google Sheet cho service account** (quyền Editor), nếu không `/dashboard` sẽ báo 403.
 
 ## 📄 License
 
