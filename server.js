@@ -273,6 +273,7 @@ function buildTable(rows, headerRow, apiTable) {
     tableId: apiTable && apiTable.tableId ? apiTable.tableId : null,
     columnProperties: colProps,
     startCol,
+    endRow: range ? range.endRowIndex : (lastDataRow + 1),
     dateCol,
     dateColType,
     emCol: emCol >= 0 ? emCol : 1,
@@ -619,6 +620,58 @@ async function copyFormulasFromAbove(sheets, sheetTitle, gid, table, rowIndex, w
   return requests.length;
 }
 
+/**
+ * Copy nguyên dòng phía trên (giá trị + công thức) vào các cột app KHÔNG ghi.
+ * Dùng khi phải chèn dòng mới: giữ được hằng số của bảng (vd "Thu nhập dự kiến" 600.000).
+ */
+async function copyRowFromAbove(sheets, sheetTitle, gid, table, rowIndex, writtenCols) {
+  const srcRow = rowIndex - 1;
+  if (srcRow <= table.headerRow) return 0;
+
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  if (!colCount) return 0;
+
+  const range = `'${sheetTitle}'!` +
+    `${colLetter(startCol + 1)}${srcRow + 1}:${colLetter(startCol + colCount)}${srcRow + 1}`;
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range,
+    valueRenderOption: 'FORMULA'
+  });
+  const src = (res.data.values || [[]])[0] || [];
+
+  const requests = [];
+  src.forEach((v, c) => {
+    const col = startCol + c;
+    if (writtenCols.has(col)) return;
+    if (String(v == null ? '' : v).trim() === '') return;
+    requests.push({
+      copyPaste: {
+        source: {
+          sheetId: gid,
+          startRowIndex: srcRow, endRowIndex: srcRow + 1,
+          startColumnIndex: col, endColumnIndex: col + 1
+        },
+        destination: {
+          sheetId: gid,
+          startRowIndex: rowIndex, endRowIndex: rowIndex + 1,
+          startColumnIndex: col, endColumnIndex: col + 1
+        },
+        pasteType: 'PASTE_NORMAL',
+        pasteOrientation: 'NORMAL'
+      }
+    });
+  });
+  if (requests.length === 0) return 0;
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests }
+  });
+  return requests.length;
+}
+
 // ---------- Ghi 1 dòng vào bảng: dòng trống đầu tiên, hoặc chèn dòng mới ----------
 async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows) {
   const writtenCols = new Set();
@@ -627,8 +680,14 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
   // 1) Tìm dòng trống đầu tiên trong bảng (dòng đã kéo sẵn công thức)
   let targetRow = -1;                       // 0-based
   if (Array.isArray(rows) && rows.length > 0) {
-    for (let i = table.headerRow + 1; i <= table.lastDataRow; i++) {
+    // quét hết phạm vi bảng (kể cả các dòng trống phía dưới), trừ dòng tổng
+    let searchEnd = table.lastDataRow;
+    if (table.isTable && table.endRow) {
+      searchEnd = Math.min(table.endRow - 1, rows.length - 1);
+    }
+    for (let i = table.headerRow + 1; i <= searchEnd; i++) {
       const row = rows[i] || [];
+      if (isTotalRow(row)) break;
       const free = [...writtenCols].every(c =>
         String(row[c] == null ? '' : row[c]).trim() === '');
       if (free) { targetRow = i; break; }
@@ -659,6 +718,17 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
   }
 
   const rowNumber = targetRow + 1;
+
+  // Chèn dòng mới → copy nguyên dòng phía trên (giá trị + công thức) cho các cột
+  // app không ghi, để giữ hằng số của bảng (vd "Thu nhập dự kiến" 600.000)
+  if (mode === 'insert') {
+    try {
+      await copyRowFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
+    } catch (e) {
+      console.warn('Không copy được dòng phía trên:', e.message);
+    }
+  }
+
   // CHỈ ghi những ô có giá trị — không ghi ô trống, để công thức của dòng
   // (Chênh lệch, Tiền quỹ, Trạng thái…) vẫn chạy như khi kéo công thức trong Sheet
   const data = [];
@@ -676,11 +746,13 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
     });
   }
 
-  // Copy công thức của dòng phía trên vào các ô còn trống (để công thức tự chạy)
-  try {
-    await copyFormulasFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
-  } catch (e) {
-    console.warn('Không copy được công thức cho dòng mới:', e.message);
+  // Dòng có sẵn trong bảng: chỉ bù những ô công thức còn trống
+  if (mode === 'fill') {
+    try {
+      await copyFormulasFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
+    } catch (e) {
+      console.warn('Không copy được công thức cho dòng mới:', e.message);
+    }
   }
 
   // Cột ngày kiểu TEXT → ghi ngày dạng chữ để Sheet không đổi thành số serial
