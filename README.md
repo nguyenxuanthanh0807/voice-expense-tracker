@@ -42,6 +42,9 @@ npm install
 2. Mở Google Sheet: https://docs.google.com/spreadsheets/d/1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0/edit
 3. File → Share → dán email trên → cấp quyền **Editor**
 
+> Muốn dùng **file Sheet khác**? Xem: **[docs/HUONG-DAN-DOI-SHEET.md](docs/HUONG-DAN-DOI-SHEET.md)**
+> (đổi `SPREADSHEET_ID` / `SHEET_GID` trên Vercel + `.env`, nhớ share quyền lại).
+
 ### 4. Chạy App
 
 ```bash
@@ -182,7 +185,12 @@ npm run verify  # kiểm tra credentials + kết nối
 voice-expense-tracker/
 ├── server.js              # Express server chính
 ├── scripts/
-│   └── check-sheet.js     # Dry-run: kiểm tra nhận diện bảng (npm run check)
+│   ├── check-sheet.js     # Dry-run: kiểm tra nhận diện bảng (npm run check)
+│   ├── format-dates.js    # Đặt cột NGÀY hiện ngày + giờ (npm run format-dates)
+│   └── date-column-to-text.js # Đổi cột ngày dropdown → TEXT (npm run date-column-text)
+├── docs/
+│   ├── HUONG-DAN-DOI-SHEET.md # Đổi file Sheet / tab mặc định
+│   └── HUONG-DAN-PHE-DUYET.md # Apps Script tự điền tiền khi phê duyệt
 ├── credentials.json       # Service Account key (không commit!)
 ├── .env                   # Config (không commit!)
 ├── package.json
