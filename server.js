@@ -577,11 +577,14 @@ async function copyFormulasFromAbove(sheets, sheetTitle, gid, table, rowIndex, w
 
   const srcRowIndex = firstDataRow + srcOffset;         // 0-based
   const srcRow = values[srcOffset] || [];
+  const destRow = values[rowIndex - firstDataRow] || []; // dòng đích (có thể đã có công thức sẵn)
   const requests = [];
   srcRow.forEach((v, c) => {
     const col = startCol + c;
     if (writtenCols.has(col)) return;
     if (typeof v !== 'string' || !v.startsWith('=')) return;
+    const destVal = String(destRow[c] == null ? '' : destRow[c]).trim();
+    if (destVal !== '') return;                         // ô đích đã có nội dung → không đè
     requests.push({
       copyPaste: {
         source: {
@@ -608,28 +611,46 @@ async function copyFormulasFromAbove(sheets, sheetTitle, gid, table, rowIndex, w
   return requests.length;
 }
 
-// ---------- Chèn 1 dòng vào cuối một bảng ----------
-async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
-  const insertAt = table.lastDataRow + 1;
+// ---------- Ghi 1 dòng vào bảng: dòng trống đầu tiên, hoặc chèn dòng mới ----------
+async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows) {
+  const writtenCols = new Set();
+  rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
 
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: {
-      requests: [{
-        insertDimension: {
-          range: {
-            sheetId: gid,
-            dimension: 'ROWS',
-            startIndex: insertAt,
-            endIndex: insertAt + 1
-          },
-          inheritFromBefore: true
-        }
-      }]
+  // 1) Tìm dòng trống đầu tiên trong bảng (dòng đã kéo sẵn công thức)
+  let targetRow = -1;                       // 0-based
+  if (Array.isArray(rows) && rows.length > 0) {
+    for (let i = table.headerRow + 1; i <= table.lastDataRow; i++) {
+      const row = rows[i] || [];
+      const free = [...writtenCols].every(c =>
+        String(row[c] == null ? '' : row[c]).trim() === '');
+      if (free) { targetRow = i; break; }
     }
-  });
+  }
 
-  const rowNumber = insertAt + 1;
+  const mode = targetRow >= 0 ? 'fill' : 'insert';
+
+  // 2) Không có dòng trống → chèn dòng mới ngay trên dòng tổng
+  if (mode === 'insert') {
+    targetRow = table.lastDataRow + 1;
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: {
+        requests: [{
+          insertDimension: {
+            range: {
+              sheetId: gid,
+              dimension: 'ROWS',
+              startIndex: targetRow,
+              endIndex: targetRow + 1
+            },
+            inheritFromBefore: true
+          }
+        }]
+      }
+    });
+  }
+
+  const rowNumber = targetRow + 1;
   // CHỈ ghi những ô có giá trị — không ghi ô trống, để công thức của dòng
   // (Chênh lệch, Tiền quỹ, Trạng thái…) vẫn chạy như khi kéo công thức trong Sheet
   const data = [];
@@ -647,11 +668,9 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
     });
   }
 
-  // Copy công thức của dòng phía trên vào các cột còn lại (để công thức tự chạy)
-  const writtenCols = new Set();
-  rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
+  // Copy công thức của dòng phía trên vào các ô còn trống (để công thức tự chạy)
   try {
-    await copyFormulasFromAbove(sheets, sheetTitle, gid, table, insertAt, writtenCols);
+    await copyFormulasFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
   } catch (e) {
     console.warn('Không copy được công thức cho dòng mới:', e.message);
   }
@@ -679,7 +698,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
   try {
     await formatDateColumn(sheets, sheetTitle, gid, table, rowNumber);
   } catch (e) {
-    // Cột bị khoá (protected) → ít nhất đặt định dạng cho đúng dòng vừa chèn
+    // Cột bị khoá (protected) → ít nhất đặt định dạng cho đúng dòng vừa ghi
     const dateIdx = table.dateCol || 0;
     try {
       await sheets.spreadsheets.batchUpdate({
@@ -689,8 +708,8 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
             repeatCell: {
               range: {
                 sheetId: gid,
-                startRowIndex: insertAt,
-                endRowIndex: insertAt + 1,
+                startRowIndex: targetRow,
+                endRowIndex: targetRow + 1,
                 startColumnIndex: dateIdx,
                 endColumnIndex: dateIdx + 1
               },
@@ -714,6 +733,8 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues) {
 
   return {
     insertedRow: rowNumber,
+    mode,
+    writtenCols: [...writtenCols],
     tableKey: table.key,
     label: table.label,
     values: rowValues,
@@ -939,7 +960,7 @@ app.post('/api/submit-expense', async (req, res) => {
       return res.status(400).json({ error: e.message });
     }
 
-    const result = await insertRowInTable(sheets, current.title, gid, table, rowValues);
+    const result = await insertRowInTable(sheets, current.title, gid, table, rowValues, rows);
 
     // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
     let warning = null;
@@ -950,10 +971,16 @@ app.post('/api/submit-expense', async (req, res) => {
     }
 
     // Token hoàn tác (5 phút) — gắn với đúng dòng vừa ghi
+    // mode=fill: chỉ so các ô app đã ghi (công thức/checkbox có thể đổi mà không sao)
+    const fpValues = result.mode === 'fill'
+      ? result.writtenCols.map(c => (result.readBack || [])[c])
+      : result.readBack;
     const undoToken = signUndo({
       gid,
       row: result.insertedRow,
-      fp: rowFingerprint(result.readBack),
+      mode: result.mode,
+      cols: result.writtenCols,
+      fp: rowFingerprint(fpValues),
       exp: Date.now() + UNDO_TTL_MS
     });
 
@@ -985,11 +1012,24 @@ app.post('/api/undo', async (req, res) => {
     });
     const row = (cur.data.values || [[]])[0] || [];
 
-    if (rowFingerprint(row) !== payload.fp) {
+    if (rowFingerprint(payload.mode === 'fill' && Array.isArray(payload.cols)
+      ? payload.cols.map(c => row[c])
+      : row) !== payload.fp) {
       return res.status(409).json({
         error: 'Dòng này đã thay đổi (hoặc bị dịch) nên không hoàn tác tự động được. ' +
           'Bạn kiểm tra và xoá tay trong Sheet nhé.'
       });
+    }
+
+    if (payload.mode === 'fill' && Array.isArray(payload.cols) && payload.cols.length > 0) {
+      // Dòng này có sẵn trong bảng (đã kéo công thức) → chỉ xoá các ô app đã ghi
+      await sheets.spreadsheets.values.batchClear({
+        spreadsheetId: SPREADSHEET_ID,
+        requestBody: {
+          ranges: payload.cols.map(c => `'${current.title}'!${colLetter(c + 1)}${payload.row}`)
+        }
+      });
+      return res.json({ success: true, clearedRow: payload.row });
     }
 
     await sheets.spreadsheets.batchUpdate({

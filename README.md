@@ -67,7 +67,7 @@ Khi ghi, app:
 - Ghi **nội dung + số tiền** vào cột `Ghi chú` (vd: `Mì cay — 50.000 đ`)
 - **Để trống** các cột tiền (`Chi phí (em trả)`, `Chi phí (anh trả)`, `Tiền ứng (quỹ)`) và cột `Đã phê duyệt` — bạn vào Sheet phân loại ai trả sau
 - **Không ghi đè cột công thức**: chỉ ghi đúng những ô có dữ liệu, các cột tính toán (`Chênh lệch`, `Tiền quỹ`, `Trạng thái`…) được copy công thức của dòng phía trên xuống nên tự chạy
-- Chèn dòng ngay trên dòng tổng của bảng, không đè dữ liệu
+- Điền vào **dòng trống đầu tiên** của bảng (dòng bạn đã kéo sẵn công thức); khi hết dòng trống mới chèn dòng mới ngay trên dòng tổng
 - Hiện thanh **↩ Hoàn tác** (5 phút) để xoá lại nếu ghi nhầm
 
 ### Tự động điền tiền khi phê duyệt
