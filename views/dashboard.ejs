@@ -113,11 +113,20 @@
       margin-top: 16px; background: #effaf1; border: 1.5px solid #b7e4c0;
       border-radius: 12px; padding: 16px; display: none;
     }
-    .parsed h3 { font-size: 15px; color: #1e7b34; margin-bottom: 10px; }
-    .prow { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; border-bottom: 1px dashed #d8ecdc; }
+    .parsed h3 { font-size: 15px; color: #1e7b34; margin-bottom: 4px; }
+    .parsed .hint { font-size: 12px; color: #5d8a68; margin-bottom: 10px; }
+    .prow { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; border-bottom: 1px dashed #d8ecdc; }
     .prow:last-child { border-bottom: none; }
-    .prow .k { color: #6b7280; }
+    .prow .k { color: #6b7280; flex: none; min-width: 74px; }
     .prow .v { color: #1f2937; font-weight: 600; text-align: right; }
+    .prow input.v-edit {
+      flex: 1; min-width: 0; text-align: right; font-weight: 600; font-size: 14px;
+      font-family: inherit; color: #1f2937;
+      border: 1px solid #cfe3d4; border-radius: 8px; padding: 8px 10px; background: #fff;
+    }
+    .prow input.v-edit:focus {
+      outline: none; border-color: #22a04a; box-shadow: 0 0 0 3px rgba(34,160,74,.15);
+    }
 
     .submit-btn {
       margin-top: 16px; width: 100%; padding: 14px;
@@ -269,10 +278,15 @@
 
       <div class="parsed" id="parsedResult">
         <h3>✅ Đã phân tích</h3>
-        <div class="prow"><span class="k">Ngày</span><span class="v" id="pDate">-</span></div>
-        <div class="prow"><span class="k">Danh mục</span><span class="v" id="pCategory">-</span></div>
-        <div class="prow"><span class="k">Số tiền</span><span class="v" id="pAmount">-</span></div>
-        <div class="prow"><span class="k">Ghi chú</span><span class="v" id="pNote">-</span></div>
+        <div class="hint">Sửa lại nếu cần rồi bấm "Ghi vào Google Sheet"</div>
+        <div class="prow"><span class="k">Ngày</span>
+          <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026"></div>
+        <div class="prow"><span class="k">Danh mục</span>
+          <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)"></div>
+        <div class="prow"><span class="k">Số tiền</span>
+          <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0"></div>
+        <div class="prow"><span class="k">Ghi chú</span>
+          <input class="v-edit" id="pNote" type="text" placeholder="Nội dung chi tiêu"></div>
       </div>
 
       <button class="submit-btn" id="submitBtn" onclick="submitToSheet()">📤 Ghi vào Google Sheet</button>

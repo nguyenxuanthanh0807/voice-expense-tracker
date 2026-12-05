@@ -5,10 +5,12 @@
 function renderParsed(data) {
   if (!data) return;
 
-  document.getElementById('pDate').textContent = withTimeVN(data.date) || '-';
-  document.getElementById('pCategory').textContent = data.category || '(từ câu nói)';
-  document.getElementById('pAmount').textContent = formatVND(data.amount);
-  document.getElementById('pNote').textContent = data.note || '-';
+  // Điền vào ô cho phép sửa trước khi ghi
+  document.getElementById('pDate').value = withTimeVN(data.date) || '';
+  document.getElementById('pCategory').value = data.category || '';
+  document.getElementById('pAmount').value = data.amount ? String(data.amount) : '';
+  // Ghi chú mặc định = danh mục (đúng như app sẽ ghi), không có thì lấy câu nói gốc
+  document.getElementById('pNote').value = data.category || data.note || '';
 
   // Tự chọn bảng phù hợp (Thu nhập / Chi phí)
   autoSelectTable(data.type);
@@ -61,11 +63,30 @@ async function submitToSheet() {
     const tableSelect = document.getElementById('tableSelect');
     const sheetSelect = document.getElementById('sheetSelect');
 
+    // Lấy giá trị người dùng đã sửa trong form
+    const dateInput = document.getElementById('pDate');
+    const categoryInput = document.getElementById('pCategory');
+    const amountInput = document.getElementById('pAmount');
+    const noteInput = document.getElementById('pNote');
+
+    const dateVal = (dateInput.value || '').trim();
+    const categoryVal = (categoryInput.value || '').trim();
+    const amountVal = Number(amountInput.value) || 0;
+    const noteVal = (noteInput.value || '').trim();
+
+    if (!amountVal && !noteVal && !categoryVal) {
+      showToast('Chưa có số tiền hoặc nội dung để ghi', 'err');
+      btn.textContent = '📤 Ghi vào Google Sheet';
+      btn.disabled = false;
+      submitting = false;
+      return;
+    }
+
     const payload = {
-      date: withTimeVN(parsedData.date),
-      category: parsedData.category,
-      amount: parsedData.amount,
-      note: parsedData.category || parsedData.note,
+      date: withTimeVN(dateVal),
+      category: categoryVal,
+      amount: amountVal,
+      note: noteVal || categoryVal,
       tableKey: tableSelect ? tableSelect.value : '',
       sheetId: sheetSelect ? sheetSelect.value : ''
     };
@@ -112,6 +133,10 @@ function resetParsedPanel() {
   submit.disabled = false;
   submit.textContent = '📤 Ghi vào Google Sheet';
   document.getElementById('parsedResult').style.display = 'none';
+  ['pDate', 'pCategory', 'pAmount', 'pNote'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
   document.getElementById('transcriptBox').style.display = 'none';
   document.getElementById('transcriptBox').innerHTML = '';
   document.getElementById('manualInput').value = '';
