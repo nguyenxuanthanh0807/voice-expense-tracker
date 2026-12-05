@@ -17,6 +17,8 @@ function renderParsed(data) {
 
   document.getElementById('parsedResult').style.display = 'block';
   document.getElementById('submitBtn').style.display = 'block';
+  const retry = document.getElementById('retryBtn');
+  if (retry) retry.style.display = 'block';
 }
 
 /** "4/12/2026" → "4/12/2026 08:51" (giờ VN), giữ nguyên nếu đã có giờ */
@@ -133,6 +135,10 @@ function resetParsedPanel() {
   submit.disabled = false;
   submit.textContent = '📤 Ghi vào Google Sheet';
   document.getElementById('parsedResult').style.display = 'none';
+  const retryBtn = document.getElementById('retryBtn');
+  if (retryBtn) retryBtn.style.display = 'none';
+  const warn = document.getElementById('confidenceWarn');
+  if (warn) warn.style.display = 'none';
   ['pDate', 'pCategory', 'pAmount', 'pNote'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';

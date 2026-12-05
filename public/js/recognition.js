@@ -44,15 +44,57 @@ function initSpeechRecognition() {
   recognition.lang = 'vi-VN';
   recognition.continuous = true;
   recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
+  recognition.maxAlternatives = 5;
+
+  let lastConfidence = 1;
+
+  /** Chọn phương án tốt nhất trong các kết quả ASR trả về */
+  function pickBestAlternative(result) {
+    let best = null;
+    const count = result.length || 1;
+    for (let a = 0; a < count; a++) {
+      const alt = result[a];
+      const raw = alt && alt.transcript ? alt.transcript : '';
+      if (!raw) continue;
+
+      const text = Parser.correctText ? Parser.correctText(raw) : raw;
+      const parsed = Parser.parse(text);
+      let score = (alt.confidence || 0) * 2;
+      if (parsed.amount > 0) score += 3;
+      if (parsed.category) score += 3;
+
+      if (best === null || score > best.score) {
+        best = { text, parsed, score, confidence: alt.confidence || 0 };
+      }
+    }
+    return best;
+  }
+
+  function showConfidenceWarn(show) {
+    const el = document.getElementById('confidenceWarn');
+    if (!el) return;
+    if (show) {
+      el.textContent = '⚠️ Tín hiệu yếu / nơi ồn — nghe chưa chắc. Kiểm tra và sửa lại bên dưới trước khi ghi.';
+      el.style.display = 'block';
+    } else {
+      el.style.display = 'none';
+    }
+  }
 
   recognition.onresult = (event) => {
     let interim = '';
     let final = '';
     for (let i = event.resultIndex; i < event.results.length; i++) {
-      const txt = event.results[i][0].transcript;
-      if (event.results[i].isFinal) final += txt + ' ';
-      else interim += txt;
+      const res = event.results[i];
+      if (!res.isFinal) {
+        interim += (res[0] && res[0].transcript) || '';
+        continue;
+      }
+      const best = pickBestAlternative(res);
+      if (best) {
+        final += best.text + ' ';
+        lastConfidence = best.confidence;
+      }
     }
 
     const box = document.getElementById('transcriptBox');
@@ -63,6 +105,7 @@ function initSpeechRecognition() {
       box.innerHTML = '<strong>Bạn nói:</strong> ' + escapeHtml(currentTranscript);
       parsedData = Parser.parse(currentTranscript);
       renderParsed(parsedData);
+      showConfidenceWarn(lastConfidence > 0 && lastConfidence < 0.6);
     } else {
       box.innerHTML = '<strong>Bạn nói:</strong> ' + escapeHtml(currentTranscript) +
         ' <span class="interim">' + escapeHtml(interim) + '</span>';
@@ -121,6 +164,8 @@ function startRecording() {
   document.getElementById('transcriptBox').innerHTML = '';
   document.getElementById('parsedResult').style.display = 'none';
   document.getElementById('submitBtn').style.display = 'none';
+  const warn = document.getElementById('confidenceWarn');
+  if (warn) warn.style.display = 'none';
 
   try {
     recognition.start();
@@ -131,6 +176,12 @@ function startRecording() {
   } catch (e) {
     console.error('start error:', e);
   }
+}
+
+/** Nói lại: dừng bản ghi hiện tại và bắt đầu lại từ đầu */
+function restartRecording() {
+  try { stopRecording(); } catch (e) {}
+  setTimeout(() => { startRecording(); }, 300);
 }
 
 function stopRecording() {

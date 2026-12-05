@@ -80,3 +80,21 @@ test('parse — danh mục không nhận ra thì để trống', () => {
   const r = Parser.parse('cái gì đó 20k');
   assert.strictEqual(r.category, '');
 });
+
+test('correctText — sửa lỗi nhận diện hay gặp', () => {
+  assert.strictEqual(Parser.correctText('Sang 100.000'), 'xăng 100.000');
+  assert.strictEqual(Parser.correctText('com tam 30k'), 'cơm tấm 30k');
+  assert.strictEqual(Parser.correctText('an sang 20k'), 'ăn sáng 20k');
+  assert.strictEqual(Parser.correctText('ca phe 25k'), 'cà phê 25k');
+  assert.strictEqual(Parser.correctText('hu tiu 35k'), 'hủ tiếu 35k');
+  // câu không có từ sai thì giữ nguyên
+  assert.strictEqual(Parser.correctText('100.000'), '100.000');
+  assert.strictEqual(Parser.correctText(''), '');
+});
+
+test('parse — tự sửa "Sang" thành danh mục Xăng', () => {
+  const r = Parser.parse('Sang 100.000');
+  assert.strictEqual(r.amount, 100000);
+  assert.strictEqual(r.category, 'Xăng');
+  assert.match(r.note, /xăng/);
+});

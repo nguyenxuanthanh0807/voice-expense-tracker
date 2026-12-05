@@ -224,11 +224,84 @@ const Parser = (function () {
     return '';
   }
 
+  // ---- Sửa lỗi nhận diện hay gặp (đồng âm / sai dấu / mất dấu) ----
+  // [từ đúng, ...các biến thể hay bị nghe nhầm]
+  const CORRECTIONS = [
+    ['xăng', 'xang', 'sang', 'săng', 'xàng', 'xắng'],
+    ['đổ xăng', 'do xang', 'đổ sang', 'do sang', 'đổ sáng', 'do sáng'],
+    ['cơm tấm', 'com tam', 'cơm tâm', 'cơm tám', 'cơm tắm'],
+    ['mì cay', 'mi cay', 'mì cai', 'mỳ cay', 'mi cai', 'mì kai'],
+    ['bánh mì', 'banh mi', 'bánh mỳ', 'bánh mí', 'banh my'],
+    ['bánh tiêu', 'banh tieu', 'bánh tiều'],
+    ['cà phê', 'ca phe', 'cà phé', 'cafe', 'cà fê', 'ca fê'],
+    ['trà sữa', 'tra sua', 'trà sua', 'trà sửa'],
+    ['hủ tiếu', 'hu tiu', 'hủ tíu', 'hũ tiếu', 'hủ tiêu'],
+    ['gửi xe', 'gui xe', 'gởi xe', 'gửi se'],
+    ['sửa xe', 'sua xe', 'sữa xe'],
+    ['tiền ăn', 'tien an'],
+    ['đi chợ', 'di cho'],
+    ['quần áo', 'quan ao'],
+    ['khách sạn', 'khach san'],
+    ['tiền nhà', 'tien nha'],
+    ['tiền điện', 'tien dien'],
+    ['cắt tóc', 'cat toc'],
+    ['thuốc', 'thuoc'],
+    ['ăn sáng', 'an sang'],
+    ['ăn trưa', 'an trua'],
+    ['ăn tối', 'an toi'],
+    ['đưa mẹ', 'dua me'],
+    ['triệt lông', 'triet long'],
+    ['chạy ship', 'chay ship', 'chạy síp']
+  ];
+
+  const CORRECTION_MAP = (() => {
+    const m = {};
+    for (const [canon, ...variants] of CORRECTIONS) {
+      m[canon.toLowerCase()] = canon;
+      for (const v of variants) m[v.toLowerCase()] = canon;
+    }
+    return m;
+  })();
+
+  const stripPunct = (s) => String(s == null ? '' : s).replace(/^[.,!?;:"'()]+|[.,!?;:"'()]+$/g, '');
+
+  /**
+   * Sửa các từ hay bị nhận diện sai: "Sang 100.000" → "xăng 100.000".
+   * So khớp theo cụm (ưu tiên cụm dài) để không phá câu.
+   */
+  function correctText(text) {
+    const src = String(text == null ? '' : text).trim();
+    if (!src) return src;
+
+    const tokens = src.split(/\s+/);
+    const out = [];
+    let i = 0;
+    while (i < tokens.length) {
+      let matched = false;
+      const maxN = Math.min(3, tokens.length - i);
+      for (let n = maxN; n >= 1; n--) {
+        const gram = tokens.slice(i, i + n).map(stripPunct).join(' ').toLowerCase();
+        const canon = gram ? CORRECTION_MAP[gram] : null;
+        if (canon) {
+          out.push(canon);
+          i += n;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        out.push(tokens[i]);
+        i++;
+      }
+    }
+    return out.join(' ');
+  }
+
   /**
    * Parse toàn bộ câu nói
    */
   function parse(transcript) {
-    const text = (transcript || '').trim();
+    const text = correctText(transcript);
     const lower = text.toLowerCase();
 
     const isIncome = /thu nhập|thu nhap|lương|luong|nhận được|nhan duoc|tiền về|tien ve|doanh thu/.test(lower);
@@ -244,7 +317,7 @@ const Parser = (function () {
     };
   }
 
-  return { parse, parseAmount };
+  return { parse, parseAmount, correctText };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
