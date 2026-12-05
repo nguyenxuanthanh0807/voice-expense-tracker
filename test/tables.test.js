@@ -197,6 +197,16 @@ test('buildTable — giữ kiểu cột ngày của Table (DATE / DATE_TIME)', (
   assert.strictEqual(t.dateCol, 0);
 });
 
+test('isHighlightColor — nhận diện màu vàng highlight', () => {
+  const { isHighlightColor, HIGHLIGHT_COLOR } = app;
+  assert.ok(isHighlightColor(HIGHLIGHT_COLOR));
+  assert.ok(isHighlightColor({ red: 1, green: 0.95, blue: 0.69 }));
+  assert.ok(!isHighlightColor({ red: 1, green: 1, blue: 1 }));
+  assert.ok(!isHighlightColor({ red: 1, green: 0.9, blue: 0.2 }));
+  assert.ok(!isHighlightColor(null));
+  assert.ok(!isHighlightColor({}));
+});
+
 test('pickDateFormat — ô có giờ thì hiện ngày + giờ', () => {
   const { pickDateFormat } = app;
   // serial có phần lẻ = có giờ

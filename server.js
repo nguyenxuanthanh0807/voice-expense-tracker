@@ -392,6 +392,94 @@ function serialToVN(serial) {
 const DATE_ONLY_FORMAT = { type: 'DATE', pattern: 'dd/mm/yyyy' };
 const DATE_TIME_FORMAT = { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' };
 
+/** Màu tô dòng vừa ghi (vàng nhạt #FFF3B0) */
+const HIGHLIGHT_COLOR = { red: 1, green: 0.953, blue: 0.690 };
+
+/** So 2 màu có gần giống nhau không (API trả số thực) */
+function sameColor(a, b, tol) {
+  if (!a || !b) return false;
+  const t = tol == null ? 0.03 : tol;
+  return Math.abs((a.red || 0) - (b.red || 0)) <= t &&
+    Math.abs((a.green || 0) - (b.green || 0)) <= t &&
+    Math.abs((a.blue || 0) - (b.blue || 0)) <= t;
+}
+
+/** Ô có đang được tô màu highlight của app không */
+function isHighlightColor(bg) {
+  return sameColor(bg, HIGHLIGHT_COLOR);
+}
+
+/** Xoá màu highlight của các dòng trước đó trong bảng */
+async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0) {
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  if (!colCount) return 0;
+
+  const from = table.headerRow + 1;                       // 0-based
+  const to = Math.max(lastRow0 == null ? -1 : lastRow0, table.lastDataRow);
+  if (to < from) return 0;
+
+  const range = `'${sheetTitle}'!` +
+    `${colLetter(startCol + 1)}${from + 1}:${colLetter(startCol + colCount)}${to + 1}`;
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId: SPREADSHEET_ID,
+    ranges: [range],
+    includeGridData: true,
+    fields: 'sheets(data(rowData(values(userEnteredFormat.backgroundColor))))'
+  });
+  const rowData = ((res.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
+
+  const requests = [];
+  rowData.forEach((rd, i) => {
+    const vals = (rd && rd.values) || [];
+    const hit = vals.some(c => isHighlightColor(c && c.userEnteredFormat && c.userEnteredFormat.backgroundColor));
+    if (!hit) return;
+    const row0 = from + i;
+    requests.push({
+      repeatCell: {
+        range: {
+          sheetId: gid,
+          startRowIndex: row0, endRowIndex: row0 + 1,
+          startColumnIndex: startCol, endColumnIndex: startCol + colCount
+        },
+        cell: { userEnteredFormat: { backgroundColor: {} } },
+        fields: 'userEnteredFormat.backgroundColor'
+      }
+    });
+  });
+  if (requests.length === 0) return 0;
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests }
+  });
+  return requests.length;
+}
+
+/** Tô màu dòng vừa ghi */
+async function highlightRow(sheets, gid, table, row0) {
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  if (!colCount) return;
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: {
+      requests: [{
+        repeatCell: {
+          range: {
+            sheetId: gid,
+            startRowIndex: row0, endRowIndex: row0 + 1,
+            startColumnIndex: startCol, endColumnIndex: startCol + colCount
+          },
+          cell: { userEnteredFormat: { backgroundColor: HIGHLIGHT_COLOR } },
+          fields: 'userEnteredFormat.backgroundColor'
+        }
+      }]
+    }
+  });
+}
+
 /**
  * Chọn định dạng cho 1 ô ngày: có giờ thì hiện cả ngày + giờ.
  * value là giá trị thô (UNFORMATTED_VALUE) — số serial hoặc chuỗi.
@@ -802,6 +890,14 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
     } catch (e2) {
       console.warn('Không đặt được định dạng ngày+giờ:', e2.message);
     }
+  }
+
+  // Tô vàng dòng vừa ghi, bỏ tô dòng của lần ghi trước
+  try {
+    await clearPreviousHighlight(sheets, sheetTitle, gid, table, targetRow);
+    await highlightRow(sheets, gid, table, targetRow);
+  } catch (e) {
+    console.warn('Không tô được dòng mới:', e.message);
   }
 
   // Đọc lại dòng vừa ghi (để lấy đúng giá trị Sheet đã chuẩn hoá)
@@ -1516,6 +1612,27 @@ app.post('/api/undo', requireLogin, async (req, res) => {
           ranges: payload.cols.map(c => `'${current.title}'!${colLetter(c + 1)}${payload.row}`)
         }
       });
+      // bỏ luôn màu vàng highlight của dòng
+      try {
+        await sheets.spreadsheets.batchUpdate({
+          spreadsheetId: SPREADSHEET_ID,
+          requestBody: {
+            requests: [{
+              repeatCell: {
+                range: {
+                  sheetId: payload.gid,
+                  startRowIndex: payload.row - 1, endRowIndex: payload.row,
+                  startColumnIndex: 0, endColumnIndex: 10
+                },
+                cell: { userEnteredFormat: { backgroundColor: {} } },
+                fields: 'userEnteredFormat.backgroundColor'
+              }
+            }]
+          }
+        });
+      } catch (e) {
+        console.warn('Không xoá được highlight:', e.message);
+      }
       await appendLog({
         user: req.user, action: 'hoàn tác', sheet: current.title, row: payload.row,
         detail: 'xoá nội dung dòng'
@@ -1619,6 +1736,8 @@ Object.assign(app, {
   pickDateFormat,
   formatDateColumn,
   ensureDateTimeColumn,
+  isHighlightColor,
+  HIGHLIGHT_COLOR,
   normalizeCell,
   normalizeEmail,
   normalizeDateKey,
