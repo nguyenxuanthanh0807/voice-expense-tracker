@@ -207,6 +207,13 @@ test('isHighlightColor — nhận diện màu vàng highlight', () => {
   assert.ok(!isHighlightColor({}));
 });
 
+test('NO_FILL_COLOR — màu bỏ tô là trắng, không phải object rỗng (rỗng = đen)', () => {
+  const { NO_FILL_COLOR } = app;
+  assert.deepStrictEqual(NO_FILL_COLOR, { red: 1, green: 1, blue: 1 });
+  // Không được dùng {} để "xoá màu" — Sheets sẽ tô đen
+  assert.notDeepStrictEqual(NO_FILL_COLOR, {});
+});
+
 test('pickDateFormat — ô có giờ thì hiện ngày + giờ', () => {
   const { pickDateFormat } = app;
   // serial có phần lẻ = có giờ

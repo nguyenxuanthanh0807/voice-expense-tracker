@@ -395,6 +395,13 @@ const DATE_TIME_FORMAT = { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' };
 /** Màu tô dòng vừa ghi (vàng nhạt #FFF3B0) */
 const HIGHLIGHT_COLOR = { red: 1, green: 0.953, blue: 0.690 };
 
+/**
+ * Màu để BỎ tô (trắng).
+ * Lưu ý: gửi `backgroundColor: {}` (object rỗng) thì Sheets hiểu là đen (0,0,0)
+ * → dòng cũ bị bôi đen. Luôn gửi màu trắng cụ thể.
+ */
+const NO_FILL_COLOR = { red: 1, green: 1, blue: 1 };
+
 /** So 2 màu có gần giống nhau không (API trả số thực) */
 function sameColor(a, b, tol) {
   if (!a || !b) return false;
@@ -442,7 +449,7 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0) 
           startRowIndex: row0, endRowIndex: row0 + 1,
           startColumnIndex: startCol, endColumnIndex: startCol + colCount
         },
-        cell: { userEnteredFormat: { backgroundColor: {} } },
+        cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
         fields: 'userEnteredFormat.backgroundColor'
       }
     });
@@ -1624,7 +1631,7 @@ app.post('/api/undo', requireLogin, async (req, res) => {
                   startRowIndex: payload.row - 1, endRowIndex: payload.row,
                   startColumnIndex: 0, endColumnIndex: 10
                 },
-                cell: { userEnteredFormat: { backgroundColor: {} } },
+                cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
                 fields: 'userEnteredFormat.backgroundColor'
               }
             }]
@@ -1738,6 +1745,7 @@ Object.assign(app, {
   ensureDateTimeColumn,
   isHighlightColor,
   HIGHLIGHT_COLOR,
+  NO_FILL_COLOR,
   normalizeCell,
   normalizeEmail,
   normalizeDateKey,
