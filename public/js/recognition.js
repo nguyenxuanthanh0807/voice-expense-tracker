@@ -8,6 +8,28 @@ let currentTranscript = '';
 let parsedData = null;
 let manualStop = false;
 
+// ---- STT phía server (FPT.AI) ----
+let serverSttEnabled = false;
+let serverSttBroken = false;
+let serverSttActive = false;
+let transcribing = false;
+let mediaStream = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let serverStopTimer = null;
+
+async function initSttMode() {
+  try {
+    const r = await fetch('/api/stt-status');
+    const j = await r.json();
+    const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
+      !!window.MediaRecorder;
+    serverSttEnabled = !!j.enabled && canRecord;
+  } catch (e) {
+    serverSttEnabled = false;
+  }
+}
+
 function initSpeechRecognition() {
   // Micro chỉ hoạt động trong secure context (HTTPS hoặc localhost)
   const isSecure = window.isSecureContext ||
@@ -155,6 +177,8 @@ function toggleRecording() {
 }
 
 function startRecording() {
+  if (serverSttEnabled && !serverSttBroken) return startServerRecording();
+
   if (!recognition && !initSpeechRecognition()) return;
   manualStop = false;
   currentTranscript = '';
@@ -181,10 +205,11 @@ function startRecording() {
 /** Nói lại: dừng bản ghi hiện tại và bắt đầu lại từ đầu */
 function restartRecording() {
   try { stopRecording(); } catch (e) {}
-  setTimeout(() => { startRecording(); }, 300);
+  setTimeout(() => { startRecording(); }, 400);
 }
 
 function stopRecording() {
+  if (serverSttActive) { stopServerRecording(); return; }
   manualStop = true;
   isRecording = false;
   if (recognition) {
@@ -205,6 +230,175 @@ function stopRecordingUI() {
   }
 }
 
+// ================== STT phía server (FPT.AI) ==================
+
+function resetMicButton() {
+  isRecording = false;
+  const micBtn = document.getElementById('micBtn');
+  micBtn.classList.remove('listening');
+  micBtn.textContent = '🎙️';
+}
+
+function pickRecorderMime() {
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  const list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (const m of list) {
+    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {}
+  }
+  return '';
+}
+
+async function startServerRecording() {
+  if (transcribing) {
+    setStatus('⏳ Đang nhận diện bản trước...');
+    return;
+  }
+  if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+    setStatus('⚠️ Đang mở bằng HTTP nên trình duyệt chặn micro. Hãy gõ tay bên dưới.');
+    return;
+  }
+
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+  } catch (e) {
+    setStatus('❌ Không cấp được quyền micro. Kiểm tra quyền trình duyệt, hoặc gõ tay bên dưới.');
+    focusManualInput();
+    return;
+  }
+
+  const mime = pickRecorderMime();
+  try {
+    mediaRecorder = mime
+      ? new MediaRecorder(mediaStream, { mimeType: mime })
+      : new MediaRecorder(mediaStream);
+  } catch (e) {
+    setStatus('❌ Trình duyệt không hỗ trợ thu âm. Dùng ô gõ tay bên dưới.');
+    return;
+  }
+
+  audioChunks = [];
+  mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) audioChunks.push(e.data); };
+  mediaRecorder.onstop = onServerRecordingStop;
+  mediaRecorder.start();
+
+  serverSttActive = true;
+  isRecording = true;
+  document.getElementById('micBtn').classList.add('listening');
+  document.getElementById('micBtn').textContent = '⏹️';
+  setStatus('🎙️ Đang ghi... nói đi!');
+  serverStopTimer = setTimeout(() => stopServerRecording(), 8000);
+}
+
+function stopServerRecording() {
+  clearTimeout(serverStopTimer);
+  serverStopTimer = null;
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try { mediaRecorder.stop(); } catch (e) { serverSttActive = false; }
+  } else {
+    serverSttActive = false;
+    isRecording = false;
+    if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+    resetMicButton();
+  }
+}
+
+async function onServerRecordingStop() {
+  clearTimeout(serverStopTimer);
+  serverStopTimer = null;
+  serverSttActive = false;
+  isRecording = false;
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  resetMicButton();
+
+  const size = audioChunks.reduce((s, b) => s + (b ? b.size : 0), 0);
+  if (!size) {
+    setStatus('😅 Không ghi được âm thanh, thử lại...');
+    return;
+  }
+
+  transcribing = true;
+  setStatus('⏳ Đang nhận diện...');
+  try {
+    const blob = new Blob(audioChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
+    const wav = await blobToWav16k(blob);
+    const r = await fetch('/api/transcribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: wav
+    });
+    if (typeof handleUnauthorized === 'function' && handleUnauthorized(r)) return;
+
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Nhận diện thất bại');
+
+    const text = (j.transcript || '').trim();
+    if (!text) {
+      setStatus('😅 Không nghe thấy gì, thử lại...');
+      return;
+    }
+
+    currentTranscript = text;
+    const box = document.getElementById('transcriptBox');
+    box.style.display = 'block';
+    box.innerHTML = '<strong>Bạn nói:</strong> ' + escapeHtml(text);
+    parsedData = Parser.parse(text);
+    renderParsed(parsedData);
+    setStatus('Đã ghi xong. Kiểm tra rồi bấm "Ghi vào Google Sheet".');
+  } catch (e) {
+    serverSttBroken = true;
+    setStatus('❌ ' + e.message + ' — tạm chuyển về nhận diện cơ bản, bấm mic để thử lại.');
+  } finally {
+    transcribing = false;
+  }
+}
+
+/** Chuyển blob âm thanh (webm/mp4) thành WAV 16-bit mono 16kHz */
+async function blobToWav16k(blob) {
+  const buf = await blob.arrayBuffer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await ctx.decodeAudioData(buf);
+  const rate = 16000;
+  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+  const src = offline.createBufferSource();
+  src.buffer = decoded;
+  src.connect(offline.destination);
+  src.start();
+  const rendered = await offline.startRendering();
+  const data = rendered.getChannelData(0);
+  try { await ctx.close(); } catch (e) {}
+  return encodeWav(data, rate);
+}
+
+/** Mã hoá PCM float thành file WAV 16-bit */
+function encodeWav(samples, sampleRate) {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, samples.length * 2, true);
+  let off = 44;
+  for (let i = 0; i < samples.length; i++, off += 2) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return buffer;
+}
+
 function setStatus(text) {
   document.getElementById('statusText').textContent = text;
 }
@@ -215,6 +409,7 @@ function escapeHtml(s) {
   }[c]));
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  initSpeechRecognition();
+document.addEventListener('DOMContentLoaded', async () => {
+  await initSttMode();
+  if (!serverSttEnabled) initSpeechRecognition();
 });
