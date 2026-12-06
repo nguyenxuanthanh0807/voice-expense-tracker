@@ -197,6 +197,31 @@ test('buildTable — giữ kiểu cột ngày của Table (DATE / DATE_TIME)', (
   assert.strictEqual(t.dateCol, 0);
 });
 
+test('buildTable — cột ngày tên "Tiền chi của anh" không bị lấy làm cột tiền', () => {
+  const rows = [
+    ['TIỀN CHI CỦA ANH', 'Đã chi', 'Còn lại', 'Ghi chú'],
+    ['04/12/2026 10:55', '491.000 đ', '3.259.000 đ', 'áo uniqlo'],
+    ['04/12/2026 10:56', '300.000 đ', '2.959.000 đ', 'triệt lông']
+  ];
+  const t = app.buildTable(rows, 0, {
+    tableId: 't1',
+    name: 'TIỀN CHI CỦA ANH',
+    range: { startRowIndex: 0, endRowIndex: 3, startColumnIndex: 0, endColumnIndex: 4 },
+    columnProperties: [
+      { columnIndex: 0, columnName: 'TIỀN CHI CỦA ANH', columnType: 'DATE_TIME' },
+      { columnIndex: 1, columnName: 'Đã chi', columnType: 'CURRENCY' },
+      { columnIndex: 2, columnName: 'Còn lại', columnType: 'CURRENCY' },
+      { columnIndex: 3, columnName: 'Ghi chú', columnType: 'TEXT' }
+    ]
+  });
+  assert.strictEqual(t.dateCol, 0);
+  assert.strictEqual(t.amountCol, 1);            // tiền vào "Đã chi", không phải cột ngày
+  const v = buildRowValues(t, { date: '6/12/2026 10:00', note: 'Cà phê', amount: 34000 });
+  assert.strictEqual(v[0], '6/12/2026 10:00');   // ngày còn nguyên
+  assert.strictEqual(v[1], 34000);
+  assert.strictEqual(v[3], 'Cà phê');
+});
+
 test('isHighlightColor — nhận diện màu vàng highlight', () => {
   const { isHighlightColor, HIGHLIGHT_COLOR } = app;
   assert.ok(isHighlightColor(HIGHLIGHT_COLOR));

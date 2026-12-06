@@ -46,6 +46,13 @@ test('parseCookies — tách nhiều cookie', () => {
   assert.deepStrictEqual(parseCookies(''), {});
 });
 
+test('parseCookies — cookie hỏng không làm chết request', () => {
+  // "%" là chuỗi escape không hợp lệ → decodeURIComponent ném lỗi
+  const c = parseCookies('vet_session=%; ok=1');
+  assert.strictEqual(c.ok, '1');
+  assert.strictEqual(typeof c.vet_session, 'string');
+});
+
 test('normalizeEmail — bỏ khoảng trắng, lower case', () => {
   assert.strictEqual(normalizeEmail('  A@Gmail.COM '), 'a@gmail.com');
   assert.strictEqual(normalizeEmail(null), '');

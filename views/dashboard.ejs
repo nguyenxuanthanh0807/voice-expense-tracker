@@ -360,7 +360,7 @@
     // Giữ lại lựa chọn khi chuyển bảng / tải lại trang
     window.CURRENT_SHEET_ID = '<%= currentSheetId %>';
     window.CURRENT_TABLE_KEY = '<%= currentTableKey || "" %>';
-    window.HISTORY_COLS = <%- JSON.stringify(historyCols || []) %>;
+    window.HISTORY_COLS = <%- JSON.stringify(historyCols || []).replace(/</g, '\\u003c') %>;
 
     // PWA: đăng ký service worker để cài được lên màn hình chính
     if ('serviceWorker' in navigator) {

@@ -217,7 +217,9 @@ async function undoLast() {
 
     bar.classList.remove('show');
     bar.dataset.token = '';
-    showToast(`↩ Đã hoàn tác — xoá dòng ${r.deletedRow}`, 'ok');
+    // mode "fill" server trả clearedRow, mode "insert" trả deletedRow
+    const rowNo = r.deletedRow || r.clearedRow;
+    showToast(rowNo ? `↩ Đã hoàn tác — xoá dòng ${rowNo}` : '↩ Đã hoàn tác', 'ok');
   } catch (err) {
     showToast('❌ ' + err.message, 'err');
     btn.disabled = false;

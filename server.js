@@ -244,7 +244,12 @@ function buildTable(rows, headerRow, apiTable) {
   if (noteCol < 0) noteCol = 5;
 
   // Cột "Tiền chi" — nơi app ghi số tiền, chờ phân loại em/anh
-  const amountCol = idxOf('tiền chi');
+  let amountCol = idxOf('tiền chi');
+  // Bảng có cột ngày đặt tên kiểu "Tiền chi của anh" → idxOf('tiền chi') trúng cột NGÀY.
+  // Ghi tiền vào đó sẽ đè mất ngày, nên tìm cột tiền khác (vd "Đã chi").
+  if (amountCol === dateCol) {
+    amountCol = names.findIndex(n => n === 'đã chi' || n === 'đã trả' || n === 'số tiền');
+  }
   const amountProp = amountCol >= 0
     ? (colProps || []).find(c => (c.columnIndex || 0) === amountCol)
     : null;
@@ -1050,7 +1055,14 @@ function parseCookies(header) {
     if (i < 0) return;
     const k = part.slice(0, i).trim();
     if (!k) return;
-    out[k] = decodeURIComponent(part.slice(i + 1).trim());
+    const raw = part.slice(i + 1).trim();
+    let v = raw;
+    try {
+      v = decodeURIComponent(raw);
+    } catch (e) {
+      // Cookie hỏng (vd "%") → giữ nguyên, không làm chết request
+    }
+    out[k] = v;
   });
   return out;
 }

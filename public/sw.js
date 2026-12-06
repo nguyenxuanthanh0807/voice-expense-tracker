@@ -3,7 +3,7 @@
 // API luôn gọi mạng (không cache) để dữ liệu không bị cũ
 // =====================================================
 
-const CACHE = 'vet-v6';
+const CACHE = 'vet-v7';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',
