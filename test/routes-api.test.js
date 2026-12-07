@@ -61,6 +61,16 @@ async function api(method, path, body, opts = {}) {
   return { status: res.status, headers: res.headers, json };
 }
 
+/** POST body nhị phân (dùng cho test giới hạn dung lượng audio) */
+async function rawPost(path, body, opts = {}) {
+  const headers = { 'Content-Type': 'application/octet-stream' };
+  if (opts.cookie !== false) headers.Cookie = opts.cookie || cookie;
+  const res = await fetch(base + path, { method: 'POST', headers, body });
+  let json = null;
+  try { json = await res.json(); } catch (e) { /* không phải JSON */ }
+  return { status: res.status, json };
+}
+
 function submit(over) {
   return Object.assign({
     date: app.getTodayVN(),
@@ -194,6 +204,16 @@ test('POST /api/submit-expense — cảnh báo khi cột tiền là TEXT', async
   assert.match(r.json.warning, /TEXT/);
 });
 
+test('POST /api/submit-expense — cột ngày bị khoá thì không gửi định dạng cho ô đó', async () => {
+  fake.load(fixtures.workbook({ protectDate: true }));
+  const r = await api('POST', '/api/submit-expense', submit());
+  assert.strictEqual(r.status, 200);
+
+  const formatReqs = fake.getState().batchLog.filter(q =>
+    q.repeatCell && String(q.repeatCell.fields || '').includes('numberFormat'));
+  assert.strictEqual(formatReqs.length, 0);
+});
+
 // ---------- Ghi (insert: không còn dòng trống) ----------
 
 test('POST /api/submit-expense — chèn dòng mới ngay trên dòng tổng', async () => {
@@ -236,6 +256,18 @@ test('POST /api/submit-expense — khác số tiền thì vẫn ghi được', a
   assert.strictEqual(r.json.mode, 'fill');
 });
 
+test('POST /api/submit-expense — force: true cho phép ghi dù trùng 2 phút', async () => {
+  fake.load(fixtures.workbookWithRecentDuplicate(
+    'cà phê', 35000, app.withTime(app.getTodayVN())
+  ));
+
+  const r = await api('POST', '/api/submit-expense',
+    submit({ note: 'cà phê', amount: 35000, force: true }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.mode, 'fill');
+  assert.match(lastLog()[10], /xác nhận trùng/);
+});
+
 // ---------- Hoàn tác ----------
 
 test('POST /api/undo — fill: xoá giá trị ô đã ghi, trả nền trắng', async () => {
@@ -254,18 +286,24 @@ test('POST /api/undo — fill: xoá giá trị ô đã ghi, trả nền trắng'
   assert.strictEqual(lastLog()[3], 'hoàn tác');
 });
 
-test('POST /api/undo — insert: xoá đúng dòng vừa chèn', async () => {
+test('POST /api/undo — insert: xoá giá trị, GIỮ dòng (không xoá dòng)', async () => {
   fake.load(fixtures.workbook({ template: false }));
   const s = await api('POST', '/api/submit-expense', submit({ note: 'cà phê', amount: 25000 }));
   assert.strictEqual(fake.sheet(fixtures.TEST_TITLE).grid.length, 6);
 
   const r = await api('POST', '/api/undo', { token: s.json.undoToken });
   assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.json.deletedRow, 5);
+  assert.strictEqual(r.json.clearedRow, 5);
 
+  // Dòng vẫn còn (không xoá) → không làm #REF! công thức
   const grid = fake.sheet(fixtures.TEST_TITLE).grid;
-  assert.strictEqual(grid.length, 5);
-  assert.strictEqual(grid[4][0], 'TỔNG');
+  assert.strictEqual(grid.length, 6);
+  assert.strictEqual(grid[5][0], 'TỔNG');
+  for (let c = 0; c < 8; c++) assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, c), '');
+
+  // Không gửi lệnh xoá dòng nào
+  assert.ok(!fake.getState().batchLog.some(q => q.deleteDimension));
+  assert.strictEqual(lastLog()[3], 'hoàn tác');
 });
 
 test('POST /api/undo — token rác thì 400', async () => {
@@ -381,4 +419,13 @@ test('GET /api/stats — chưa đăng nhập thì 401', async () => {
 test('GET /stats — trang thống kê render được', async () => {
   const r = await api('GET', '/stats');
   assert.strictEqual(r.status, 200);
+});
+
+// ---------- Giới hạn dung lượng ----------
+
+test('POST /api/transcribe — audio quá 1MB trả 413 (không phải 500)', async () => {
+  const big = Buffer.alloc(1024 * 1024 + 2048, 1);
+  const r = await rawPost('/api/transcribe', big);
+  assert.strictEqual(r.status, 413);
+  assert.match(r.json.error, /quá lớn/);
 });

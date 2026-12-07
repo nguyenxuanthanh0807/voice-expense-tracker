@@ -73,8 +73,10 @@ app.post('/api/submit-expense', requireLogin, async (req, res) => {
     if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
 
     // Chống ghi trùng: cùng nội dung + số tiền vừa được ghi trong 2 phút
-    // (trường hợp mạng lỗi, người dùng bấm ghi lại lần nữa)
-    const dupRow = findRecentDuplicate(rows, table, note || category, amountNum, vnNowMs());
+    // (trường hợp mạng lỗi, người dùng bấm ghi lại lần nữa).
+    // force=true: người dùng đã xác nhận muốn ghi thêm (2 khoản giống nhau thật).
+    const force = req.body.force === true;
+    const dupRow = force ? -1 : findRecentDuplicate(rows, table, note || category, amountNum, vnNowMs());
     if (dupRow >= 0) {
       return res.status(409).json({
         error: 'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền). ' +
@@ -96,7 +98,7 @@ app.post('/api/submit-expense', requireLogin, async (req, res) => {
     // Hai request cùng lúc vào cùng bảng sẽ chạy tuần tự; bên trong
     // insertRowInTable còn đọc lại dòng đích trước khi ghi (chống ghi trùng).
     const result = await withLock(`${gid}|${table.key}`, () =>
-      insertRowInTable(sheets, current.title, gid, table, rowValues, rows));
+      insertRowInTable(sheets, current.title, gid, table, rowValues, rows, current.protectedRanges));
 
     await appendLog({
       user: req.user,
@@ -107,7 +109,8 @@ app.post('/api/submit-expense', requireLogin, async (req, res) => {
       date: String(rowValues[table.dateCol || 0] || ''),
       content: note || category || '',
       amount: amountNum,
-      detail: result.mode === 'fill' ? 'điền dòng trống' : 'chèn dòng mới'
+      detail: (result.mode === 'fill' ? 'điền dòng trống' : 'chèn dòng mới') +
+        (force ? ' (xác nhận trùng)' : '')
     });
 
     // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
@@ -169,63 +172,48 @@ app.post('/api/undo', requireLogin, async (req, res) => {
       });
     }
 
-    if (payload.mode === 'fill' && Array.isArray(payload.cols) && payload.cols.length > 0) {
-      // Dòng này có sẵn trong bảng (đã kéo công thức) → chỉ xoá các ô app đã ghi
-      await sheets.spreadsheets.values.batchClear({
+    // LUÔN xoá GIÁ TRỊ, KHÔNG xoá dòng:
+    // xoá dòng làm công thức tham chiếu bị #REF! và lệch vị trí dòng tổng.
+    const isFill = payload.mode === 'fill';
+    const cols = Array.isArray(payload.cols) ? payload.cols : [];
+    const ranges = (isFill && cols.length > 0)
+      // Dòng có sẵn trong bảng (đã kéo công thức) → chỉ xoá các ô app đã ghi
+      ? cols.map(c => `'${current.title}'!${colLetter(c + 1)}${payload.row}`)
+      // Dòng app tự chèn → xoá cả dải A–J (gồm giá trị đã copy từ dòng trên)
+      : [`'${current.title}'!A${payload.row}:J${payload.row}`];
+
+    await sheets.spreadsheets.values.batchClear({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: { ranges }
+    });
+
+    // bỏ luôn màu vàng highlight của dòng
+    try {
+      await sheets.spreadsheets.batchUpdate({
         spreadsheetId: SPREADSHEET_ID,
         requestBody: {
-          ranges: payload.cols.map(c => `'${current.title}'!${colLetter(c + 1)}${payload.row}`)
+          requests: [{
+            repeatCell: {
+              range: {
+                sheetId: payload.gid,
+                startRowIndex: payload.row - 1, endRowIndex: payload.row,
+                startColumnIndex: 0, endColumnIndex: 10
+              },
+              cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
+              fields: 'userEnteredFormat.backgroundColor'
+            }
+          }]
         }
       });
-      // bỏ luôn màu vàng highlight của dòng
-      try {
-        await sheets.spreadsheets.batchUpdate({
-          spreadsheetId: SPREADSHEET_ID,
-          requestBody: {
-            requests: [{
-              repeatCell: {
-                range: {
-                  sheetId: payload.gid,
-                  startRowIndex: payload.row - 1, endRowIndex: payload.row,
-                  startColumnIndex: 0, endColumnIndex: 10
-                },
-                cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
-                fields: 'userEnteredFormat.backgroundColor'
-              }
-            }]
-          }
-        });
-      } catch (e) {
-        console.warn('Không xoá được highlight:', e.message);
-      }
-      await appendLog({
-        user: req.user, action: 'hoàn tác', sheet: current.title, row: payload.row,
-        detail: 'xoá nội dung dòng'
-      });
-      return res.json({ success: true, clearedRow: payload.row });
+    } catch (e) {
+      console.warn('Không xoá được highlight:', e.message);
     }
-
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId: SPREADSHEET_ID,
-      requestBody: {
-        requests: [{
-          deleteDimension: {
-            range: {
-              sheetId: payload.gid,
-              dimension: 'ROWS',
-              startIndex: payload.row - 1,
-              endIndex: payload.row
-            }
-          }
-        }]
-      }
-    });
 
     await appendLog({
       user: req.user, action: 'hoàn tác', sheet: current.title, row: payload.row,
-      detail: 'xoá dòng'
+      detail: isFill ? 'xoá nội dung dòng' : 'xoá giá trị dòng vừa chèn (giữ dòng)'
     });
-    res.json({ success: true, deletedRow: payload.row });
+    return res.json({ success: true, clearedRow: payload.row });
   } catch (err) {
     console.error('Undo error:', err);
     res.status(500).json({ error: 'Không xoá được dòng.', detail: err.message });

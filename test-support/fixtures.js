@@ -81,6 +81,7 @@ function rowsWithoutTemplate() {
  * @param {string} opts.memberStatus trạng thái của tài khoản MEMBER (mặc định hoạt động)
  * @param {boolean} opts.noUsersSheet bỏ hẳn tab "Người Dùng"
  * @param {boolean} opts.noLogSheet   bỏ hẳn tab "NHẬT KÝ"
+ * @param {boolean} opts.protectDate  khoá (protected range) cột NGÀY của tab test
  */
 function workbook(opts = {}) {
   const rows = opts.rows || (opts.template === false ? rowsWithoutTemplate() : defaultRows());
@@ -89,7 +90,16 @@ function workbook(opts = {}) {
       sheetId: TEST_GID,
       title: TEST_TITLE,
       rows,
-      tables: [tableMeta(rows.length, opts.amountType)]
+      tables: [tableMeta(rows.length, opts.amountType)],
+      protectedRanges: opts.protectDate
+        ? [{
+          range: {
+            sheetId: TEST_GID,
+            startRowIndex: 2, endRowIndex: 200,
+            startColumnIndex: 0, endColumnIndex: 1
+          }
+        }]
+        : []
     }
   ];
 

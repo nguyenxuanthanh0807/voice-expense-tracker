@@ -115,9 +115,18 @@ require('./src/routes/api')(app);
 // ---------- Bắt lỗi cuối cùng ----------
 // Lỗi không được route nào xử lý → trả lời gọn, không lộ stack trace cho khách
 app.use((err, req, res, next) => {
-  console.error(`Unhandled error [${req.id || '-'}]:`, req.method, req.originalUrl, err && err.message);
   if (res.headersSent) return next(err);
   const isApi = req.originalUrl.startsWith('/api/');
+
+  // Body quá lớn (vd ghi âm > 1MB) → 413, không phải lỗi máy chủ
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    console.warn(`Payload quá lớn [${req.id || '-'}]:`, req.method, req.originalUrl);
+    const msg = 'Dữ liệu gửi lên quá lớn (tối đa 1MB). Thử ngắn hơn rồi gửi lại.';
+    if (isApi) return res.status(413).json({ error: msg });
+    return res.status(413).type('text/plain; charset=utf-8').send(msg);
+  }
+
+  console.error(`Unhandled error [${req.id || '-'}]:`, req.method, req.originalUrl, err && err.message);
   const detail = process.env.NODE_ENV === 'production'
     ? 'Lỗi máy chủ, thử lại sau.'
     : (err && err.message) || 'Lỗi máy chủ.';

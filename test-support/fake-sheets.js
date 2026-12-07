@@ -329,7 +329,7 @@ const fakeSheetsClient = {
       title: s.title,
       index: s.index,
       rowCount: s.rowCount,
-      protectedRanges: [],
+      protectedRanges: clone(s.protectedRanges || []),
       tables: clone(s.tables)
     }));
   },
@@ -365,6 +365,7 @@ function load(sheets) {
       index: s.index == null ? i : s.index,
       rowCount: s.rowCount || Math.max(1000, (s.rows || []).length + 10),
       tables: clone(s.tables || []),
+      protectedRanges: clone(s.protectedRanges || []),
       grid: (s.rows || []).map(r => r.slice()),
       bg: new Map(),
       fmt: new Map()

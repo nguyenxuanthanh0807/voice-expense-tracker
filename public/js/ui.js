@@ -93,13 +93,26 @@ async function submitToSheet() {
       sheetId: sheetSelect ? sheetSelect.value : ''
     };
 
-    const res = await fetch('/api/submit-expense', {
+    const send = () => fetch('/api/submit-expense', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
 
+    let res = await send();
     if (handleUnauthorized(res)) return;
+
+    // 409 = khoản trùng trong 2 phút → hỏi người dùng có muốn ghi thêm
+    if (res.status === 409) {
+      const dup = await res.json().catch(() => ({}));
+      const ok = dup.duplicate && window.confirm(
+        'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền).\n\nVẫn ghi thêm một khoản nữa?'
+      );
+      if (!ok) throw new Error(dup.error || 'Khoản này vừa được ghi.');
+      payload.force = true;
+      res = await send();
+      if (handleUnauthorized(res)) return;
+    }
 
     const result = await res.json();
     if (!res.ok || !result.success) {

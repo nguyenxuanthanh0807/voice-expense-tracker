@@ -87,7 +87,8 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Cột tiền trùng cột ngày (bảng "TIỀN CHI CỦA ANH") → `buildTable` tự tìm cột tiền khác.
 - Không copy cột checkbox "Ai Chi" khi chèn dòng (tránh tự phân loại Anh/Em sai).
 - Đọc lại dòng đích trước khi ghi (chống 2 request ghi trùng + không đè công thức).
-- Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409.
+- Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409 (client xác nhận → gửi `force: true`).
+- Hoàn tác (cả mode `insert`) chỉ **xoá giá trị ô**, KHÔNG xoá dòng.
 - Trang `/stats` và `GET /api/stats` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
 
 ## Security Notes

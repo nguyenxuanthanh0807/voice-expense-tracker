@@ -12,6 +12,7 @@ src/routes/api.js
    ├─ chặn tab hệ thống (isSystemSheet)
    ├─ dò bảng (detectTables) → chọn bảng theo tableKey / bảng chi phí đầu tiên
    ├─ chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409
+   │     (client hỏi xác nhận; đồng ý thì gửi lại với force: true)
    ├─ buildRowValues() → mảng giá trị theo cột của bảng
    └─ withLock(`gid|tableKey`)  ← 2 request cùng bảng chạy tuần tự
         ▼
@@ -47,12 +48,13 @@ src/routes/api.js
    ├─ tìm tab theo gid trong token
    ├─ so vân tay dòng (rowFingerprint) → dòng đã đổi thì từ chối (409)
    ├─ mode "fill": xoá các ô app đã ghi + trả nền trắng
-   └─ mode "insert": xoá dòng vừa chèn
+   └─ mode "insert": xoá GIÁ TRỊ dòng vừa chèn (GIỮ dòng — xoá dòng sẽ làm #REF!)
    ▼
-ghi NHẬT KÝ → trả { clearedRow } hoặc { deletedRow }
+ghi NHẬT KÝ → trả { clearedRow }
 ```
 
-**Điểm dễ sai:** UI phải đọc cả `clearedRow` và `deletedRow` (nếu chỉ đọc `deletedRow` sẽ hiện "dòng undefined").
+**Điểm dễ sai:** không dùng `deleteDimension` để hoàn tác — luôn xoá giá trị ô.
+UI đọc `clearedRow` (và vẫn chấp nhận `deletedRow` của bản cũ).
 
 ## 3. Đăng nhập Google
 

@@ -7,6 +7,7 @@
 
 const { SPREADSHEET_ID } = require('./config');
 const { colLetter, normalizeCell, isTotalRow } = require('./tables');
+const { DATE_TIME_FORMAT } = require('./time');
 const {
   clearPreviousHighlight, formatDateColumn, ensureDateTimeColumn
 } = require('./format');
@@ -156,7 +157,7 @@ async function rowIsFreeForWrite(sheets, sheetTitle, table, row0, writtenCols) {
   return true;
 }
 
-async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows) {
+async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows, protections) {
   const writtenCols = new Set();
   rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
 
@@ -262,7 +263,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
 
   // Chỉ đặt định dạng ngày (+ giờ) cho đúng dòng vừa ghi (không quét cả cột)
   try {
-    await formatDateColumn(sheets, sheetTitle, gid, table, rowNumber, undefined, { onlyRow: rowNumber });
+    await formatDateColumn(sheets, sheetTitle, gid, table, rowNumber, protections, { onlyRow: rowNumber });
   } catch (e) {
     // Cột bị khoá (protected) → ít nhất đặt định dạng cho đúng dòng vừa ghi
     const dateIdx = table.dateCol || 0;
