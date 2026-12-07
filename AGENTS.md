@@ -2,140 +2,94 @@
 
 ## Project Overview
 
-This is a **uTest testing workspace** for managing test cycles, bug reports, and learning materials for uTest Academy mobile and browser testing.
+**Voice Expense Tracker** — web app ghi thu chi bằng giọng nói tiếng Việt, ghi thẳng vào
+Google Sheets. Node/Express chạy trên Vercel; trình duyệt lo thu âm (Web Speech /
+MediaRecorder). Không có database: Sheet là nguồn dữ liệu, session nằm trong cookie ký HMAC.
 
 ## Repository Structure
 
 ```
-testing-resources/
-├── .opencode/              # OpenCode configuration
-│   ├── skills/             # Skills for OpenCode
-│   │   └── utest-bug-reporting/
-│   └── plan/               # Plan files
-├── skills/                 # Source skills (git tracked)
-│   └── utest-bug-reporting/
-├── Academy/                # uTest Academy learning materials
-├── cycles/                 # Test cycles
-│   └── <cycle-name>/
-│       ├── README.md       # Cycle overview
-│       ├── test-case.md    # Test case submission
-│       └── bug-XX-name/    # Bug reports
-│           └── report.md
-└── README.md               # Quick start guide
+server.js                 # tạo app, middleware, mount routes, start, export helper
+api/index.js              # entry cho Vercel
+src/
+  config.js               # env, hằng số, màu, tên tab hệ thống
+  time.js                 # ngày giờ VN (mọi nơi phải dùng)
+  tables.js               # dò bảng + dựng dòng cần ghi (hàm thuần)
+  sheets-client.js        # Service Account, retry, cache metadata
+  writer.js               # tìm dòng trống, ghi giá trị, copy công thức
+  format.js               # tô màu highlight, định dạng ngày
+  undo.js                 # token hoàn tác (HMAC, 5 phút)
+  users.js  log.js        # tab "Người Dùng" / "NHẬT KÝ"
+  auth.js                 # session, đăng nhập Google, requireLogin
+  stt.js                  # FPT.AI Speech-to-Text + giới hạn
+  retry.js  lock.js  security.js
+  routes/                 # pages, auth, api, stt
+views/                    # EJS: welcome, dashboard
+public/                   # parser.js, recognition.js, ui.js, sw.js, icons
+scripts/                  # check, explain, audit, E2E, migrate...
+test/                     # node:test
+docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, TROUBLESHOOTING
 ```
 
-## Workflow for uTest Tasks
+## Commands
 
-### When starting a new test cycle:
-
-1. **Read the skill:** `skills/utest-bug-reporting/SKILL.md`
-2. **Create cycle folder:** `cycles/<cycle-name>/`
-3. **Create cycle README** with focus areas and requirements
-4. **Create test-case.md** with checklist
-5. **Test on real device** (iPhone/Android)
-6. **Create bug reports** in `cycles/<cycle-name>/bug-XX-name/report.md`
-7. **Collect evidence:** Screenshot + Video + Device Log
-8. **Submit to uTest** and update status
-9. **Commit and push** to GitHub
-
-### When logging a bug:
-
-1. **Use the skill:** `skills/utest-bug-reporting/SKILL.md`
-2. **Follow title format:** `Device Name - Area - Issue Description` (≤50 chars)
-3. **Fill all form fields:** Type, Frequency, Priority, Source, Environment
-4. **Write body:** Environment, Steps, Expected, Actual, Reproducibility
-5. **Attach 3 files:** Screenshot (highlighted) + Video (no noise) + Log (PII blurred)
-6. **Pre-submit checklist** before clicking "Report Issue"
-
-## Bug Report Format
-
-### Title (≤50 characters)
-```
-Device Name - Area - Issue Description
+```bash
+npm start                  # chạy local (http://localhost:3000)
+npm test                   # unit test (không cần mạng)
+npm run check              # dry-run: đọc Sheet, in bảng + dòng sẽ ghi (KHÔNG ghi)
+npm run explain -- --sheet "THÁNG 12"   # giải thích cột ngày/tiền/ghi chú
+npm run audit-formulas     # rà công thức, ô lỗi (chỉ đọc)
+npm run check:size         # mỗi file <= 350 dòng
+npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
+npm run fix-black-rows     # xem trước dòng bị tô đen
 ```
 
-### Body Template
-```
-Environment: [Device] - [OS] - [App] (native app) - [Network]
-App version: [VERSION]
+## Workflow
 
-Steps to Reproduce:
-1. [Step 1]
-2. [Step 2]
-3. [Step 3]
+1. Sửa code trên nhánh `staging` (hoặc `feat/*` ngắn hạn rồi merge vào `staging`).
+2. `npm test` + `npm run check` + `npm run check:size` phải xanh.
+3. Push `staging` → Vercel deploy **Preview** (staging).
+4. Test trên staging; **chỉ deploy production khi được yêu cầu rõ**.
+5. Production: `git push origin staging:master` (fast-forward) → Vercel deploy Production.
 
-Expected Result:
-[What should happen]
+## Environments
 
-Actual Result:
-[What actually happens]
+| | Staging | Production |
+|---|---|---|
+| Nhánh | `staging` | `master` |
+| URL | https://voice-expense-tracker-git-staging-voice-expense.vercel.app | https://voice-expense-tracker-murex.vercel.app |
+| Tab dữ liệu | `Bản sao của THÁNG 12` (gid `470002712`) | `THÁNG 12` (gid `1194278633`) |
 
-Reproducibility: Reproduced X/X attempts.
-
-Attachments:
-- Screenshot (.png) - defect highlighted with red rectangle
-- Screen recording (.mp4) - full repro, no background noise
-- Device log (.txt/.log) - PII blurred
-```
-
-## Form Fields
-
-| Field | Options |
-|-------|---------|
-| **Type** | Crash, Functional, Performance, Visual, Content |
-| **Frequency** | Every Time, Occasionally, Hardly Ever, Once |
-| **Priority** | Critical, High, Medium, Low |
-| **Source** | Structured, Exploratory |
-| **My Environments** | Only assigned environment |
+Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.md`.
 
 ## Important Rules
 
-### Do NOT:
-- Complete orders or make purchases
-- Report field validation issues
-- Add payment methods
-- Use third-party apps during testing
-- Report Accessibility/Usability/Security issues
-- Report issues not reproducible > 2 times
-- Submit more than 3 bug reports per cycle
-- Leak PII in attachments (email, name, phone, address, photo)
+### Không được
+- Ghi thử / xoá dòng / đổi cấu trúc trên tab `THÁNG 12` (dữ liệu thật). Mọi test dùng tab `Bản sao`.
+- **Xoá dòng** trong Sheet — làm công thức tham chiếu bị `#REF!`. Muốn bỏ dữ liệu thì xoá **giá trị** các ô.
+- Commit `.env`, `credentials.json` (đã gitignore).
+- Tự ý deploy production khi chưa được yêu cầu.
+- Gửi `backgroundColor: {}` để xoá màu — Sheets hiểu là **đen**; dùng `NO_FILL_COLOR`.
 
-### Do:
-- Use 3uTools for iOS device logs (approved by TTL)
-- Blur PII in all attachments
-- Follow title format (≤50 chars)
-- Attach 3 files per bug report
-- Respond to TTL within 48 hours
-- Be honest about tools used
+### Nên
+- Hàm thuần (không I/O) đặt ở `tables.js` / `time.js` để test không cần credentials.
+- Mọi ngày giờ dùng `src/time.js` (giờ VN), không dùng `new Date()` rải rác.
+- Mỗi file ≤ 350 dòng (`npm run check:size` chặn trong CI).
+- Refactor ≠ fix: commit refactor không đổi hành vi; sửa lỗi là commit riêng.
+- Commit theo `feat|fix|refactor|docs|test|chore(scope): mô tả`.
+- Sau mỗi deploy production: `git tag v1.x.0 && git push origin --tags`.
 
-## Tools
+## Key Behaviours (dễ làm hỏng)
 
-### iOS Device Log Collection
-- **3uTools** (Windows) - ✅ Approved by TTL
-- **iMazing** (Windows/Mac) - Alternative
-- **idevicesyslog** (Command line) - Advanced
-
-### PII Blurring
-- **StripPii** (iOS/Mac) - Blur, frosted glass
-- **Photoshop/GIMP** - Manual blur
+- App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
+- Cột tiền trùng cột ngày (bảng "TIỀN CHI CỦA ANH") → `buildTable` tự tìm cột tiền khác.
+- Không copy cột checkbox "Ai Chi" khi chèn dòng (tránh tự phân loại Anh/Em sai).
+- Đọc lại dòng đích trước khi ghi (chống 2 request ghi trùng + không đè công thức).
+- Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409.
 
 ## Security Notes
 
-- **Never commit PII** (emails, names, phones, addresses)
-- **Blur PII** in all screenshots, videos, and logs
-- **Regenerate tokens** after sharing in conversations
-- **Use SSH keys** for GitHub authentication
-
-## Cycle Status Tracking
-
-Update `cycles/<cycle-name>/README.md` with:
-- Bug status (Draft, Submitted, Approved, Rejected)
-- Test case status
-- Timeline
-- TTL feedback
-
----
-
-**Project Type:** uTest Testing Workspace
-**Language:** Vietnamese + English (for bug reports)
-**Platform:** uTest Academy
+- Bắt buộc env khi chạy thật: `SESSION_SECRET`, `UNDO_SECRET`, `OWNER_EMAIL`, `GOOGLE_CLIENT_ID`,
+  `SPREADSHEET_ID`, `SHEET_GID`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Thiếu → app từ chối khởi động.
+- CSP đang chặn thật (`src/security.js`); cần thêm nguồn ngoài thì sửa đúng directive.
+- Không commit PII / token / key vào repo.
