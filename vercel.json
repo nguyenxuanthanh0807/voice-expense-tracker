@@ -1,5 +1,12 @@
 {
   "version": 2,
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "master": true,
+      "staging": true
+    }
+  },
   "builds": [
     {
       "src": "api/index.js",

@@ -232,6 +232,25 @@ Sửa env trên Vercel **không** tự áp dụng — phải vào **Deployments 
 CI chạy: `node --check` các file JS, validate `manifest.webmanifest` + `vercel.json`,
 `npm test`, và khởi động app thử (không cần credentials).
 
+### Hạn mức Vercel Hobby & tiết kiệm deployment
+
+| Giới hạn (Hobby) | Mức |
+|---|---|
+| Deployment / ngày | 100 (toàn account) |
+| Build / giờ | 100 (burst ~60 trong 5 phút) |
+| Build đồng thời | 1 |
+| Build-phút / tháng | 6.000 |
+| Data transfer | 100 GB / tháng |
+| Mục đích | **phi thương mại** |
+
+- `vercel.json` chỉ deploy `staging` + `master` (`git.deploymentEnabled`) → nhánh `feat/*`
+  **không** tạo Preview. Cần test riêng một nhánh: tạm thêm `"feat/<ten>": true`, push,
+  test xong đổi lại.
+- Repo từng nối **2 project Vercel** (`voice-expense-tracker` và `voice-expense-tracker-5ywf`),
+  mỗi push tạo 2 deployment. Project `-5ywf` đã được **disconnect** để giảm 50%.
+- Vượt 100 deployment/ngày → chờ 24 giờ; hết build-phút → chờ chu kỳ.
+- Hobby chỉ dùng phi thương mại; dùng cho công việc/khách hàng → cần Pro.
+
 > Nếu `git push` bị từ chối với lỗi
 > `refusing to allow a Personal Access Token to create or update workflow`,
 > token đang thiếu scope **`workflow`** → tạo PAT mới có `repo` + `workflow`,
@@ -284,7 +303,7 @@ vercel.json                   # build @vercel/node + include views/, public/
 Lưu ý khi serverless:
 
 - **Cold start** ~1 giây ở lần truy cập đầu, sau đó nhanh.
-- Vercel Hobby: 100 GB-hàm/tháng — app này dùng rất ít.
+- Vercel Hobby: 100 deployment/ngày, 6.000 build-phút/tháng, 1 build đồng thời — app này dùng rất ít.
 - App **không lưu state** trên server; mọi dữ liệu nằm trong Google Sheet.
 - Token Hoàn tác ký bằng `UNDO_SECRET` (hoặc `SPREADSHEET_ID`) nên vẫn dùng được
   giữa các lần gọi hàm khác nhau.
@@ -319,22 +338,22 @@ Lưu ý khi serverless:
 
 ```bash
 # 1. Đưa code cần test lên staging
-git checkout staging
+git switch staging
 git merge feat/<ten-nhanh>
-git push                       # Vercel tự deploy preview
+git push                       # Vercel tự deploy preview cho staging
 
 # 2. Test trên link staging
 
 # 3. Ổn rồi mới lên production
-git checkout master
-git merge staging
-git push                       # Vercel tự deploy production
+git push origin staging:master # Vercel deploy production
 ```
 
 ### Lưu ý
 
 - Preview deployment mặc định bật **Vercel Authentication** → mở bằng trình duyệt đang
   đăng nhập Vercel, hoặc tắt ở **Settings → Deployment Protection** nếu muốn mở trên điện thoại.
+- Nhánh `feat/*` **không** tự tạo Preview (`vercel.json` → `git.deploymentEnabled`).
+  Test bằng cách merge vào `staging`, hoặc tạm bật riêng nhánh đó.
 - Tab `Người Dùng` và `NHẬT KÝ` nằm trong cùng file nên **dùng chung** với production.
   Muốn tách hoàn toàn: copy cả file Sheet, đổi `SPREADSHEET_ID` cho Preview.
 - Sau khi đổi Environment Variables phải **Redeploy** nhánh `staging`.

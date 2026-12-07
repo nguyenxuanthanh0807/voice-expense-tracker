@@ -68,10 +68,10 @@ npm run fix-black-rows     # xem trước dòng bị tô đen
 git switch staging && git pull --ff-only
 git switch -c feat/<ten>
 # code + npm test + npm run check + npm run check:size
-git push -u origin feat/<ten>        # Vercel Preview riêng để test
+git push -u origin feat/<ten>        # không tạo Preview (xem ghi chú dưới)
 git switch staging
 git merge --no-ff feat/<ten>
-git push
+git push                             # Preview cho staging
 git branch -d feat/<ten>
 git push origin --delete feat/<ten>
 ```
@@ -79,6 +79,9 @@ git push origin --delete feat/<ten>
 - Giữ tối đa **1–2 nhánh sống**, merge trong vài ngày để tránh lệch `staging`.
 - Không push thẳng `master`; không rewrite lịch sử đã push.
 - Line-ending đã chuẩn hoá bằng `.gitattributes` (repo lưu LF).
+- **Preview chỉ tạo cho `staging` + `master`** (`git.deploymentEnabled` trong `vercel.json`).
+  Nhánh `feat/*` không tự deploy — muốn test riêng thì tạm thêm `"feat/<ten>": true`,
+  test xong đổi lại; hoặc merge vào `staging` để test.
 
 ## Environments
 
