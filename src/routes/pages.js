@@ -1,0 +1,157 @@
+// =====================================================
+// ROUTES / PAGES — trang chủ và dashboard
+// =====================================================
+const { SHEET_GID, SPREADSHEET_ID } = require('../config');
+const {
+  getSheetsClient, getSpreadsheetMeta, readAllValues
+} = require('../sheets-client');
+const {
+  detectTables, isSystemSheet, normalizeCell, colLetter
+} = require('../tables');
+const {
+  serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey
+} = require('../time');
+const { readLog } = require('../log');
+const { requireLogin, authRequired, GOOGLE_CLIENT_ID } = require('../auth');
+
+module.exports = function register(app) {
+app.get('/', (req, res) => {
+  if (req.user && authRequired()) return res.redirect('/dashboard');
+  res.render('welcome', {
+    title: 'Voice Expense Tracker',
+    googleClientId: GOOGLE_CLIENT_ID,
+    loggedIn: !!req.user,
+    user: req.user || null,
+    error: req.query.error || ''
+  });
+});
+
+app.get('/dashboard', requireLogin, async (req, res) => {
+  let recent = [];
+  let sheetTitle = '—';
+  let warning = null;
+  let sheetList = [];
+  let tables = [];
+  let currentSheetId = Number(req.query.sheetId) || SHEET_GID;
+  let currentTableKey = req.query.tableKey || null;
+  let historyCols = [];
+  let headerRowValues = [];
+  let recentBy = [];
+
+  try {
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    sheetList = meta.map(m => ({ sheetId: m.sheetId, title: m.title, index: m.index }));
+
+    if (meta.length > 0 && !meta.some(m => m.sheetId === currentSheetId)) {
+      currentSheetId = meta.some(m => m.sheetId === SHEET_GID) ? SHEET_GID : meta[0].sheetId;
+    }
+
+    const current = meta.find(m => m.sheetId === currentSheetId) || meta[0];
+    sheetTitle = current.title;
+
+    const rows = await readAllValues(sheets, sheetTitle);
+    tables = isSystemSheet(sheetTitle) ? [] : detectTables(rows, current.tables || []);
+
+    if (tables.length === 0) {
+      warning = `Không nhận ra bảng nào trong sheet "${sheetTitle}".`;
+    } else {
+      let table = tables.find(t => t.key === String(currentTableKey));
+      if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
+      currentTableKey = table.key;
+      headerRowValues = rows[table.headerRow] || [];
+
+      // Cảnh báo nếu cột tiền của Table đang là TEXT (không cộng được)
+      if (table.amountCol >= 0 && table.amountColType === 'TEXT') {
+        const colName = String(headerRowValues[table.amountCol] || table.columnNames[table.amountCol] || 'Tiền chi').trim();
+        warning = `Cột "${colName}" đang là kiểu TEXT nên số tiền không cộng được. ` +
+          'Trong Google Sheets: bấm tiêu đề cột → Change type → Currency.';
+      }
+
+      // Cột hiển thị: chỉ cột có tiêu đề thật, ẩn cột "Đã phê duyệt" (để trống chờ duyệt)
+      const cols = [];
+      const maxCol = Math.min(table.columnNames.length, 10);
+      for (let i = 0; i < maxCol; i++) {
+        const label = String(headerRowValues[i] || table.columnNames[i] || '').trim();
+        if (!label) continue;
+        if (normalizeCell(label).includes('phê duyệt')) continue;
+        cols.push({ i, label });
+      }
+      if (cols.length === 0) {
+        for (let i = 0; i < 6; i++) cols.push({ i, label: `Cột ${colLetter(i + 1)}` });
+      }
+      historyCols = cols;
+
+      // Hiển thị ngày + giờ: đọc giá trị thô của cột ngày để lấy phần giờ
+      const dateTimes = {};
+      try {
+        const dc = colLetter((table.dateCol || 0) + 1);
+        const raw = await sheets.spreadsheets.values.get({
+          spreadsheetId: SPREADSHEET_ID,
+          // đọc tới dòng dữ liệu cuối của bảng (không cắt ở 300 như trước)
+          range: `'${sheetTitle}'!${dc}1:${dc}${table.lastDataRow + 1}`,
+          valueRenderOption: 'UNFORMATTED_VALUE'
+        });
+        (raw.data.values || []).forEach((r, i) => {
+          const v = r && r[0];
+          if (typeof v === 'number' && v % 1 !== 0) dateTimes[i] = serialToVN(v);
+        });
+      } catch (e) {
+        // không có giờ cũng không sao
+      }
+
+      for (let i = table.lastDataRow; i > table.headerRow && recent.length < 15; i--) {
+        const row = (rows[i] || []).slice();
+        if (row.some(c => String(c).trim() !== '')) {
+          if (dateTimes[i]) row[table.dateCol || 0] = dateTimes[i];
+          recent.push(row);
+        }
+      }
+
+      // Ai đã nhập? Ghép với tab NHẬT KÝ theo (tab | bảng | ngày ghi)
+      try {
+        const logRows = await readLog(sheets, 300);
+        const byKey = {};     // tab | bảng | ngày giờ | nội dung
+        const byDate = {};    // tab | bảng | ngày giờ (dự phòng)
+        for (const r of logRows) {
+          if (normalizeCell((r || [])[3]) !== 'ghi') continue;
+          const base = `${normalizeCell((r || [])[4])}|${normalizeCell((r || [])[5])}|${normalizeDateKey((r || [])[7])}`;
+          const email = String((r || [])[1] || '').trim();
+          const noteKey = `${base}|${normalizeCell((r || [])[8])}`;
+          if (!byKey[noteKey]) byKey[noteKey] = email;
+          if (!byDate[base]) byDate[base] = email;
+        }
+        const dcol = table.dateCol || 0;
+        const ncol = table.noteCol >= 0 ? table.noteCol : -1;
+        recentBy = recent.map(row => {
+          const base = `${normalizeCell(sheetTitle)}|${normalizeCell(table.key)}|${normalizeDateKey(row[dcol])}`;
+          const noteKey = ncol >= 0 ? `${base}|${normalizeCell(row[ncol])}` : base;
+          return byKey[noteKey] || byDate[base] || '';
+        });
+      } catch (e) {
+        // không ghép được cũng không sao
+      }
+    }
+  } catch (err) {
+    console.error('Dashboard error:', err.message);
+    warning = err.message;
+  }
+
+  res.render('dashboard', {
+    title: 'Dashboard',
+    sheetTitle,
+    sheetList,
+    currentSheetId,
+    tables,
+    currentTableKey,
+    historyCols,
+    recent,
+    recentBy,
+    user: req.user || null,
+    authRequired: authRequired(),
+    todayVN: getTodayVN(),
+    yesterdayVN: getYesterdayVN(),
+    warning
+  });
+});
+};
