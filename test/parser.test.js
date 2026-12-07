@@ -81,6 +81,18 @@ test('parse — danh mục không nhận ra thì để trống', () => {
   assert.strictEqual(r.category, '');
 });
 
+test('parse — ưu tiên ngày do server cấp (window.SERVER_DATES)', () => {
+  global.window = { SERVER_DATES: { today: '31/12/2026', yesterday: '30/12/2026' } };
+  try {
+    assert.strictEqual(Parser.parse('mì cay 50k').date, '31/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k hôm qua').date, '30/12/2026');
+    // ngày ghi rõ mà không có năm → lấy năm theo server
+    assert.strictEqual(Parser.parse('mì cay 50k ngày 2/1').date, '2/1/2026');
+  } finally {
+    delete global.window;
+  }
+});
+
 test('correctText — sửa lỗi nhận diện hay gặp', () => {
   assert.strictEqual(Parser.correctText('Sang 100.000'), 'xăng 100.000');
   assert.strictEqual(Parser.correctText('com tam 30k'), 'cơm tấm 30k');

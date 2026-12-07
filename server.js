@@ -23,7 +23,7 @@ const {
   SPREADSHEET_ID, SHEET_GID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor
 } = require('./src/config');
 const {
-  getTimeVN, getTodayVN, getNowVN, getTimeWithSecondsVN, getTimestampVN,
+  getTimeVN, getTodayVN, getYesterdayVN, getNowVN, getTimeWithSecondsVN, getTimestampVN,
   withTime, serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat
 } = require('./src/time');
 const {
@@ -1139,7 +1139,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         const dc = colLetter((table.dateCol || 0) + 1);
         const raw = await sheets.spreadsheets.values.get({
           spreadsheetId: SPREADSHEET_ID,
-          range: `'${sheetTitle}'!${dc}1:${dc}300`,
+          // đọc tới dòng dữ liệu cuối của bảng (không cắt ở 300 như trước)
+          range: `'${sheetTitle}'!${dc}1:${dc}${table.lastDataRow + 1}`,
           valueRenderOption: 'UNFORMATTED_VALUE'
         });
         (raw.data.values || []).forEach((r, i) => {
@@ -1199,6 +1200,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     recentBy,
     user: req.user || null,
     authRequired: authRequired(),
+    todayVN: getTodayVN(),
+    yesterdayVN: getYesterdayVN(),
     warning
   });
 });
@@ -1230,6 +1233,8 @@ app.get('/api/tables', requireLogin, async (req, res) => {
 // ---------- API: ghi vào sheet ----------
 app.post('/api/submit-expense', requireLogin, async (req, res) => {
   try {
+    // payer: parser đã tách "anh/em trả" nhưng app chưa dùng để chọn cột
+    // (dành cho tính năng "chọn ai chi ngay khi nói" — P5)
     const { date, category, amount, payer, note, sheetId, tableKey } = req.body;
     const amountNum = Number(amount) || 0;
 
@@ -1416,6 +1421,19 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// ---------- Bắt lỗi cuối cùng ----------
+// Lỗi không được route nào xử lý → trả lời gọn, không lộ stack trace cho khách
+app.use((err, req, res, next) => {
+  console.error('Unhandled error:', req.method, req.originalUrl, err && err.message);
+  if (res.headersSent) return next(err);
+  const isApi = req.originalUrl.startsWith('/api/');
+  const detail = process.env.NODE_ENV === 'production'
+    ? 'Lỗi máy chủ, thử lại sau.'
+    : (err && err.message) || 'Lỗi máy chủ.';
+  if (isApi) return res.status(500).json({ error: detail });
+  res.status(500).type('text/plain; charset=utf-8').send('Có lỗi xảy ra: ' + detail);
 });
 
 // ---------- Start ----------

@@ -361,6 +361,11 @@
     window.CURRENT_SHEET_ID = '<%= currentSheetId %>';
     window.CURRENT_TABLE_KEY = '<%= currentTableKey || "" %>';
     window.HISTORY_COLS = <%- JSON.stringify(historyCols || []).replace(/</g, '\\u003c') %>;
+    // Ngày "hôm nay / hôm qua" theo giờ VN do server tính (máy khác múi giờ vẫn đúng)
+    window.SERVER_DATES = {
+      today: '<%= todayVN %>',
+      yesterday: '<%= yesterdayVN %>'
+    };
 
     // PWA: đăng ký service worker để cài được lên màn hình chính
     if ('serviceWorker' in navigator) {

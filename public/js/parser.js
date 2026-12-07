@@ -159,19 +159,28 @@ const Parser = (function () {
   }
 
   // ---- Ngày ----
+  // Ưu tiên ngày do server tính theo giờ VN (window.SERVER_DATES) để không bị
+  // lệch ngày khi điện thoại đặt múi giờ khác. Không có thì lấy giờ máy.
+  function serverDates() {
+    const s = (typeof window !== 'undefined' && window.SERVER_DATES) || {};
+    const pick = (v, offsetDays) => {
+      const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) return { d: Number(m[1]), mo: Number(m[2]), y: Number(m[3]) };
+      const d = new Date(Date.now() + offsetDays * 86400000);
+      return { d: d.getDate(), mo: d.getMonth() + 1, y: d.getFullYear() };
+    };
+    return { today: pick(s.today, 0), yesterday: pick(s.yesterday, -1) };
+  }
+
   function extractDate(text) {
     const t = text.toLowerCase();
-    const now = new Date();
-    const dd = now.getDate();
-    const mm = now.getMonth() + 1;
-    const yyyy = now.getFullYear();
+    const { today, yesterday } = serverDates();
 
     if (/\bhôm qua\b/.test(t)) {
-      const y = new Date(now.getTime() - 86400000);
-      return `${y.getDate()}/${y.getMonth() + 1}/${y.getFullYear()}`;
+      return `${yesterday.d}/${yesterday.mo}/${yesterday.y}`;
     }
     if (/\bhôm nay\b|\bngày hôm nay\b|\bbây giờ\b|\bhôm ni\b/.test(t)) {
-      return `${dd}/${mm}/${yyyy}`;
+      return `${today.d}/${today.mo}/${today.y}`;
     }
 
     // dd/mm/yyyy hoặc dd/mm
@@ -179,13 +188,13 @@ const Parser = (function () {
     if (m) {
       const d = parseInt(m[1], 10);
       const mo = parseInt(m[2], 10);
-      let y = m[3] ? parseInt(m[3], 10) : yyyy;
+      let y = m[3] ? parseInt(m[3], 10) : today.y;
       if (y < 100) y += 2000;
       if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
         return `${d}/${mo}/${y}`;
       }
     }
-    return `${dd}/${mm}/${yyyy}`;
+    return `${today.d}/${today.mo}/${today.y}`;
   }
 
   // ---- Danh mục ----
