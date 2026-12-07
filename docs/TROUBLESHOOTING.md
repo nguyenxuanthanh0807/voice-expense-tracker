@@ -14,6 +14,8 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Mọi người (trừ owner) bị 401 dù đã đăng nhập** | Tab `Người Dùng` bị đổi tên/thiếu — app chỉ đọc, **không tự tạo tab** (fail-closed) | Tạo lại tab đúng tên `Người Dùng` (Email, Tên, Vai trò, Trạng thái, Ghi chú) |
 | **409 "Khoản này vừa được ghi"** | Chống ghi trùng: cùng nội dung + số tiền trong 2 phút | Bấm xác nhận trên app để ghi tiếp (gửi `force: true`), hoặc đổi nội dung/chờ 2 phút (`findRecentDuplicate`) |
 | **Ghi âm báo 413 / dữ liệu quá lớn** | Audio vượt 1MB (`express.raw` trong `src/routes/stt.js`) | Nói ngắn hơn (~30 giây) rồi thử lại |
+| **429 "Bạn ghi quá nhanh"** | Giới hạn 20 lần ghi/phút/người (in-memory) | Chờ ~1 phút; giới hạn reset khi instance khởi động lại |
+| **Vừa ghi xong nhưng danh sách chưa cập nhật** | Cache values 10 giây (`src/sheets-client.js`) | Ghi/hoàn tác tự xoá cache; chờ ~10s hoặc tải lại trang |
 | **429 quota** khi chạy test | Google giới hạn lượt đọc/phút | Chờ ~1 phút; `src/retry.js` tự thử lại 3 lần |
 | **Nhận diện giọng nói phía server không chạy** | Thiếu `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` → `/api/transcribe` trả 501 | Thêm 2 biến môi trường rồi restart; client tự fallback Web Speech |
 | **`#REF!` sau khi xoá dòng** | Xoá dòng làm công thức tham chiếu mất | Không xoá dòng; sửa công thức hoặc khôi phục từ bản sao |

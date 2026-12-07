@@ -8,6 +8,7 @@ Người dùng bấm "Ghi vào Google Sheet"
    ▼
 src/routes/api.js
    ├─ kiểm tra dữ liệu (E_MISSING_DATA)
+   ├─ rate limit: 20 lần/phút/người (in-memory, best-effort)
    ├─ lấy metadata + toàn bộ values của tab
    ├─ chặn tab hệ thống (isSystemSheet)
    ├─ dò bảng (detectTables) → chọn bảng theo tableKey / bảng chi phí đầu tiên
@@ -63,6 +64,7 @@ Người dùng bấm nút Google (GSI) → nhận credential (ID token)
    │ POST /api/auth/google { credential }
    ▼
 src/routes/auth.js
+   ├─ rate limit: 20 lần/15 phút/IP (in-memory, best-effort)
    ├─ verifyGoogleCredential()  → kiểm tra chữ ký + email đã xác minh
    ├─ getUsers() → findUser()
    │    • email trong OWNER_EMAIL → luôn có quyền owner

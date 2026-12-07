@@ -268,6 +268,24 @@ test('POST /api/submit-expense — force: true cho phép ghi dù trùng 2 phút'
   assert.match(lastLog()[10], /xác nhận trùng/);
 });
 
+test('POST /api/submit-expense — giới hạn số lần ghi mỗi phút', async () => {
+  app.resetSubmitRateLimit();
+  const limit = app.SUBMIT_RATE_LIMIT;
+
+  for (let i = 0; i < limit; i++) {
+    const r = await api('POST', '/api/submit-expense',
+      submit({ note: 'spam ' + i, amount: 1000 + i }));
+    assert.strictEqual(r.status, 200, 'lần ' + i + ' phải được phép');
+  }
+
+  const blocked = await api('POST', '/api/submit-expense',
+    submit({ note: 'spam cuối', amount: 999999 }));
+  assert.strictEqual(blocked.status, 429);
+  assert.match(blocked.json.error, /quá nhanh/);
+
+  app.resetSubmitRateLimit();
+});
+
 // ---------- Hoàn tác ----------
 
 test('POST /api/undo — fill: xoá giá trị ô đã ghi, trả nền trắng', async () => {
@@ -422,6 +440,21 @@ test('GET /stats — trang thống kê render được', async () => {
 });
 
 // ---------- Giới hạn dung lượng ----------
+
+test('POST /api/auth/google — giới hạn số lần thử đăng nhập', async () => {
+  app.resetAuthRateLimit();
+  const limit = app.AUTH_RATE_LIMIT;
+
+  for (let i = 0; i < limit; i++) {
+    const r = await api('POST', '/api/auth/google', {});
+    assert.strictEqual(r.status, 400, 'lần ' + i + ' thiếu credential');
+  }
+  const blocked = await api('POST', '/api/auth/google', {});
+  assert.strictEqual(blocked.status, 429);
+  assert.match(blocked.json.error, /quá nhiều lần/);
+
+  app.resetAuthRateLimit();
+});
 
 test('POST /api/transcribe — audio quá 1MB trả 413 (không phải 500)', async () => {
   const big = Buffer.alloc(1024 * 1024 + 2048, 1);

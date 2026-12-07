@@ -3,7 +3,7 @@
 // =====================================================
 const { SHEET_GID, SPREADSHEET_ID, NO_FILL_COLOR } = require('../config');
 const {
-  getSheetsClient, getSpreadsheetMeta, readAllValues, listSheets
+  getSheetsClient, getSpreadsheetMeta, readAllValues, listSheets, invalidateValuesCache
 } = require('../sheets-client');
 const {
   detectTables, isSystemSheet, buildRowValues, findRecentDuplicate, colLetter
@@ -14,7 +14,16 @@ const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { vnNowMs } = require('../time');
 const { isValidMonth, currentMonthVN, summarizeMonth } = require('../stats');
+const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
+
+// Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
+const SUBMIT_RATE_LIMIT = 20;
+const SUBMIT_RATE_WINDOW_MS = 60 * 1000;
+const submitLimiter = createLimiter({
+  limit: SUBMIT_RATE_LIMIT,
+  windowMs: SUBMIT_RATE_WINDOW_MS
+});
 
 module.exports = function register(app) {
 app.get('/api/sheets', requireLogin, async (req, res) => {
@@ -40,7 +49,11 @@ app.get('/api/tables', requireLogin, async (req, res) => {
   }
 });
 
-app.post('/api/submit-expense', requireLogin, async (req, res) => {
+app.post('/api/submit-expense', requireLogin,
+  rateLimit(submitLimiter,
+    req => (req.user && req.user.email) || 'unknown',
+    `Bạn ghi quá nhanh (tối đa ${SUBMIT_RATE_LIMIT} lần/phút). Chờ chút rồi thử lại.`),
+  async (req, res) => {
   try {
     // payer: parser đã tách "anh/em trả" nhưng app chưa dùng để chọn cột
     // (dành cho tính năng "chọn ai chi ngay khi nói" — P5)
@@ -99,6 +112,9 @@ app.post('/api/submit-expense', requireLogin, async (req, res) => {
     // insertRowInTable còn đọc lại dòng đích trước khi ghi (chống ghi trùng).
     const result = await withLock(`${gid}|${table.key}`, () =>
       insertRowInTable(sheets, current.title, gid, table, rowValues, rows, current.protectedRanges));
+
+    // Dữ liệu vừa đổi → bỏ cache values để lần đọc sau thấy dòng mới
+    invalidateValuesCache(current.title);
 
     await appendLog({
       user: req.user,
@@ -186,6 +202,7 @@ app.post('/api/undo', requireLogin, async (req, res) => {
       spreadsheetId: SPREADSHEET_ID,
       requestBody: { ranges }
     });
+    invalidateValuesCache(current.title);
 
     // bỏ luôn màu vàng highlight của dòng
     try {
@@ -271,4 +288,8 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// Dùng cho test / giám sát (không phải API công khai)
+app.SUBMIT_RATE_LIMIT = SUBMIT_RATE_LIMIT;
+app.resetSubmitRateLimit = () => submitLimiter.reset();
 };

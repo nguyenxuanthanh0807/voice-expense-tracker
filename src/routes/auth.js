@@ -5,9 +5,19 @@ const { SESSION_TTL_MS, verifyGoogleCredential, setSessionCookie, clearSessionCo
 const { getUsers, findUser } = require('../users');
 const { appendLog } = require('../log');
 const { getSheetsClient } = require('../sheets-client');
+const { createLimiter, clientIp, rateLimit } = require('../rate-limit');
+
+// Giới hạn thử đăng nhập: 20 lần/15 phút/IP (in-memory, best-effort)
+const AUTH_RATE_LIMIT = 20;
+const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
+const authLimiter = createLimiter({
+  limit: AUTH_RATE_LIMIT,
+  windowMs: AUTH_RATE_WINDOW_MS
+});
 
 module.exports = function register(app) {
-app.post('/api/auth/google', async (req, res) => {
+app.post('/api/auth/google', rateLimit(authLimiter, clientIp,
+  'Bạn thử đăng nhập quá nhiều lần. Chờ ít phút rồi thử lại.'), async (req, res) => {
   try {
     if (!authRequired()) {
       return res.status(500).json({ error: 'Server chưa cấu hình GOOGLE_CLIENT_ID.' });
@@ -62,4 +72,8 @@ app.get('/api/auth/me', (req, res) => {
       : null
   });
 });
+
+// Dùng cho test / giám sát
+app.AUTH_RATE_LIMIT = AUTH_RATE_LIMIT;
+app.resetAuthRateLimit = () => authLimiter.reset();
 };

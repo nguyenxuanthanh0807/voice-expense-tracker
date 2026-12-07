@@ -114,13 +114,28 @@ async function resolveSheetTitle(sheets, gid) {
 }
 
 // ---------- Đọc values ----------
-async function readAllValues(sheets, sheetTitle) {
+// Cache 10 giây: dashboard/stats đọc lại cùng tab nhiều lần.
+// Phải gọi invalidateValuesCache(title) NGAY sau khi ghi/hoàn tác.
+const VALUES_TTL_MS = 10 * 1000;
+const _valuesCache = new Map();   // title -> { at, data }
+
+function invalidateValuesCache(sheetTitle) {
+  if (sheetTitle) _valuesCache.delete(sheetTitle);
+  else _valuesCache.clear();
+}
+
+async function readAllValues(sheets, sheetTitle, opts = {}) {
+  const hit = _valuesCache.get(sheetTitle);
+  if (!opts.fresh && hit && Date.now() - hit.at < VALUES_TTL_MS) return hit.data;
+
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: SPREADSHEET_ID,
     // A1:J = toàn bộ cột A–J (không giới hạn số dòng)
     range: `'${sheetTitle}'!A1:J`
   });
-  return res.data.values || [];
+  const data = res.data.values || [];
+  _valuesCache.set(sheetTitle, { at: Date.now(), data });
+  return data;
 }
 
 module.exports = {
@@ -129,6 +144,8 @@ module.exports = {
   getSheetsClient,
   getServiceAccountEmail,
   META_FIELDS,
+  VALUES_TTL_MS,
+  invalidateValuesCache,
   invalidateMetaCache,
   getSpreadsheetMeta,
   listSheets,
