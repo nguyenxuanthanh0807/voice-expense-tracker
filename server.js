@@ -8,6 +8,7 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -27,9 +28,8 @@ const {
   normalizeEmail, isActiveStatus, findUser, getUsers, invalidateUsersCache, ensureUsersSheet
 } = require('./src/users');
 const { appendLog, readLog, ensureLogSheet } = require('./src/log');
-const {
-  insertRowInTable, formatDateColumn, ensureDateTimeColumn
-} = require('./src/writer');
+const { insertRowInTable } = require('./src/writer');
+const { formatDateColumn, ensureDateTimeColumn } = require('./src/format');
 const {
   signSession, verifySession, parseCookies, setSessionCookie, clearSessionCookie,
   verifyGoogleCredential, authContext, authRequired, requireLogin
@@ -61,6 +61,13 @@ app.use(express.urlencoded({ extended: true }));
 app.use((req, res, next) => {
   const h = securityHeaders(isHttps(req));
   Object.keys(h).forEach(k => res.setHeader(k, h[k]));
+  next();
+});
+
+// ---------- Request id (truy vết log) ----------
+app.use((req, res, next) => {
+  req.id = crypto.randomBytes(3).toString('hex');
+  res.setHeader('X-Request-Id', req.id);
   next();
 });
 
@@ -104,7 +111,7 @@ require('./src/routes/api')(app);
 // ---------- Bắt lỗi cuối cùng ----------
 // Lỗi không được route nào xử lý → trả lời gọn, không lộ stack trace cho khách
 app.use((err, req, res, next) => {
-  console.error('Unhandled error:', req.method, req.originalUrl, err && err.message);
+  console.error(`Unhandled error [${req.id || '-'}]:`, req.method, req.originalUrl, err && err.message);
   if (res.headersSent) return next(err);
   const isApi = req.originalUrl.startsWith('/api/');
   const detail = process.env.NODE_ENV === 'production'

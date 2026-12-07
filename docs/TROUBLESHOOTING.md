@@ -1,0 +1,38 @@
+# Xử lý sự cố
+
+Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
+
+| Triệu chứng | Nguyên nhân thường gặp | Xử lý |
+|---|---|---|
+| **Dòng cũ bị tô đen** sau khi thêm khoản mới | Gửi `backgroundColor: {}` — Sheets hiểu là đen | `src/config.js` (`NO_FILL_COLOR`) + `npm run fix-black-rows -- --yes` để dọn |
+| **Số tiền đè mất cột ngày** | Cột tiền trùng cột ngày (bảng có cột A tên "Tiền chi của anh") | `src/tables.js` — guard `amountCol === dateCol` |
+| Toast báo **"xoá dòng undefined"** | UI chỉ đọc `deletedRow`, nhưng mode `fill` trả `clearedRow` | `public/js/ui.js` |
+| Mở trang bị **500** với cookie lạ | `decodeURIComponent` ném lỗi khi cookie có `%` | `src/auth.js` (`parseCookies` bọc try/catch) |
+| **Nút đăng nhập Google không hiện** | CSP chặn `accounts.google.com` / `gstatic` | `src/security.js` — kiểm tra CSP, tạm đổi sang Report-Only |
+| **Không nhận ra bảng nào** | Tên cột không khớp từ khoá, hoặc bảng nằm ngoài A–J | `npm run explain -- --sheet "..."` → xem `src/tables.js` |
+| **Ghi vào tab hệ thống bị chặn** (400) | Chọn nhầm tab `Người Dùng`/`NHẬT KÝ` | Chọn tab tháng; `isSystemSheet` trong `src/tables.js` |
+| **409 "Khoản này vừa được ghi"** | Chống ghi trùng: cùng nội dung + số tiền trong 2 phút | Đổi nội dung hoặc chờ 2 phút (`findRecentDuplicate`) |
+| **429 quota** khi chạy test | Google giới hạn lượt đọc/phút | Chờ ~1 phút; `src/retry.js` tự thử lại 3 lần |
+| **`#REF!` sau khi xoá dòng** | Xoá dòng làm công thức tham chiếu mất | Không xoá dòng; sửa công thức hoặc khôi phục từ bản sao |
+| **Dòng tổng bị nhân đôi** | Chèn dòng ngay dưới dòng tổng, copy công thức dòng tổng | Xoá dòng trùng; kiểm tra `insertRowInTable` (`src/writer.js`) |
+| **Hoàn tác báo "dòng đã thay đổi"** | Dòng bị sửa/dịch sau khi ghi | Xoá tay trong Sheet; token chỉ sống 5 phút |
+| **App không khởi động trên Vercel** | Thiếu `SESSION_SECRET` / `UNDO_SECRET` / `OWNER_EMAIL` | Set env trong Vercel → redeploy (fail-fast báo rõ tên biến) |
+| **Ngày bị lệch 1 ngày** | Dùng giờ máy thay vì giờ VN | `src/time.js`; client nhận `window.SERVER_DATES` |
+| **Tổng không cập nhật sau khi thêm dòng** | Dòng mới nằm ngoài bảng (sau dòng tổng) | Kiểm tra `lastDataRow`/`endRow` bằng `npm run explain` |
+| **Mic tự bật lại liên tục** | Vòng `onend` không backoff | `public/js/recognition.js` (`errorStreak`) |
+
+## Công cụ chẩn đoán (đều chỉ đọc, trừ khi có `--yes`)
+
+```bash
+npm run check                              # bảng nhận diện + dòng sẽ ghi
+npm run explain -- --sheet "THÁNG 12"      # giải thích cột được chọn
+npm run audit-formulas                     # rà công thức, ô lỗi, tham chiếu lạ
+npm run fix-black-rows                     # xem trước dòng bị tô đen
+npm run e2e:write -- --yes                 # E2E ghi/hoàn tác trên tab test
+npm run e2e:formulas -- --yes              # E2E công thức trên tab test
+```
+
+## Khi cần rollback
+
+1. Vercel → **Deployments** → bản production trước → `⋯` → **Instant Rollback** (~10 giây).
+2. Hoặc `git revert <commit>` rồi push lại.

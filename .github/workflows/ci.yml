@@ -36,6 +36,17 @@ jobs:
           node --check scripts/check-sheet.js
           node --check scripts/verify-credentials.js
           node --check scripts/make-icons.js
+          node --check scripts/format-dates.js
+          node --check scripts/audit-formulas.js
+          node --check scripts/explain.js
+          node --check scripts/check-file-size.js
+          node --check scripts/e2e-lib.js
+          node --check scripts/e2e-write.js
+          node --check scripts/e2e-formulas.js
+          node --check scripts/e2e-all.js
+
+      - name: Kiểm tra kích thước file (mỗi file <= 350 dòng)
+        run: npm run check:size
 
       - name: Validate manifest + vercel.json
         run: |

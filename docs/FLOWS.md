@@ -1,0 +1,86 @@
+# Các luồng chính
+
+## 1. Ghi 1 khoản chi
+
+```
+Người dùng bấm "Ghi vào Google Sheet"
+   │ POST /api/submit-expense { date, note, amount, sheetId, tableKey }
+   ▼
+src/routes/api.js
+   ├─ kiểm tra dữ liệu (E_MISSING_DATA)
+   ├─ lấy metadata + toàn bộ values của tab
+   ├─ chặn tab hệ thống (isSystemSheet)
+   ├─ dò bảng (detectTables) → chọn bảng theo tableKey / bảng chi phí đầu tiên
+   ├─ chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409
+   ├─ buildRowValues() → mảng giá trị theo cột của bảng
+   └─ withLock(`gid|tableKey`)  ← 2 request cùng bảng chạy tuần tự
+        ▼
+     src/writer.js → insertRowInTable()
+        ├─ tìm dòng trống đầu tiên (dòng đã kéo sẵn công thức)
+        ├─ ĐỌC LẠI dòng đích ngay trước khi ghi:
+        │    • ô nào có dữ liệu → bỏ qua dòng đó
+        │    • ô nào có công thức → KHÔNG ghi đè
+        ├─ không có dòng trống → chèn dòng mới trên dòng tổng
+        │    + copy công thức/giá trị từ dòng trên (trừ cột checkbox "Ai Chi")
+        ├─ ghi từng ô có giá trị (values.batchUpdate)
+        ├─ copy công thức còn thiếu (fill mode)
+        ├─ đổi cột ngày DATE → DATE_TIME nếu cần (ensureDateTimeColumn)
+        ├─ định dạng ngày cho đúng dòng mới (formatDateColumn onlyRow)
+        └─ bỏ highlight dòng cũ + tô vàng dòng mới (1 batchUpdate)
+   ▼
+đọc lại dòng vừa ghi (readBack) → ký token hoàn tác → ghi NHẬT KÝ → trả JSON
+```
+
+**Điểm dễ sai:**
+- `backgroundColor: {}` = **đen**, phải dùng `NO_FILL_COLOR` (trắng).
+- Cột tiền trùng cột ngày (bảng "TIỀN CHI CỦA ANH" ở tab thật) → `buildTable` phải tránh.
+- Copy checkbox "Ai Chi" sang dòng mới → dòng mới bị tự phân loại Anh/Em.
+- Ghi đè ô công thức → tổng/số dư sai.
+
+## 2. Hoàn tác (5 phút)
+
+```
+POST /api/undo { token }
+   ▼
+src/routes/api.js
+   ├─ verifyUndo(token): chữ ký HMAC + hạn 5 phút
+   ├─ tìm tab theo gid trong token
+   ├─ so vân tay dòng (rowFingerprint) → dòng đã đổi thì từ chối (409)
+   ├─ mode "fill": xoá các ô app đã ghi + trả nền trắng
+   └─ mode "insert": xoá dòng vừa chèn
+   ▼
+ghi NHẬT KÝ → trả { clearedRow } hoặc { deletedRow }
+```
+
+**Điểm dễ sai:** UI phải đọc cả `clearedRow` và `deletedRow` (nếu chỉ đọc `deletedRow` sẽ hiện "dòng undefined").
+
+## 3. Đăng nhập Google
+
+```
+Người dùng bấm nút Google (GSI) → nhận credential (ID token)
+   │ POST /api/auth/google { credential }
+   ▼
+src/routes/auth.js
+   ├─ verifyGoogleCredential()  → kiểm tra chữ ký + email đã xác minh
+   ├─ getUsers() → findUser()
+   │    • email trong OWNER_EMAIL → luôn có quyền owner
+   │    • ngược lại phải có trong tab "Người Dùng" và không "tạm dừng"
+   └─ setSessionCookie() → cookie HMAC 30 ngày
+```
+
+Mỗi request sau đó: `src/auth.js → authContext` đọc cookie, **đọc lại tab Người Dùng**
+(cache 60 giây) để tài khoản bị "tạm dừng" mất quyền ngay.
+
+**Điểm dễ sai:** CSP (`src/security.js`) phải cho phép `accounts.google.com` + `*.gstatic.com`,
+nếu không nút đăng nhập Google sẽ không hiện.
+
+## 4. Nhận diện giọng nói (server)
+
+```
+Trình duyệt ghi âm (MediaRecorder) → POST /api/transcribe (audio)
+   ▼
+src/routes/stt.js → src/stt.js
+   ├─ chưa cấu hình FPT_STT_API_KEY → 501 (client tự fallback Web Speech)
+   ├─ giới hạn 30 lần/giờ/người (in-memory)
+   └─ gọi FPT.AI (timeout 8s) → trả { transcript }
+```

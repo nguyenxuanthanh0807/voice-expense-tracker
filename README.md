@@ -17,6 +17,21 @@ Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự độ
 - 💸 **Thông minh** — Phân tích lệnh: "mì cay 50k anh trả" → tự hiểu chi phí Anh 50.000đ
 - 🆓 **HOÀN TOÀN MIỄN PHÍ** — Không cần domain, hosting, hay mua API gì cả
 
+## 🏗️ Kiến trúc & tài liệu cho dev
+
+Code được tách thành module nhỏ trong `src/` (mỗi file < 350 dòng), `server.js` chỉ còn ~200 dòng.
+
+| Tài liệu | Nội dung |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Sơ đồ thư mục, luồng 1 request, quy ước code |
+| [docs/FLOWS.md](docs/FLOWS.md) | 3 luồng chính: ghi khoản chi, hoàn tác, đăng nhập |
+| [docs/SHEET-MODEL.md](docs/SHEET-MODEL.md) | Cấu trúc Sheet: cột nào app ghi, cột nào công thức |
+| [docs/ONBOARDING.md](docs/ONBOARDING.md) | Cài đặt + 3 bài tập cho người mới |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Lỗi thường gặp → mở file nào |
+
+Công cụ chẩn đoán (chỉ đọc): `npm run check`, `npm run explain -- --sheet "THÁNG 12"`,
+`npm run audit-formulas`. E2E trên tab test: `npm run e2e -- --yes`.
+
 ## 🚀 Cài đặt nhanh
 
 ### 1. Clone & Install

@@ -1,0 +1,56 @@
+# Cấu trúc Google Sheet
+
+## 2 tab quan trọng
+
+| Tab | gid | Vai trò |
+|---|---|---|
+| `THÁNG 12` | `1194278633` | **DỮ LIỆU THẬT** — không xoá dòng, không đổi cấu trúc khi chưa được duyệt |
+| `Bản sao của THÁNG 12` | `470002712` | Tab test/staging — mọi thử nghiệm ghi vào đây |
+
+Ngoài ra: `TỔNG KẾT`, `NHẬT KÝ`, `Người Dùng`, `Câu trả lời biểu mẫu 1`.
+
+## Các bảng trong tab tháng
+
+### 1. `TỔNG THU CHẠY SHIP`
+Cột: `Tháng | Thu nhập (thực tế) | Thu nhập (dự kiến) | Chênh lệch | Tiền quỹ sau mỗi tuần | Trạng thái | Ghi chú`
+
+- Cột A là chữ (tuần/tháng), kiểu **TEXT**.
+- Công thức: `Chênh lệch = B - C`, `Tiền quỹ = E(dòng trên) + B`.
+
+### 2. `TỔNG CHI TUẦN 01..04`
+Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ) | Đã phê duyệt | Nội dung | Tiền chi | Ai Chi`
+
+- **App ghi**: `NGÀY` (ngày + giờ), `Nội dung`, `Tiền chi`.
+- **Công thức mỗi dòng**: `B = IF(H=TRUE; G; "0")`, `C = IF(H=FALSE; G; "0")`, `E = IF(H=TRUE;"Anh";"Em")`.
+- **Dòng tổng** dùng structured reference: `=SUM(TỔNG_CHI_TUẦN_01[Chi phí (Anh trả)])` → tự mở rộng khi thêm dòng.
+- `Ai Chi` (H) là **checkbox**: TRUE = Anh trả, FALSE = Em trả. App **không copy** cột này khi chèn dòng.
+
+### 3. `TIỀN CHI CỦA ANH`
+Cột (tab test): `NGÀY | Chi phí (anh trả) | TIỀN CÒN LẠI | Ghi chú`
+
+- Công thức số dư: `C = C(dòng trên) - B`, dòng đầu `= D51 - B53` (D51 = tiền ban đầu).
+- ⚠️ Ở tab thật, cột A đang đặt tên `TIỀN CHI CỦA ANH` (không phải `NGÀY`).
+  `buildTable` đã có guard: nếu cột tiền trùng cột ngày thì tìm cột tiền khác (`đã chi`).
+
+### 4. `TỔNG KẾT`
+Bảng tổng hợp tham chiếu các tuần; cột A có protected range (chỉ đọc).
+
+## Tab hệ thống
+
+### `Người Dùng`
+`Email | Tên | Vai trò | Trạng thái | Ghi chú`
+- Trạng thái chứa "tạm dừng" → mất quyền ngay.
+- Email trong `OWNER_EMAIL` (env) luôn là owner, không thể tự khoá.
+
+### `NHẬT KÝ`
+`Thời gian | Email | Tên | Hành động | Tab | Bảng | Dòng | Ngày ghi | Nội dung | Số tiền | Chi tiết`
+- Ghi mỗi lần ghi/hoàn tác/đăng nhập/từ chối.
+- Dashboard dùng tab này để hiện "Người nhập" (ghép theo tab + bảng + ngày + nội dung).
+
+## Nguyên tắc
+
+1. **Không xoá dòng** trên tab thật: xoá dòng làm công thức tham chiếu bị `#REF!`.
+   Muốn bỏ dữ liệu → xoá **giá trị** các ô, giữ dòng.
+2. App **không ghi** vào tab hệ thống (`Người Dùng`, `NHẬT KÝ`) — bị chặn ở API.
+3. Tab thật và tab test **cùng cấu trúc**; mọi thay đổi cấu trúc phải làm trên tab test trước.
+4. Dòng tổng dùng structured reference → thêm dòng trong bảng là tổng tự cập nhật.
