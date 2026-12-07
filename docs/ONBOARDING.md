@@ -68,7 +68,7 @@ Script ghi dữ liệu test vào tab `Bản sao của THÁNG 12`, kiểm tra r�
 ## 5. Trước khi commit
 
 ```bash
-npm test              # phải xanh
+npm test              # phải xanh (gồm cả test route với Sheets giả)
 npm run check         # dry-run, không ghi
 node --check server.js
 npm run check:size    # không file nào > 350 dòng

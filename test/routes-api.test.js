@@ -1,0 +1,308 @@
+// =====================================================
+// TEST ROUTES / API — chạy app thật với Google Sheets GIẢ
+//
+// Không cần credentials, không gọi mạng, không thể chạm Sheet thật:
+//   - src/sheets-client được thay bằng bản in-memory (test-support/fake-sheets.js)
+//   - SPREADSHEET_ID/SHEET_GID là giá trị giả
+//   - GOOGLE_APPLICATION_CREDENTIALS trỏ tới file không tồn tại (nếu thay thế thất bại → lỗi, không ghi)
+//
+// Nhờ vậy test được cả middleware thật: session, chống CSRF, header bảo mật,
+// chặn tab hệ thống, chống ghi trùng, hoàn tác (fill/insert).
+// =====================================================
+'use strict';
+
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert');
+const http = require('http');
+
+// ---------- Env phải đặt TRƯỚC khi nạp server ----------
+process.env.NODE_ENV = 'test';
+process.env.SESSION_SECRET = 'test-session-secret-1234567890';
+process.env.UNDO_SECRET = 'test-undo-secret-1234567890';
+process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+process.env.OWNER_EMAIL = 'owner@test.local';
+process.env.SPREADSHEET_ID = 'fake-spreadsheet';
+process.env.SHEET_GID = '470002712';
+process.env.GOOGLE_SERVICE_ACCOUNT_JSON = '';
+process.env.GOOGLE_APPLICATION_CREDENTIALS = 'khong-ton-tai.json';
+
+const fake = require('../test-support/fake-sheets');
+fake.install();
+
+const fixtures = require('../test-support/fixtures');
+const app = require('../server.js');
+const { HIGHLIGHT_COLOR, NO_FILL_COLOR } = require('../src/config');
+
+let server;
+let base;
+let cookie;
+
+function sessionCookie(email) {
+  return 'vet_session=' + app.signSession({
+    email: email || fixtures.OWNER,
+    name: 'Test',
+    exp: Date.now() + 60 * 60 * 1000
+  });
+}
+
+async function api(method, path, body, opts = {}) {
+  const headers = {};
+  if (opts.cookie !== false) headers.Cookie = opts.cookie || cookie;
+  if (body) headers['Content-Type'] = 'application/json';
+  if (opts.origin) headers.Origin = opts.origin;
+
+  const res = await fetch(base + path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let json = null;
+  try { json = await res.json(); } catch (e) { /* có thể không phải JSON */ }
+  return { status: res.status, headers: res.headers, json };
+}
+
+function submit(over) {
+  return Object.assign({
+    date: app.getTodayVN(),
+    note: 'mì cay',
+    amount: 50000,
+    sheetId: fixtures.TEST_GID
+  }, over || {});
+}
+
+function lastLog() {
+  const grid = fake.sheet(fixtures.LOG_TITLE).grid;
+  return grid[grid.length - 1] || [];
+}
+
+before(async () => {
+  server = http.createServer(app);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  cookie = sessionCookie();
+});
+
+after(() => new Promise(r => server.close(r)));
+
+beforeEach(() => {
+  fake.load(fixtures.workbook());
+  app.invalidateUsersCache();
+});
+
+// ---------- Đọc tab / bảng ----------
+
+test('GET /api/sheets — danh sách tab + gid mặc định + header bảo mật', async () => {
+  const r = await api('GET', '/api/sheets');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.defaultSheetId, fixtures.TEST_GID);
+  assert.ok(r.json.sheets.some(s => s.sheetId === fixtures.TEST_GID));
+  assert.ok(r.json.sheets.some(s => s.title === fixtures.USERS_TITLE));
+  assert.ok(r.headers.get('content-security-policy'));
+  assert.strictEqual(r.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('GET /api/tables — nhận đúng bảng chi phí trong tab', async () => {
+  const r = await api('GET', `/api/tables?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.sheetTitle, fixtures.TEST_TITLE);
+
+  const t = r.json.tables.find(x => x.key === fixtures.TABLE_NAME);
+  assert.ok(t, 'phải nhận ra bảng ' + fixtures.TABLE_NAME);
+  assert.strictEqual(t.kind, 'expense');
+  assert.strictEqual(t.dateCol, 0);
+  assert.strictEqual(t.noteCol, 5);
+  assert.strictEqual(t.amountCol, 6);
+});
+
+test('GET /api/tables — tab hệ thống không có bảng chi tiêu', async () => {
+  const r = await api('GET', `/api/tables?sheetId=${fixtures.USERS_GID}`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.sheetTitle, fixtures.USERS_TITLE);
+  assert.deepStrictEqual(r.json.tables, []);
+});
+
+test('GET /api/tables — chưa đăng nhập thì 401', async () => {
+  const r = await api('GET', '/api/tables', null, { cookie: false });
+  assert.strictEqual(r.status, 401);
+  assert.match(r.json.error, /Chưa đăng nhập/);
+});
+
+test('POST /api/submit-expense — Origin lạ bị chặn (CSRF)', async () => {
+  const r = await api('POST', '/api/submit-expense', submit(), { origin: 'https://evil.example' });
+  assert.strictEqual(r.status, 403);
+  assert.match(r.json.error, /Origin/);
+});
+
+test('POST /api/submit-expense — thiếu dữ liệu thì 400', async () => {
+  const r = await api('POST', '/api/submit-expense', { sheetId: fixtures.TEST_GID });
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Thiếu dữ liệu/);
+});
+
+test('POST /api/submit-expense — tab hệ thống bị chặn', async () => {
+  const r = await api('POST', '/api/submit-expense', submit({ sheetId: fixtures.USERS_GID }));
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /hệ thống/);
+});
+
+// ---------- Ghi (fill: dùng dòng trống đã kéo công thức) ----------
+
+test('POST /api/submit-expense — điền dòng trống, không đè công thức', async () => {
+  const r = await api('POST', '/api/submit-expense', submit());
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.success, true);
+  assert.strictEqual(r.json.mode, 'fill');
+  assert.strictEqual(r.json.insertedRow, 5);
+  assert.deepStrictEqual(r.json.writtenCols, [0, 5, 6]);
+  assert.ok(r.json.undoToken);
+  assert.strictEqual(r.json.warning, null);
+
+  // Giá trị vào đúng ô (0-based: dòng 5, cột A/F/G)
+  assert.match(String(fake.cell(fixtures.TEST_TITLE, 4, 0)), /^\d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d{2}/);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), 'mì cay');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 6), 50000);
+
+  // Công thức có sẵn của dòng trống không bị ghi đè
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 1), '=IF(H5=TRUE;G5;"0")');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 2), '=IF(H5=FALSE;G5;"0")');
+
+  // Tô vàng dòng vừa ghi
+  assert.deepStrictEqual(fake.bgAt(fixtures.TEST_TITLE, 4, 0), HIGHLIGHT_COLOR);
+
+  // Nhật ký ghi đúng người + nội dung + số tiền
+  const log = lastLog();
+  assert.strictEqual(log[1], fixtures.OWNER);
+  assert.strictEqual(log[3], 'ghi');
+  assert.strictEqual(log[4], fixtures.TEST_TITLE);
+  assert.strictEqual(log[8], 'mì cay');
+  assert.strictEqual(log[9], '50000');
+  assert.strictEqual(log[10], 'điền dòng trống');
+});
+
+test('POST /api/submit-expense — không truyền sheetId thì dùng SHEET_GID', async () => {
+  const body = submit();
+  delete body.sheetId;
+  const r = await api('POST', '/api/submit-expense', body);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.sheetTitle, fixtures.TEST_TITLE);
+});
+
+test('POST /api/submit-expense — cảnh báo khi cột tiền là TEXT', async () => {
+  fake.load(fixtures.workbook({ amountType: 'TEXT' }));
+  const r = await api('POST', '/api/submit-expense', submit());
+  assert.strictEqual(r.status, 200);
+  assert.match(r.json.warning, /TEXT/);
+});
+
+// ---------- Ghi (insert: không còn dòng trống) ----------
+
+test('POST /api/submit-expense — chèn dòng mới ngay trên dòng tổng', async () => {
+  fake.load(fixtures.workbook({ template: false }));
+
+  const r = await api('POST', '/api/submit-expense', submit({ note: 'gửi xe', amount: 5000 }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.mode, 'insert');
+  assert.strictEqual(r.json.insertedRow, 5);
+
+  const grid = fake.sheet(fixtures.TEST_TITLE).grid;
+  assert.strictEqual(grid.length, 6);
+  assert.strictEqual(grid[5][0], 'TỔNG', 'dòng tổng phải bị đẩy xuống dưới dòng mới');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), 'gửi xe');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 6), 5000);
+  assert.deepStrictEqual(fake.bgAt(fixtures.TEST_TITLE, 4, 0), HIGHLIGHT_COLOR);
+  assert.strictEqual(lastLog()[10], 'chèn dòng mới');
+});
+
+// ---------- Chống ghi trùng ----------
+
+test('POST /api/submit-expense — cùng nội dung + số tiền trong 2 phút → 409', async () => {
+  fake.load(fixtures.workbookWithRecentDuplicate(
+    'cà phê', 35000, app.withTime(app.getTodayVN())
+  ));
+
+  const r = await api('POST', '/api/submit-expense', submit({ note: 'cà phê', amount: 35000 }));
+  assert.strictEqual(r.status, 409);
+  assert.strictEqual(r.json.duplicate, true);
+  assert.strictEqual(r.json.row, 4);
+});
+
+test('POST /api/submit-expense — khác số tiền thì vẫn ghi được', async () => {
+  fake.load(fixtures.workbookWithRecentDuplicate(
+    'cà phê', 35000, app.withTime(app.getTodayVN())
+  ));
+
+  const r = await api('POST', '/api/submit-expense', submit({ note: 'cà phê', amount: 40000 }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.mode, 'fill');
+});
+
+// ---------- Hoàn tác ----------
+
+test('POST /api/undo — fill: xoá giá trị ô đã ghi, trả nền trắng', async () => {
+  const s = await api('POST', '/api/submit-expense', submit());
+  const r = await api('POST', '/api/undo', { token: s.json.undoToken });
+
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.clearedRow, 5);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 0), '');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), '');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 6), '');
+  assert.deepStrictEqual(fake.bgAt(fixtures.TEST_TITLE, 4, 0), NO_FILL_COLOR);
+
+  // Công thức của dòng không bị xoá (chỉ xoá ô app đã ghi)
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 1), '=IF(H5=TRUE;G5;"0")');
+  assert.strictEqual(lastLog()[3], 'hoàn tác');
+});
+
+test('POST /api/undo — insert: xoá đúng dòng vừa chèn', async () => {
+  fake.load(fixtures.workbook({ template: false }));
+  const s = await api('POST', '/api/submit-expense', submit({ note: 'cà phê', amount: 25000 }));
+  assert.strictEqual(fake.sheet(fixtures.TEST_TITLE).grid.length, 6);
+
+  const r = await api('POST', '/api/undo', { token: s.json.undoToken });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.deletedRow, 5);
+
+  const grid = fake.sheet(fixtures.TEST_TITLE).grid;
+  assert.strictEqual(grid.length, 5);
+  assert.strictEqual(grid[4][0], 'TỔNG');
+});
+
+test('POST /api/undo — token rác thì 400', async () => {
+  const r = await api('POST', '/api/undo', { token: 'khong-hop-le' });
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /không hợp lệ|hết hạn/);
+});
+
+test('POST /api/undo — dòng bị sửa tay sau khi ghi thì 409', async () => {
+  const s = await api('POST', '/api/submit-expense', submit());
+  fake.setCell(fixtures.TEST_TITLE, 4, 5, 'đã sửa tay');
+
+  const r = await api('POST', '/api/undo', { token: s.json.undoToken });
+  assert.strictEqual(r.status, 409);
+  assert.match(r.json.error, /đã thay đổi/);
+});
+
+// ---------- Lịch sử ----------
+
+test('GET /api/history/:tableKey — trả các dòng gần nhất, 404 nếu sai bảng', async () => {
+  const ok = await api('GET',
+    `/api/history/${encodeURIComponent(fixtures.TABLE_NAME)}?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(ok.json.table.key, fixtures.TABLE_NAME);
+  assert.strictEqual(ok.json.rows.length, 1);
+  assert.strictEqual(ok.json.rows[0][5], 'Xăng');
+
+  const miss = await api('GET', `/api/history/khong-co?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(miss.status, 404);
+});
+
+// ---------- Quyền ----------
+
+test('tài khoản bị "tạm dừng" mất quyền ngay dù cookie còn hạn', async () => {
+  fake.load(fixtures.workbook({ memberStatus: 'tạm dừng' }));
+  app.invalidateUsersCache();
+
+  const r = await api('GET', '/api/sheets', null, { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(r.status, 401);
+});

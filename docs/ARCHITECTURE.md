@@ -32,6 +32,7 @@ views/                    # EJS (welcome, dashboard)
 public/                   # JS/CSS/PWA (parser, recognition, ui, sw.js)
 scripts/                  # công cụ chạy tay (check, audit, E2E)
 test/                     # node:test
+test-support/             # Sheets giả in-memory + fixtures (test route không cần credentials)
 ```
 
 ## Luồng 1 request
@@ -69,6 +70,20 @@ Google Sheets API
 Xem `.env.example`. Trên Vercel, các biến bắt buộc: `SPREADSHEET_ID`, `SHEET_GID`,
 `GOOGLE_CLIENT_ID`, `SESSION_SECRET`, `UNDO_SECRET`, `OWNER_EMAIL`,
 `GOOGLE_SERVICE_ACCOUNT_JSON`. Thiếu biến bắt buộc → app **từ chối khởi động** (fail-fast).
+
+## Kiểm thử
+
+`npm test` chạy 2 lớp test, đều không cần mạng:
+
+1. **Hàm thuần** (`test/*.test.js`): `tables.js`, `time.js`, `undo.js`, `auth.js`…
+2. **Route + middleware thật** (`test/routes-api.test.js`): dựng app từ `server.js` nhưng
+   thay `src/sheets-client` bằng **Sheets giả in-memory** (`test-support/fake-sheets.js`).
+   Nhờ vậy test được ghi/hoàn tác/chống trùng/CSRF/401 mà không cần credentials và
+   **không thể chạm Sheet thật** (mọi lời gọi Google API đều đi qua client giả).
+
+Cơ chế thay thế: `fake.install()` ghi đè `require.cache` của `src/sheets-client`
+**trước khi** `require('../server')`. Env trong test là giá trị giả
+(`SPREADSHEET_ID=fake-spreadsheet`, `SHEET_GID=470002712`).
 
 ## Tài liệu liên quan
 

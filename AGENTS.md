@@ -28,6 +28,7 @@ views/                    # EJS: welcome, dashboard
 public/                   # parser.js, recognition.js, ui.js, sw.js, icons
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
+test-support/             # Sheets giả (in-memory) + fixtures cho test route
 docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, TROUBLESHOOTING
 ```
 
