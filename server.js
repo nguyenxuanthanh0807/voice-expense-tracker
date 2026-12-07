@@ -17,9 +17,9 @@ const PORT = process.env.PORT || 3000;
 // ---------- Module nội bộ ----------
 const {
   SPREADSHEET_ID, SHEET_GID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor,
-  requireEnv, OWNER_EMAILS, USERS_SHEET, LOG_SHEET
+  OWNER_EMAILS
 } = require('./src/config');
-const { securityHeaders, isSameOrigin } = require('./src/security');
+const { securityHeaders, isSameOrigin, isHttps } = require('./src/security');
 const { withLock } = require('./src/lock');
 const {
   getSheetsClient, getServiceAccountEmail, invalidateMetaCache,
@@ -33,16 +33,20 @@ const { appendLog, readLog, ensureLogSheet } = require('./src/log');
 const {
   insertRowInTable, formatDateColumn, ensureDateTimeColumn
 } = require('./src/writer');
+const {
+  signSession, verifySession, parseCookies, setSessionCookie, clearSessionCookie,
+  verifyGoogleCredential, authContext, authRequired, requireLogin
+} = require('./src/auth');
 
-// ---------- Môi trường + biến bắt buộc ----------
-// (IS_PROD / requireEnv đã chuyển sang src/config.js)
+// ---------- Thời gian + bảng + tiện ích ----------
 const {
   getTimeVN, getTodayVN, getYesterdayVN, getNowVN, getTimeWithSecondsVN, getTimestampVN,
-  withTime, serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat, vnNowMs
+  withTime, serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat, vnNowMs,
+  normalizeDateKey
 } = require('./src/time');
 const {
   normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow,
-  isTableHeaderRow, detectTables, buildTable, colLetter,
+  isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet,
   formatVND, buildNoteText, buildRowValues, findRecentDuplicate, parseVNTime, parseMoneyCell
 } = require('./src/tables');
 
@@ -61,109 +65,6 @@ app.use((req, res, next) => {
 });
 
 
-// ---------- Đăng nhập Google + phân quyền ----------
-const GOOGLE_CLIENT_ID = requireEnv('GOOGLE_CLIENT_ID', 'đăng nhập Google');
-const SESSION_COOKIE = 'vet_session';
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 ngày
-const SESSION_SECRET = requireEnv('SESSION_SECRET', 'chuỗi random dài') || `vet-session:${SPREADSHEET_ID}`;
-
-/** Tab hệ thống (quản lý người dùng / nhật ký) — không phải bảng chi tiêu */
-function isSystemSheet(title) {
-  const t = normalizeCell(title);
-  return t === normalizeCell(USERS_SHEET) || t === normalizeCell(LOG_SHEET);
-}
-
-/** Chuẩn hoá chuỗi ngày để ghép nhật ký: "04/12/2026 10:50:00" → "4/12/2026 10:50" */
-function normalizeDateKey(v) {
-  let s = normalizeCell(v).replace(/\s+/g, ' ').trim();
-  s = s.replace(/^(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(\d{1,2}:\d{2}):\d{2}$/, '$1 $2');
-  s = s.replace(/^0?(\d{1,2})\/0?(\d{1,2})\/(\d{2,4})/,
-    (m, d, mo, y) => `${Number(d)}/${Number(mo)}/${y}`);
-  return s;
-}
-
-// --- Session cookie (ký HMAC, không cần database) ---
-function signSession(payload) {
-  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
-  return `${body}.${sig}`;
-}
-
-function verifySession(token) {
-  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
-  const [body, sig] = token.split('.');
-  const expect = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
-  const a = Buffer.from(sig || '');
-  const b = Buffer.from(expect);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (!payload || !payload.email || !payload.exp || payload.exp < Date.now()) return null;
-    return payload;
-  } catch (e) {
-    return null;
-  }
-}
-
-function parseCookies(header) {
-  const out = {};
-  String(header || '').split(';').forEach(part => {
-    const i = part.indexOf('=');
-    if (i < 0) return;
-    const k = part.slice(0, i).trim();
-    if (!k) return;
-    const raw = part.slice(i + 1).trim();
-    let v = raw;
-    try {
-      v = decodeURIComponent(raw);
-    } catch (e) {
-      // Cookie hỏng (vd "%") → giữ nguyên, không làm chết request
-    }
-    out[k] = v;
-  });
-  return out;
-}
-
-function isHttps(req) {
-  return req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
-}
-
-function setSessionCookie(req, res, payload) {
-  const parts = [
-    `${SESSION_COOKIE}=${encodeURIComponent(signSession(payload))}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`
-  ];
-  if (isHttps(req)) parts.push('Secure');
-  res.setHeader('Set-Cookie', parts.join('; '));
-}
-
-function clearSessionCookie(req, res) {
-  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-  if (isHttps(req)) parts.push('Secure');
-  res.setHeader('Set-Cookie', parts.join('; '));
-}
-
-// --- Xác thực Google ID token ---
-let _oauthClient = null;
-
-function getOAuthClient() {
-  if (!_oauthClient) _oauthClient = new OAuth2Client(GOOGLE_CLIENT_ID);
-  return _oauthClient;
-}
-
-async function verifyGoogleCredential(credential) {
-  if (!GOOGLE_CLIENT_ID) throw new Error('Chưa cấu hình GOOGLE_CLIENT_ID');
-  const ticket = await getOAuthClient().verifyIdToken({
-    idToken: credential,
-    audience: GOOGLE_CLIENT_ID
-  });
-  const p = ticket.getPayload();
-  if (!p || !p.email || !p.email_verified) throw new Error('Tài khoản Google chưa xác minh email');
-  return p;
-}
 
 /** Lấy các IP LAN để mở app từ điện thoại */
 function lanAddresses() {
@@ -177,41 +78,7 @@ function lanAddresses() {
   return out;
 }
 
-// ---------- Middleware đăng nhập ----------
-app.use(async (req, res, next) => {
-  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-  req.user = verifySession(token);
-
-  // Kiểm tra lại danh sách mỗi request (cache 60s) → "tạm dừng" có hiệu lực ngay
-  if (req.user && authRequired()) {
-    try {
-      const users = await getUsers(getSheetsClient());
-      const u = findUser(users, req.user.email);
-      if (!u || !u.active) {
-        clearSessionCookie(req, res);
-        req.user = null;
-      } else {
-        req.user = { ...req.user, name: u.name || req.user.name, role: u.role };
-      }
-    } catch (e) {
-      // không đọc được danh sách → giữ phiên hiện tại
-    }
-  }
-  next();
-});
-
-// Chưa cấu hình GOOGLE_CLIENT_ID → chạy như cũ (mở công khai), hiện cảnh báo trên UI
-function authRequired() {
-  return !!GOOGLE_CLIENT_ID;
-}
-
-function requireLogin(req, res, next) {
-  if (!authRequired() || req.user) return next();
-  if (req.path.startsWith('/api/')) {
-    return res.status(401).json({ error: 'Chưa đăng nhập. Hãy đăng nhập bằng Google.' });
-  }
-  return res.redirect('/?error=login');
-}
+app.use(authContext);
 
 // ---------- STT phía server (FPT.AI Speech-to-Text) ----------
 const FPT_STT_API_KEY = process.env.FPT_STT_API_KEY || '';

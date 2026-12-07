@@ -55,4 +55,9 @@ function isSameOrigin({ origin, referer, host }) {
   return true;
 }
 
-module.exports = { securityHeaders, isSameOrigin, CSP };
+module.exports = { securityHeaders, isSameOrigin, isHttps, CSP };
+
+/** Request này chạy trên HTTPS? (Vercel luôn set x-forwarded-proto) */
+function isHttps(req) {
+  return req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+}

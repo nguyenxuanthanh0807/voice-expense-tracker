@@ -4,6 +4,7 @@
 // =====================================================
 
 const { withTime } = require('./time');
+const { USERS_SHEET, LOG_SHEET } = require('./config');
 
 // ---------- Nhận diện các BẢNG có trong sheet ----------
 function normalizeCell(v) {
@@ -331,9 +332,15 @@ function findRecentDuplicate(rows, table, note, amount, nowMs, windowMs) {
   return -1;
 }
 
+/** Tab hệ thống (quản lý người dùng / nhật ký) — không phải bảng chi tiêu */
+function isSystemSheet(title) {
+  const t = normalizeCell(title);
+  return t === normalizeCell(USERS_SHEET) || t === normalizeCell(LOG_SHEET);
+}
+
 module.exports = {
   normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow,
-  isTableHeaderRow, detectTables, buildTable, colLetter,
+  isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet,
   formatVND, buildNoteText, buildRowValues,
   parseMoneyCell, parseVNTime, findRecentDuplicate
 };

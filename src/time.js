@@ -56,6 +56,15 @@ function vnNowMs() {
   return Date.UTC(y, mo - 1, d, h, mi, se || 0);
 }
 
+/** Chuẩn hoá chuỗi ngày để ghép nhật ký: "04/12/2026 10:50:00" → "4/12/2026 10:50" */
+function normalizeDateKey(v) {
+  let s = String(v == null ? '' : v).toLowerCase().trim().replace(/\s+/g, ' ');
+  s = s.replace(/^(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(\d{1,2}:\d{2}):\d{2}$/, '$1 $2');
+  s = s.replace(/^0?(\d{1,2})\/0?(\d{1,2})\/(\d{2,4})/,
+    (m, d, mo, y) => `${Number(d)}/${Number(mo)}/${y}`);
+  return s;
+}
+
 /** Thêm giờ (kèm giây) vào chuỗi ngày nếu chưa có */
 function withTime(dateStr) {
   if (!dateStr) return getNowVN();
@@ -95,6 +104,6 @@ function pickDateFormat(value) {
 
 module.exports = {
   getTimeVN, getDateVN, getTodayVN, getYesterdayVN,
-  getNowVN, getTimeWithSecondsVN, getTimestampVN, vnNowMs, withTime,
+  getNowVN, getTimeWithSecondsVN, getTimestampVN, vnNowMs, normalizeDateKey, withTime,
   serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat
 };
