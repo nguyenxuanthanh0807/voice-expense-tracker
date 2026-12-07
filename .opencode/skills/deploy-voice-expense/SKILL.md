@@ -54,8 +54,16 @@ npm test                    # phải pass hết
 git push origin staging:master
 ```
 
-> ⚠️ **Không** chạy `git checkout master` trong worktree này — `master` đang được
-> checkout ở `F:/testing-resources`. Push trực tiếp `staging:master` (fast-forward).
+> ✅ **Repo app là clone riêng** tại `C:\Users\DELL\Projects\voice-expense-app`
+> (`origin` = `voice-expense-tracker.git`). Repo test uTest nằm ở `F:/testing-resources`
+> với `origin` riêng — hai nơi không còn dùng chung `.git`.
+>
+> Trước khi push, luôn kiểm tra:
+> ```bash
+> git remote -v        # phải thấy voice-expense-tracker.git
+> ```
+> Push production bằng `staging:master` (fast-forward). Có thể `git checkout master`
+> trong repo này nếu cần, nhưng không bắt buộc.
 
 Đợi deploy rồi kiểm tra:
 
@@ -88,18 +96,29 @@ git push origin staging:master
 - Trên staging dùng tab test (gid `470002712`); **không ghi test vào tab thật**.
 - Nếu buộc phải ghi thử vào tab thật: ghi xong **Hoàn tác ngay** và xoá dòng log test trong tab `NHẬT KÝ`.
 - Repo đang deploy vào 2 project Vercel (`voice-expense-tracker` và `voice-expense-tracker-5ywf`); production dùng project đầu.
+- Sau mỗi lần deploy production nên tạo tag: `git tag v1.x.0 && git push origin --tags` để dễ rollback/so sánh.
 
 ## Lệnh kiểm tra nhanh
 
 ```bash
-# trạng thái git
+# trạng thái git + remote (phải là voice-expense-tracker)
 git status -sb
+git remote -v
 
 # test
 npm test
 
 # kiểm tra app đọc được Sheet + nhận diện bảng
 npm run check
+
+# giải thích app hiểu bảng thế nào
+npm run explain -- --sheet "THÁNG 12"
+
+# rà công thức (chỉ đọc)
+npm run audit-formulas
+
+# E2E trên tab test (ghi + hoàn tác + công thức)
+npm run e2e -- --yes
 
 # đặt cột NGÀY hiện ngày + giờ
 npm run format-dates
