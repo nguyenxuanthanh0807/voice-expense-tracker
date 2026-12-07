@@ -1,0 +1,13 @@
+# Chuẩn hoá line-ending: repo lưu LF, Windows checkout CRLF (core.autocrlf=true).
+# Nhờ vậy diff không bị "đổi toàn bộ file" khi làm việc trên máy khác / CI Linux.
+* text=auto
+
+# File nhị phân — KHÔNG chuyển line-ending
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.woff binary
+*.woff2 binary

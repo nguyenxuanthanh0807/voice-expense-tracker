@@ -54,6 +54,31 @@ npm run fix-black-rows     # xem trước dòng bị tô đen
 4. Test trên staging; **chỉ deploy production khi được yêu cầu rõ**.
 5. Production: `git push origin staging:master` (fast-forward) → Vercel deploy Production.
 
+## Branching
+
+| Nhánh | Dùng khi |
+|---|---|
+| `staging` | Mặc định: docs, fix nhỏ (< 3 commit), việc xong trong ngày |
+| `feat/<ten>` | Feature nhiều commit/file, việc **có ghi dữ liệu** (sửa/xoá dòng), cần test Preview riêng |
+| `chore/<ten>` | Refactor/lint/format toàn repo |
+| `master` | Production — chỉ nhận `git push origin staging:master` + tag |
+
+```bash
+git switch staging && git pull --ff-only
+git switch -c feat/<ten>
+# code + npm test + npm run check + npm run check:size
+git push -u origin feat/<ten>        # Vercel Preview riêng để test
+git switch staging
+git merge --no-ff feat/<ten>
+git push
+git branch -d feat/<ten>
+git push origin --delete feat/<ten>
+```
+
+- Giữ tối đa **1–2 nhánh sống**, merge trong vài ngày để tránh lệch `staging`.
+- Không push thẳng `master`; không rewrite lịch sử đã push.
+- Line-ending đã chuẩn hoá bằng `.gitattributes` (repo lưu LF).
+
 ## Environments
 
 | | Staging | Production |
