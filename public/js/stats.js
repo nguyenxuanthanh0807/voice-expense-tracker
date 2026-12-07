@@ -49,7 +49,10 @@
     const gid = el('sheetSelect').value;
     if (!gid) return;
     const data = await getJson('/api/tables?sheetId=' + encodeURIComponent(gid));
-    state.tables = data.tables || [];
+    const all = data.tables || [];
+    // Ưu tiên bảng chi phí; không có thì mới hiện tất cả
+    const expenses = all.filter(t => t.kind === 'expense');
+    state.tables = expenses.length > 0 ? expenses : all;
     fillSelect(el('tableSelect'), state.tables.map(t => ({ value: t.key, label: t.label })),
       t => t.label);
     el('tableSelect').disabled = state.tables.length === 0;
