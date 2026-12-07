@@ -89,7 +89,8 @@ src/routes/stt.js → src/stt.js
    ├─ giới hạn 30 lần/giờ/người — BEST-EFFORT theo từng instance
    │     (Map in-memory, tối đa MAX_TRACKED_USERS email; Vercel nhiều instance
    │      nên giới hạn thật vẫn là quota của Cloudflare)
-   └─ gọi Cloudflare Workers AI — Whisper (timeout 8s) → trả { transcript }
+   └─ gọi Cloudflare Workers AI — Whisper large-v3-turbo, ÉP `language=vi`
+        (timeout 12s, vad_filter, initial_prompt tiếng Việt) → trả { transcript }
 ```
 
 ## 5. Thống kê tháng (CHỈ ĐỌC)

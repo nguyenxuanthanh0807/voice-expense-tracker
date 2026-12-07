@@ -4,7 +4,7 @@
 const express = require('express');
 const { requireLogin } = require('../auth');
 const {
-  STT_ENABLED, TRANSCRIBE_LIMIT, TRANSCRIBE_TIMEOUT_MS,
+  STT_ENABLED, STT_MODEL, TRANSCRIBE_LIMIT, TRANSCRIBE_TIMEOUT_MS,
   allowTranscribe, transcribeAudio, sttErrorMessage
 } = require('../stt');
 
@@ -49,6 +49,10 @@ module.exports = function register(app) {
   });
 
   app.get('/api/stt-status', (req, res) => {
-    res.json({ enabled: STT_ENABLED, provider: STT_ENABLED ? 'cloudflare' : null });
+    res.json({
+      enabled: STT_ENABLED,
+      provider: STT_ENABLED ? 'cloudflare' : null,
+      model: STT_MODEL
+    });
   });
 };

@@ -25,6 +25,8 @@ process.env.SPREADSHEET_ID = 'fake-spreadsheet';
 process.env.SHEET_GID = '470002712';
 process.env.GOOGLE_SERVICE_ACCOUNT_JSON = '';
 process.env.GOOGLE_APPLICATION_CREDENTIALS = 'khong-ton-tai.json';
+process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account';
+process.env.CLOUDFLARE_API_TOKEN = 'test-token';
 
 const fake = require('../test-support/fake-sheets');
 fake.install();
@@ -454,6 +456,14 @@ test('POST /api/auth/google — giới hạn số lần thử đăng nhập', as
   assert.match(blocked.json.error, /quá nhiều lần/);
 
   app.resetAuthRateLimit();
+});
+
+test('GET /api/stt-status — báo model đang dùng', async () => {
+  const r = await api('GET', '/api/stt-status');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.enabled, true);
+  assert.strictEqual(r.json.provider, 'cloudflare');
+  assert.strictEqual(r.json.model, '@cf/openai/whisper-large-v3-turbo');
 });
 
 test('POST /api/transcribe — audio quá 1MB trả 413 (không phải 500)', async () => {

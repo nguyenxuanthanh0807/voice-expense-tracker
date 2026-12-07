@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 require('../test-support/env');
 const app = require('../server.js');
+const stt = require('../src/stt');
 const { allowTranscribe, resetTranscribeLimit, TRANSCRIBE_LIMIT } = app;
 
 test('allowTranscribe — giới hạn 30 lần/giờ', () => {
@@ -67,4 +68,54 @@ test('sttErrorMessage — dịch lỗi sang tiếng Việt', () => {
   assert.match(sttErrorMessage(null), /Không nhận diện được/);
   // không lộ message tiếng Anh gốc
   assert.ok(!/Authentication|rate limit|fetch failed/i.test(sttErrorMessage(e401)));
+});
+
+// ---------- Ép ngôn ngữ tiếng Việt (tránh nhận nhầm tiếng Hàn) ----------
+
+test('buildSttRequest — model turbo gửi JSON + language vi', () => {
+  const audio = Buffer.from([1, 2, 3, 4]);
+  const req = stt.buildSttRequest(stt.DEFAULT_STT_MODEL, audio);
+
+  assert.match(req.headers['Content-Type'], /application\/json/);
+  const body = JSON.parse(req.body);
+  assert.strictEqual(body.audio, audio.toString('base64'));
+  assert.strictEqual(body.language, 'vi');
+  assert.strictEqual(body.task, 'transcribe');
+  assert.strictEqual(body.vad_filter, true);
+  assert.strictEqual(body.condition_on_previous_text, false);
+  assert.match(body.initial_prompt, /tiếng Việt/);
+});
+
+test('buildSttRequest — model cũ gửi binary (không có tham số language)', () => {
+  const audio = Buffer.from([1, 2, 3]);
+  const req = stt.buildSttRequest('@cf/openai/whisper', audio);
+
+  assert.match(req.headers['Content-Type'], /application\/octet-stream/);
+  assert.strictEqual(req.body, audio);
+});
+
+test('supportsLanguage — nhận diện model turbo', () => {
+  assert.ok(stt.supportsLanguage('@cf/openai/whisper-large-v3-turbo'));
+  assert.ok(!stt.supportsLanguage('@cf/openai/whisper'));
+  assert.ok(!stt.supportsLanguage(''));
+});
+
+test('transcribeAudio — gọi đúng model, ép language, trả text đã trim', async () => {
+  const original = global.fetch;
+  let captured = null;
+
+  global.fetch = async (url, opts) => {
+    captured = { url, opts };
+    return { ok: true, json: async () => ({ result: { text: '  mì cay  ' } }) };
+  };
+
+  try {
+    const out = await stt.transcribeAudio(Buffer.from([9, 9]));
+    assert.strictEqual(out, 'mì cay');
+    assert.match(captured.url, /whisper-large-v3-turbo/);
+    assert.match(captured.opts.headers.Authorization, /^Bearer /);
+    assert.strictEqual(JSON.parse(captured.opts.body).language, 'vi');
+  } finally {
+    global.fetch = original;
+  }
 });
