@@ -8,7 +8,8 @@ test('securityHeaders — có các header cơ bản, HSTS chỉ khi https', () =
   assert.strictEqual(h['X-Frame-Options'], 'SAMEORIGIN');
   assert.ok(h['Referrer-Policy']);
   assert.ok(h['Permissions-Policy'].includes('microphone=(self)'));
-  assert.ok(h['Content-Security-Policy-Report-Only']);
+  assert.ok(h['Content-Security-Policy']);
+  assert.strictEqual(h['Content-Security-Policy-Report-Only'], undefined);
   assert.strictEqual(h['Strict-Transport-Security'], undefined);
 
   const h2 = securityHeaders(true);

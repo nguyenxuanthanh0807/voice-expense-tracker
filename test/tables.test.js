@@ -222,6 +222,39 @@ test('buildTable — cột ngày tên "Tiền chi của anh" không bị lấy l
   assert.strictEqual(v[3], 'Cà phê');
 });
 
+test('parseMoneyCell / findRecentDuplicate — chống ghi trùng', () => {
+  const rows = [
+    ['NGÀY', 'Chi phí (anh trả)', 'Chi phí (em trả)', 'Tiền chi', 'Ghi chú'],
+    ['6/12/2026 10:00:00', '0', '15.000 đ', '15000', 'bánh tiêu'],
+    ['6/12/2026 10:05:00', '0', '50.000 đ', '50000', 'mì cay']
+  ];
+  const t = detectTables(rows)[0];
+  const now = app.parseVNTime('6/12/2026 10:06:00');
+
+  assert.strictEqual(app.parseMoneyCell('15.000 đ'), 15000);
+  assert.strictEqual(app.parseMoneyCell('1.184.000,00 đ'), 1184000);
+  assert.strictEqual(app.parseMoneyCell(50000), 50000);
+  assert.ok(Number.isNaN(app.parseMoneyCell('')));
+
+  assert.strictEqual(app.findRecentDuplicate(rows, t, 'mì cay', 50000, now), 2);
+  assert.strictEqual(app.findRecentDuplicate(rows, t, 'MÌ CAY', 50000, now), 2);
+  // quá 2 phút → không coi là trùng
+  assert.strictEqual(app.findRecentDuplicate(rows, t, 'mì cay', 50000,
+    app.parseVNTime('6/12/2026 12:00:00')), -1);
+  // khác số tiền / khác nội dung → không trùng
+  assert.strictEqual(app.findRecentDuplicate(rows, t, 'mì cay', 51000, now), -1);
+  assert.strictEqual(app.findRecentDuplicate(rows, t, 'cà phê', 50000, now), -1);
+});
+
+test('isSystemSheet — chặn ghi vào tab hệ thống', () => {
+  const { isSystemSheet } = app;
+  assert.ok(isSystemSheet('Người Dùng'));
+  assert.ok(isSystemSheet('NHẬT KÝ'));
+  assert.ok(isSystemSheet(' nhật ký '));
+  assert.ok(!isSystemSheet('THÁNG 12'));
+  assert.ok(!isSystemSheet('Bản sao của THÁNG 12'));
+});
+
 test('isHighlightColor — nhận diện màu vàng highlight', () => {
   const { isHighlightColor, HIGHLIGHT_COLOR } = app;
   assert.ok(isHighlightColor(HIGHLIGHT_COLOR));

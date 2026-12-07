@@ -4,9 +4,11 @@
 // =====================================================
 
 /**
- * CSP đang chạy ở chế độ Report-Only (chỉ ghi log, KHÔNG chặn)
- * để chắc không làm hỏng Google Sign-In. Xem Console trình duyệt 1-2 ngày
- * rồi mới chuyển sang header chặn thật.
+ * CSP đang ở chế độ CHẶN THẬT.
+ * Chỉ cho phép: file của app, Google Sign-In (accounts.google.com + gstatic),
+ * ảnh https (avatar), micro của chính app.
+ * Nếu Google Sign-In bị chặn → đổi tên header thành
+ * 'Content-Security-Policy-Report-Only' để tạm tắt chặn.
  */
 const CSP = [
   "default-src 'self'",
@@ -30,7 +32,7 @@ function securityHeaders(isHttps) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     // App cần micro (Web Speech) nhưng không cần camera/định vị
     'Permissions-Policy': 'geolocation=(), camera=(), microphone=(self)',
-    'Content-Security-Policy-Report-Only': CSP
+    'Content-Security-Policy': CSP
   };
   if (isHttps) h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
   return h;

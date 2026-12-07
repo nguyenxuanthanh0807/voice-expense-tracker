@@ -286,8 +286,54 @@ function formatVND(num) {
   return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
 }
 
+/** Đọc số tiền từ 1 ô: 15000 | "15.000" | "1.184.000,00 đ" → number */
+function parseMoneyCell(v) {
+  if (typeof v === 'number') return v;
+  const s = String(v == null ? '' : v).replace(/[^\d,.-]/g, '');
+  if (!s) return NaN;
+  // Bỏ dấu chấm ngăn cách nghìn, dấu phẩy là phần thập phân
+  return Number(s.replace(/\./g, '').replace(',', '.'));
+}
+
+/** "6/12/2026 10:23:01" (giờ VN) → mốc thời gian so sánh được; sai định dạng → null */
+function parseVNTime(s) {
+  const m = String(s == null ? '' : s)
+    .match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return null;
+  return Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0));
+}
+
+/**
+ * Tìm dòng VỪA ghi trùng (cùng nội dung + cùng số tiền, trong `windowMs`)
+ * → chống trường hợp mạng lỗi, người dùng bấm ghi lại và bị 2 dòng.
+ * @returns {number} index dòng (0-based) hoặc -1
+ */
+function findRecentDuplicate(rows, table, note, amount, nowMs, windowMs) {
+  const win = windowMs == null ? 120000 : windowMs;
+  const wantNote = normalizeCell(note);
+  if (!wantNote || !amount) return -1;
+  if (!Array.isArray(rows) || !table) return -1;
+
+  const amtCol = table.amountCol >= 0
+    ? table.amountCol
+    : (table.hasAnhCol ? table.anhCol : table.emCol);
+  if (amtCol == null || amtCol < 0) return -1;
+
+  const from = Math.max(table.headerRow + 1, table.lastDataRow - 9);
+  for (let i = table.lastDataRow; i >= from; i--) {
+    const row = rows[i] || [];
+    if (normalizeCell(row[table.noteCol]) !== wantNote) continue;
+    const amt = parseMoneyCell(row[amtCol]);
+    if (!(Math.abs(amt - Number(amount)) < 0.5)) continue;
+    const t = parseVNTime(row[table.dateCol]);
+    if (t != null && Math.abs(nowMs - t) <= win) return i;
+  }
+  return -1;
+}
+
 module.exports = {
   normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow,
   isTableHeaderRow, detectTables, buildTable, colLetter,
-  formatVND, buildNoteText, buildRowValues
+  formatVND, buildNoteText, buildRowValues,
+  parseMoneyCell, parseVNTime, findRecentDuplicate
 };

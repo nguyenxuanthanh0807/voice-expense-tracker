@@ -44,12 +44,12 @@ function requireEnv(name, hint) {
 }
 const {
   getTimeVN, getTodayVN, getYesterdayVN, getNowVN, getTimeWithSecondsVN, getTimestampVN,
-  withTime, serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat
+  withTime, serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat, vnNowMs
 } = require('./src/time');
 const {
   normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow,
   isTableHeaderRow, detectTables, buildTable, colLetter,
-  formatVND, buildNoteText, buildRowValues
+  formatVND, buildNoteText, buildRowValues, findRecentDuplicate, parseVNTime, parseMoneyCell
 } = require('./src/tables');
 
 // ---------- Middleware ----------
@@ -715,6 +715,12 @@ const LOG_HEADERS = [
   'Ngày ghi', 'Nội dung', 'Số tiền', 'Chi tiết'
 ];
 
+/** Tab hệ thống (quản lý người dùng / nhật ký) — không phải bảng chi tiêu */
+function isSystemSheet(title) {
+  const t = normalizeCell(title);
+  return t === normalizeCell(USERS_SHEET) || t === normalizeCell(LOG_SHEET);
+}
+
 function normalizeEmail(v) {
   return String(v == null ? '' : v).toLowerCase().trim();
 }
@@ -1203,7 +1209,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     sheetTitle = current.title;
 
     const rows = await readAllValues(sheets, sheetTitle);
-    tables = detectTables(rows, current.tables || []);
+    tables = isSystemSheet(sheetTitle) ? [] : detectTables(rows, current.tables || []);
 
     if (tables.length === 0) {
       warning = `Không nhận ra bảng nào trong sheet "${sheetTitle}".`;
@@ -1325,7 +1331,8 @@ app.get('/api/tables', requireLogin, async (req, res) => {
     const meta = await getSpreadsheetMeta(sheets);
     const current = meta.find(m => m.sheetId === gid) || meta[0];
     const rows = await readAllValues(sheets, current.title);
-    res.json({ sheetTitle: current.title, tables: detectTables(rows, current.tables || []) });
+    const tables = isSystemSheet(current.title) ? [] : detectTables(rows, current.tables || []);
+    res.json({ sheetTitle: current.title, tables });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1348,6 +1355,12 @@ app.post('/api/submit-expense', requireLogin, async (req, res) => {
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
     const current = meta.find(m => m.sheetId === gid) || meta[0];
+
+    // Tab hệ thống (Người Dùng / NHẬT KÝ) không phải bảng chi tiêu → không ghi
+    if (isSystemSheet(current.title)) {
+      return res.status(400).json({ error: 'Tab này là tab hệ thống, không ghi chi tiêu vào được.' });
+    }
+
     const rows = await readAllValues(sheets, current.title);
     const tables = detectTables(rows, current.tables || []);
 
@@ -1357,6 +1370,18 @@ app.post('/api/submit-expense', requireLogin, async (req, res) => {
 
     let table = tables.find(t => t.key === String(tableKey));
     if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
+
+    // Chống ghi trùng: cùng nội dung + số tiền vừa được ghi trong 2 phút
+    // (trường hợp mạng lỗi, người dùng bấm ghi lại lần nữa)
+    const dupRow = findRecentDuplicate(rows, table, note || category, amountNum, vnNowMs());
+    if (dupRow >= 0) {
+      return res.status(409).json({
+        error: 'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền). ' +
+          'Kiểm tra lại bảng trước khi ghi tiếp.',
+        duplicate: true,
+        row: dupRow + 1
+      });
+    }
 
     let rowValues;
     try {
@@ -1592,6 +1617,10 @@ Object.assign(app, {
   isHighlightColor,
   HIGHLIGHT_COLOR,
   NO_FILL_COLOR,
+  isSystemSheet,
+  findRecentDuplicate,
+  parseVNTime,
+  parseMoneyCell,
   normalizeCell,
   normalizeEmail,
   normalizeDateKey,

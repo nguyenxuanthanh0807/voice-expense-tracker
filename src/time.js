@@ -49,6 +49,13 @@ function getTimestampVN() {
   return `${getTodayVN()} ${getTimeWithSecondsVN()}`;
 }
 
+/** Mốc thời gian "giờ tường" VN (dùng để so sánh 2 chuỗi ngày giờ VN) */
+function vnNowMs() {
+  const [d, mo, y] = getTodayVN().split('/').map(Number);
+  const [h, mi, se] = getTimeWithSecondsVN().split(':').map(Number);
+  return Date.UTC(y, mo - 1, d, h, mi, se || 0);
+}
+
 /** Thêm giờ (kèm giây) vào chuỗi ngày nếu chưa có */
 function withTime(dateStr) {
   if (!dateStr) return getNowVN();
@@ -88,6 +95,6 @@ function pickDateFormat(value) {
 
 module.exports = {
   getTimeVN, getDateVN, getTodayVN, getYesterdayVN,
-  getNowVN, getTimeWithSecondsVN, getTimestampVN, withTime,
+  getNowVN, getTimeWithSecondsVN, getTimestampVN, vnNowMs, withTime,
   serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat
 };
