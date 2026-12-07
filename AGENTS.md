@@ -15,6 +15,7 @@ src/
   config.js               # env, hằng số, màu, tên tab hệ thống
   time.js                 # ngày giờ VN (mọi nơi phải dùng)
   tables.js               # dò bảng + dựng dòng cần ghi (hàm thuần)
+  stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
   sheets-client.js        # Service Account, retry, cache metadata
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức
   format.js               # tô màu highlight, định dạng ngày
@@ -24,7 +25,7 @@ src/
   stt.js                  # Cloudflare Whisper (STT) + giới hạn 30 lần/giờ
   retry.js  lock.js  security.js
   routes/                 # pages, auth, api, stt
-views/                    # EJS: welcome, dashboard
+views/                    # EJS: welcome, dashboard, stats
 public/                   # parser.js, recognition.js, ui.js, sw.js, icons
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
@@ -87,6 +88,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Không copy cột checkbox "Ai Chi" khi chèn dòng (tránh tự phân loại Anh/Em sai).
 - Đọc lại dòng đích trước khi ghi (chống 2 request ghi trùng + không đè công thức).
 - Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409.
+- Trang `/stats` và `GET /api/stats` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
 
 ## Security Notes
 

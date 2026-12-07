@@ -31,6 +31,7 @@
     .header h1 { font-size: 18px; font-weight: 600; }
 
     .user-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .avatar {
       width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
       border: 2px solid rgba(255,255,255,.75); flex: none;
@@ -45,6 +46,12 @@
       padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
     }
     .logout-btn:hover { background: rgba(255,255,255,.3); }
+    .nav-btn {
+      color: #fff; text-decoration: none; font-size: 12px;
+      background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.45);
+      padding: 6px 10px; border-radius: 8px;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,.3); }
 
     .main { max-width: 640px; margin: 0 auto; padding: 20px 20px 96px; }
 
@@ -227,17 +234,20 @@
 <body>
   <div class="header">
     <h1>🎤 Voice Expense Tracker</h1>
-    <% if (user) { %>
-      <div class="user-chip">
-        <% if (user.picture) { %>
-          <img class="avatar" src="<%= user.picture %>" alt="">
-        <% } else { %>
-          <span class="avatar avatar-text"><%= String(user.name || user.email || '?').slice(0, 1).toUpperCase() %></span>
-        <% } %>
-        <span class="user-name" title="<%= user.email %>"><%= user.name || user.email %></span>
-        <button class="logout-btn" onclick="logout()">Đăng xuất</button>
-      </div>
-    <% } %>
+    <div class="header-actions">
+      <a class="nav-btn" href="/stats">📊 Thống kê</a>
+      <% if (user) { %>
+        <div class="user-chip">
+          <% if (user.picture) { %>
+            <img class="avatar" src="<%= user.picture %>" alt="">
+          <% } else { %>
+            <span class="avatar avatar-text"><%= String(user.name || user.email || '?').slice(0, 1).toUpperCase() %></span>
+          <% } %>
+          <span class="user-name" title="<%= user.email %>"><%= user.name || user.email %></span>
+          <button class="logout-btn" onclick="logout()">Đăng xuất</button>
+        </div>
+      <% } %>
+    </div>
   </div>
 
   <div class="main">

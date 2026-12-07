@@ -12,6 +12,7 @@ src/
   config.js               # env, hằng số, màu, tên tab hệ thống
   time.js                 # ngày giờ theo giờ VN (KHÔNG dùng new Date() trực tiếp)
   tables.js               # dò bảng trong Sheet + dựng dòng cần ghi (hàm thuần)
+  stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
   sheets-client.js        # Service Account, retry, cache metadata, đọc values
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức
   format.js               # tô màu highlight, định dạng ngày
@@ -28,7 +29,7 @@ src/
     auth.js               # /api/auth/*
     api.js                # /api/sheets, /api/tables, /api/submit-expense, /api/undo, /api/history
     stt.js                # /api/transcribe, /api/stt-status
-views/                    # EJS (welcome, dashboard)
+views/                    # EJS (welcome, dashboard, stats)
 public/                   # JS/CSS/PWA (parser, recognition, ui, sw.js)
 scripts/                  # công cụ chạy tay (check, audit, E2E)
 test/                     # node:test

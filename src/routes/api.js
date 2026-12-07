@@ -13,6 +13,7 @@ const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo')
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { vnNowMs } = require('../time');
+const { isValidMonth, currentMonthVN, summarizeMonth } = require('../stats');
 const { requireLogin } = require('../auth');
 
 module.exports = function register(app) {
@@ -245,6 +246,39 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
     const data = [];
     for (let i = table.lastDataRow; i > table.headerRow; i--) data.push(rows[i] || []);
     res.json({ sheetTitle: current.title, table, rows: data });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Thống kê tháng — CHỈ ĐỌC: không ghi/xoá/đổi gì trên Sheet
+app.get('/api/stats', requireLogin, async (req, res) => {
+  try {
+    const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    const current = meta.find(m => m.sheetId === gid) || meta[0];
+
+    if (isSystemSheet(current.title)) {
+      return res.status(400).json({ error: 'Tab hệ thống không có số liệu chi tiêu.' });
+    }
+
+    const rows = await readAllValues(sheets, current.title);
+    const tables = detectTables(rows, current.tables || []);
+    if (tables.length === 0) {
+      return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });
+    }
+
+    let table = tables.find(t => t.key === String(req.query.tableKey));
+    if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
+
+    const month = isValidMonth(req.query.month) ? String(req.query.month) : currentMonthVN();
+    res.json({
+      sheetTitle: current.title,
+      tableKey: table.key,
+      label: table.label,
+      ...summarizeMonth(rows, table, month)
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

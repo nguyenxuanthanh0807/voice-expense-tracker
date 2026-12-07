@@ -22,6 +22,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Ngày bị lệch 1 ngày** | Dùng giờ máy thay vì giờ VN | `src/time.js`; client nhận `window.SERVER_DATES` |
 | **Tổng không cập nhật sau khi thêm dòng** | Dòng mới nằm ngoài bảng (sau dòng tổng) | Kiểm tra `lastDataRow`/`endRow` bằng `npm run explain` |
 | **Mic tự bật lại liên tục** | Vòng `onend` không backoff | `public/js/recognition.js` (`errorStreak`) |
+| **Trang thống kê trống / biểu đồ không hiện** | Client còn cache JS cũ, hoặc thiếu `public/vendor/chart.umd.min.js` | Tăng `CACHE` trong `public/sw.js`; kiểm tra file vendor + Console trình duyệt |
 
 ## Công cụ chẩn đoán (đều chỉ đọc, trừ khi có `--yes`)
 

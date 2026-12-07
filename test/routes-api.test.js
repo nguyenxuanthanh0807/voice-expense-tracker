@@ -337,3 +337,48 @@ test('mở dashboard khi thiếu tab NHẬT KÝ — không tạo tab, vẫn 200'
   assert.ok(!fake.getState().sheets.some(s => s.title === fixtures.LOG_TITLE));
   assert.ok(!fake.getState().batchLog.some(q => q.addSheet));
 });
+
+// ---------- Thống kê tháng (chỉ đọc) ----------
+
+test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () => {
+  const r = await api('GET',
+    `/api/stats?sheetId=${fixtures.TEST_GID}&tableKey=${encodeURIComponent(fixtures.TABLE_NAME)}&month=2026-12`);
+
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.tableKey, fixtures.TABLE_NAME);
+  assert.strictEqual(r.json.month, '2026-12');
+  assert.strictEqual(r.json.total, 20000);
+  assert.strictEqual(r.json.count, 1);
+  assert.strictEqual(r.json.byDay[3].total, 20000);
+
+  // Trang thống kê là READ-ONLY: không ghi value, không batchUpdate
+  assert.strictEqual(fake.getState().valueWrites.length, 0);
+  assert.strictEqual(fake.getState().batchLog.length, 0);
+});
+
+test('GET /api/stats — tableKey lạ thì dùng bảng chi phí đầu tiên', async () => {
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&tableKey=khong-co&month=2026-12`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.tableKey, fixtures.TABLE_NAME);
+});
+
+test('GET /api/stats — thiếu month thì dùng tháng hiện tại (giờ VN)', async () => {
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.month, app.currentMonthVN());
+});
+
+test('GET /api/stats — tab hệ thống bị chặn', async () => {
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.USERS_GID}&month=2026-12`);
+  assert.strictEqual(r.status, 400);
+});
+
+test('GET /api/stats — chưa đăng nhập thì 401', async () => {
+  const r = await api('GET', '/api/stats', null, { cookie: false });
+  assert.strictEqual(r.status, 401);
+});
+
+test('GET /stats — trang thống kê render được', async () => {
+  const r = await api('GET', '/stats');
+  assert.strictEqual(r.status, 200);
+});

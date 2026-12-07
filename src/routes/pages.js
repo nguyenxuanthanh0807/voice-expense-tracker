@@ -12,6 +12,7 @@ const {
   serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey
 } = require('../time');
 const { readLog } = require('../log');
+const { currentMonthVN } = require('../stats');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID } = require('../auth');
 
 module.exports = function register(app) {
@@ -152,6 +153,16 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     todayVN: getTodayVN(),
     yesterdayVN: getYesterdayVN(),
     warning
+  });
+});
+
+app.get('/stats', requireLogin, (req, res) => {
+  const today = getTodayVN();
+  res.render('stats', {
+    title: 'Thống kê',
+    user: req.user || null,
+    todayVN: today,
+    defaultMonth: currentMonthVN(today)
   });
 });
 };

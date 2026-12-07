@@ -1,0 +1,136 @@
+// =====================================================
+// TEST STATS — thống kê tháng (hàm thuần, không I/O)
+// =====================================================
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+require('../test-support/env');
+
+const { detectTables } = require('../src/tables');
+const {
+  isValidMonth, parseDateParts, currentMonthVN, summarizeMonth
+} = require('../src/stats');
+
+const HEADER = [
+  'NGÀY', 'Chi phí (Anh trả)', 'Chi phí (Em trả)', 'Tiền ứng (quỹ)',
+  'Đã phê duyệt', 'Nội dung', 'Tiền chi', 'Ai Chi'
+];
+
+function fixtureRows() {
+  return [
+    ['TIỀN CHI'],
+    [],
+    HEADER.slice(),
+    ['1/12/2026 08:00', '', 30000, '', 'Anh', 'cà phê', 30000, true],
+    ['2/12/2026 09:00', '', 50000, '', 'Em', 'mì cay', 50000, false],
+    ['8/12/2026 10:00', '', 20000, '', 'Em', 'cà phê', 20000, false],
+    ['15/11/2026 10:00', '', 99000, '', 'Em', 'tháng trước', 99000, false],
+    ['', '=IF(H8=TRUE;G8;"0")', '=IF(H8=FALSE;G8;"0")', '', '', '', '', false],
+    ['TỔNG', '=SUM(B4:B7)', '=SUM(C4:C7)', '', '', '', '', '']
+  ];
+}
+
+function fixtureTable() {
+  const rows = fixtureRows();
+  const tables = detectTables(rows, []);
+  return { rows, table: tables[0] };
+}
+
+test('summarizeMonth — tổng, số khoản, trung bình, lớn nhất', () => {
+  const { rows, table } = fixtureTable();
+  const s = summarizeMonth(rows, table, '2026-12');
+
+  assert.strictEqual(s.month, '2026-12');
+  assert.strictEqual(s.monthLabel, 'Tháng 12/2026');
+  assert.strictEqual(s.total, 100000);
+  assert.strictEqual(s.count, 3);
+  assert.strictEqual(s.average, 33333);
+  assert.strictEqual(s.max, 50000);
+});
+
+test('summarizeMonth — chỉ tính đúng tháng, bỏ dòng tổng/dòng trống', () => {
+  const { rows, table } = fixtureTable();
+  const s = summarizeMonth(rows, table, '2026-11');
+  assert.strictEqual(s.total, 99000);
+  assert.strictEqual(s.count, 1);
+
+  const empty = summarizeMonth(rows, table, '2026-01');
+  assert.strictEqual(empty.total, 0);
+  assert.strictEqual(empty.count, 0);
+  assert.strictEqual(empty.average, 0);
+});
+
+test('summarizeMonth — theo ngày và theo tuần', () => {
+  const { rows, table } = fixtureTable();
+  const s = summarizeMonth(rows, table, '2026-12');
+
+  assert.strictEqual(s.byDay.length, 31);
+  assert.strictEqual(s.byDay[0].total, 30000);
+  assert.strictEqual(s.byDay[1].total, 50000);
+  assert.strictEqual(s.byDay[7].total, 20000);
+  assert.strictEqual(s.byDay[2].total, 0);
+
+  const w1 = s.byWeek.find(w => w.week === 1);
+  const w2 = s.byWeek.find(w => w.week === 2);
+  assert.strictEqual(w1.total, 80000);
+  assert.strictEqual(w1.count, 2);
+  assert.strictEqual(w2.total, 20000);
+});
+
+test('summarizeMonth — top nội dung, nhiều tiền xếp trước', () => {
+  const { rows, table } = fixtureTable();
+  const s = summarizeMonth(rows, table, '2026-12');
+
+  assert.strictEqual(s.topNotes.length, 2);
+  assert.strictEqual(s.topNotes[0].note, 'cà phê');
+  assert.strictEqual(s.topNotes[0].total, 50000);
+  assert.strictEqual(s.topNotes[0].count, 2);
+  assert.strictEqual(s.topNotes[1].note, 'mì cay');
+});
+
+test('summarizeMonth — tách theo checkbox "Ai Chi"', () => {
+  const { rows, table } = fixtureTable();
+  const s = summarizeMonth(rows, table, '2026-12');
+
+  assert.ok(s.byPayer);
+  assert.strictEqual(s.byPayer.anh, 30000);
+  assert.strictEqual(s.byPayer.em, 70000);
+});
+
+test('summarizeMonth — bảng không có cột tiền thì trả 0, không lỗi', () => {
+  const rows = [
+    ['ngày', 'ghi chú'],
+    ['1/12/2026', 'abc']
+  ];
+  const table = {
+    headerRow: 0, lastDataRow: 1, dateCol: 0, noteCol: 1,
+    amountCol: -1, hasAnhCol: false, hasEmCol: false, columnNames: ['ngày', 'ghi chú']
+  };
+  const s = summarizeMonth(rows, table, '2026-12');
+  assert.strictEqual(s.total, 0);
+  assert.strictEqual(s.count, 0);
+  assert.strictEqual(s.byPayer, null);
+});
+
+test('summarizeMonth — tháng không hợp lệ trả null', () => {
+  const { rows, table } = fixtureTable();
+  assert.strictEqual(summarizeMonth(rows, table, '12/2026'), null);
+  assert.strictEqual(summarizeMonth(rows, table, ''), null);
+  assert.strictEqual(summarizeMonth(rows, null, '2026-12'), null);
+});
+
+test('isValidMonth / parseDateParts / currentMonthVN', () => {
+  assert.ok(isValidMonth('2026-12'));
+  assert.ok(isValidMonth('2026-01'));
+  assert.ok(!isValidMonth('2026-13'));
+  assert.ok(!isValidMonth('2026-1'));
+  assert.ok(!isValidMonth(null));
+
+  assert.deepStrictEqual(parseDateParts('4/12/2026 15:34'), { d: 4, m: 12, y: 2026 });
+  assert.deepStrictEqual(parseDateParts('04/12/26'), { d: 4, m: 12, y: 2026 });
+  assert.strictEqual(parseDateParts('không phải ngày'), null);
+
+  assert.strictEqual(currentMonthVN('7/12/2026'), '2026-12');
+  assert.strictEqual(currentMonthVN('7/1/2026'), '2026-01');
+});

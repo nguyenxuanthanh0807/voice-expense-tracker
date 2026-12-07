@@ -56,6 +56,7 @@ Script ghi dữ liệu test vào tab `Bản sao của THÁNG 12`, kiểm tra r�
 | Tô màu, định dạng ngày | `src/format.js` |
 | Gọi Google API, cache metadata | `src/sheets-client.js` |
 | Token hoàn tác | `src/undo.js` |
+| Thống kê tháng (chỉ đọc) | `src/stats.js` + `public/js/stats.js` |
 | Đăng nhập, session, quyền | `src/auth.js` |
 | API endpoints | `src/routes/api.js` |
 | Trang dashboard | `src/routes/pages.js` |

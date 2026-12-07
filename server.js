@@ -50,6 +50,9 @@ const {
   isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet,
   formatVND, buildNoteText, buildRowValues, findRecentDuplicate, parseVNTime, parseMoneyCell
 } = require('./src/tables');
+const {
+  isValidMonth, parseDateParts, currentMonthVN, summarizeMonth
+} = require('./src/stats');
 
 // ---------- Middleware ----------
 app.set('view engine', 'ejs');
@@ -210,7 +213,11 @@ Object.assign(app, {
   isTableHeaderRow,
   signUndo,
   verifyUndo,
-  rowFingerprint
+  rowFingerprint,
+  isValidMonth,
+  parseDateParts,
+  currentMonthVN,
+  summarizeMonth
 });
 
 module.exports = app;

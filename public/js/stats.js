@@ -1,0 +1,224 @@
+// =====================================================
+// STATS (client) — trang thống kê tháng
+// Chỉ gọi API đọc (/api/sheets, /api/tables, /api/stats).
+// =====================================================
+(function () {
+  'use strict';
+
+  const fmt = new Intl.NumberFormat('vi-VN');
+  const money = (n) => fmt.format(Math.round(Number(n) || 0)) + ' đ';
+  const el = (id) => document.getElementById(id);
+
+  const state = { sheets: [], tables: [], chart: null, loadId: 0 };
+
+  function setStatus(msg, isError) {
+    const box = el('statusText');
+    box.textContent = msg || '';
+    box.classList.toggle('error', !!isError);
+  }
+
+  async function getJson(url) {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    let body = null;
+    try { body = await res.json(); } catch (e) { /* không phải JSON */ }
+    if (!res.ok) throw new Error((body && body.error) || ('HTTP ' + res.status));
+    return body;
+  }
+
+  function fillSelect(select, items, labelOf) {
+    select.innerHTML = '';
+    items.forEach((item) => {
+      const opt = document.createElement('option');
+      opt.value = String(item.value);
+      opt.textContent = labelOf(item);
+      select.appendChild(opt);
+    });
+  }
+
+  async function loadSheets() {
+    const data = await getJson('/api/sheets');
+    state.sheets = data.sheets || [];
+    fillSelect(el('sheetSelect'), state.sheets.map(s => ({ value: s.sheetId, title: s.title })),
+      s => s.title);
+    if (data.defaultSheetId != null && state.sheets.some(s => s.sheetId === data.defaultSheetId)) {
+      el('sheetSelect').value = String(data.defaultSheetId);
+    }
+  }
+
+  async function loadTables() {
+    const gid = el('sheetSelect').value;
+    if (!gid) return;
+    const data = await getJson('/api/tables?sheetId=' + encodeURIComponent(gid));
+    state.tables = data.tables || [];
+    fillSelect(el('tableSelect'), state.tables.map(t => ({ value: t.key, label: t.label })),
+      t => t.label);
+    el('tableSelect').disabled = state.tables.length === 0;
+  }
+
+  function clearSummary() {
+    ['statTotal', 'statCount', 'statAverage', 'statMax'].forEach(id => { el(id).textContent = '—'; });
+    el('topNotes').innerHTML = '';
+    el('notesEmpty').hidden = false;
+    el('payerCard').hidden = true;
+    el('chartEmpty').hidden = false;
+    el('chartEmpty').textContent = 'Chưa có khoản chi nào trong tháng này.';
+    el('dailyChart').style.display = 'none';
+    if (state.chart) { state.chart.destroy(); state.chart = null; }
+  }
+
+  async function loadStats() {
+    const gid = el('sheetSelect').value;
+    const tableKey = el('tableSelect').value;
+    const month = el('monthInput').value;
+    if (!gid) return;
+
+    if (state.tables.length === 0) {
+      clearSummary();
+      setStatus('Tab này không có bảng chi tiêu để thống kê.', true);
+      return;
+    }
+
+    const params = new URLSearchParams({ sheetId: gid });
+    if (tableKey) params.set('tableKey', tableKey);
+    if (month) params.set('month', month);
+
+    const id = ++state.loadId;
+    setStatus('Đang tải…', false);
+    try {
+      const data = await getJson('/api/stats?' + params.toString());
+      if (id !== state.loadId) return;          // bỏ kết quả của request cũ
+      render(data);
+    } catch (err) {
+      if (id !== state.loadId) return;
+      clearSummary();
+      setStatus(err.message || 'Không tải được thống kê.', true);
+    }
+  }
+
+  function render(data) {
+    el('statTotal').textContent = money(data.total);
+    el('statCount').textContent = fmt.format(data.count || 0) + ' khoản';
+    el('statAverage').textContent = money(data.average);
+    el('statMax').textContent = money(data.max);
+
+    el('chartTitle').textContent = 'Chi theo ngày — ' + data.monthLabel;
+    drawChart(data);
+    renderNotes(data.topNotes);
+    renderPayer(data.byPayer);
+
+    setStatus((data.label || '') + ' · ' + data.monthLabel, false);
+  }
+
+  function drawChart(data) {
+    const canvas = el('dailyChart');
+    const empty = el('chartEmpty');
+
+    if (state.chart) { state.chart.destroy(); state.chart = null; }
+
+    if (!data.total) {
+      canvas.style.display = 'none';
+      empty.hidden = false;
+      empty.textContent = 'Chưa có khoản chi nào trong tháng này.';
+      return;
+    }
+    if (typeof window.Chart !== 'function') {
+      canvas.style.display = 'none';
+      empty.hidden = false;
+      empty.textContent = 'Không tải được thư viện biểu đồ.';
+      return;
+    }
+
+    canvas.style.display = 'block';
+    empty.hidden = true;
+
+    state.chart = new window.Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: data.byDay.map(d => d.day),
+        datasets: [{
+          label: 'Chi (đ)',
+          data: data.byDay.map(d => d.total),
+          backgroundColor: '#667eea',
+          borderRadius: 4,
+          maxBarThickness: 18
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => money(ctx.raw) } }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } },
+          y: {
+            beginAtZero: true,
+            ticks: { callback: (v) => fmt.format(v) }
+          }
+        }
+      }
+    });
+  }
+
+  function renderNotes(list) {
+    const ul = el('topNotes');
+    ul.innerHTML = '';
+    if (!list || list.length === 0) {
+      el('notesEmpty').hidden = false;
+      return;
+    }
+    el('notesEmpty').hidden = true;
+    list.forEach((n) => {
+      const li = document.createElement('li');
+
+      const name = document.createElement('span');
+      name.className = 'note-name';
+      name.textContent = n.note;
+
+      const count = document.createElement('span');
+      count.className = 'note-count';
+      count.textContent = fmt.format(n.count) + ' lần';
+
+      const total = document.createElement('span');
+      total.className = 'note-money';
+      total.textContent = money(n.total);
+
+      li.appendChild(name);
+      li.appendChild(count);
+      li.appendChild(total);
+      ul.appendChild(li);
+    });
+  }
+
+  function renderPayer(payer) {
+    const card = el('payerCard');
+    if (!payer) { card.hidden = true; return; }
+    card.hidden = false;
+    el('payerAnh').textContent = money(payer.anh);
+    el('payerEm').textContent = money(payer.em);
+  }
+
+  async function init() {
+    try {
+      await loadSheets();
+      await loadTables();
+      await loadStats();
+    } catch (err) {
+      setStatus(err.message || 'Không tải được dữ liệu.', true);
+    }
+
+    el('sheetSelect').addEventListener('change', async () => {
+      try {
+        await loadTables();
+        await loadStats();
+      } catch (err) {
+        setStatus(err.message || 'Không tải được dữ liệu.', true);
+      }
+    });
+    el('tableSelect').addEventListener('change', loadStats);
+    el('monthInput').addEventListener('change', loadStats);
+  }
+
+  init();
+})();

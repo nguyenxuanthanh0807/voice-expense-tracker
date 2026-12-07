@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#667eea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Chi tiêu">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <title><%= title %> — Voice Expense Tracker</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #eef1f6; min-height: 100vh; color: #1f2430;
+    }
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white; padding: 16px 22px;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px;
+    }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .nav-btn {
+      color: #fff; text-decoration: none; font-size: 12px;
+      background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.45);
+      padding: 6px 10px; border-radius: 8px;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,.3); }
+
+    .user-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+      border: 2px solid rgba(255,255,255,.75); flex: none;
+    }
+    .avatar-text {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,.22); font-weight: 700;
+    }
+    .user-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .logout-btn {
+      background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.45);
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
+    }
+    .logout-btn:hover { background: rgba(255,255,255,.3); }
+
+    .main { max-width: 640px; margin: 0 auto; padding: 20px 20px 60px; }
+
+    .card {
+      background: white; border-radius: 16px; padding: 22px;
+      box-shadow: 0 4px 18px rgba(20,30,60,.07); margin-bottom: 18px;
+    }
+    .card h2 { font-size: 16px; margin-bottom: 14px; color: #2a2f3c; }
+
+    .field-label {
+      display: block; font-size: 12px; font-weight: 600; color: #6b7280;
+      margin-bottom: 6px; text-transform: uppercase; letter-spacing: .3px;
+    }
+    .tab-select, .month-input {
+      width: 100%; padding: 11px; border-radius: 10px;
+      border: 2px solid #e2e6ef; font-size: 14px; margin-bottom: 14px;
+      background: #fafbff; color: #333;
+    }
+    .tab-select:focus, .month-input:focus { outline: none; border-color: #667eea; }
+
+    .hint { font-size: 13px; color: #7a8194; min-height: 18px; }
+    .hint.error { color: #c0392b; }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 18px;
+    }
+    .stat {
+      background: white; border-radius: 14px; padding: 16px;
+      box-shadow: 0 4px 18px rgba(20,30,60,.07);
+    }
+    .stat span { display: block; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+    .stat strong { font-size: 20px; color: #2a2f3c; }
+
+    .chart-wrap { position: relative; height: 260px; }
+    .empty { font-size: 14px; color: #98a0b3; text-align: center; padding: 10px 0; }
+
+    .notes { list-style: none; }
+    .notes li {
+      display: flex; justify-content: space-between; gap: 12px;
+      padding: 9px 0; border-bottom: 1px dashed #e7ebf3; font-size: 14px;
+    }
+    .notes li:last-child { border-bottom: none; }
+    .notes .note-name { color: #2a2f3c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .notes .note-money { color: #4c5bd4; font-weight: 600; flex: none; }
+    .notes .note-count { color: #98a0b3; font-size: 12px; flex: none; }
+
+    .payer-row {
+      display: flex; justify-content: space-between; padding: 9px 0;
+      border-bottom: 1px dashed #e7ebf3; font-size: 14px;
+    }
+    .payer-row:last-child { border-bottom: none; }
+
+    .readonly { font-size: 12px; color: #7a8194; text-align: center; }
+
+    @media (max-width: 420px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .stat strong { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📊 Thống kê chi tiêu</h1>
+    <div class="header-actions">
+      <a class="nav-btn" href="/dashboard">🎤 Ghi chi tiêu</a>
+      <% if (user) { %>
+        <div class="user-chip">
+          <% if (user.picture) { %>
+            <img class="avatar" src="<%= user.picture %>" alt="">
+          <% } else { %>
+            <span class="avatar avatar-text"><%= String(user.name || user.email || '?').slice(0, 1).toUpperCase() %></span>
+          <% } %>
+          <span class="user-name" title="<%= user.email %>"><%= user.name || user.email %></span>
+          <button class="logout-btn" onclick="logout()">Đăng xuất</button>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="card">
+      <h2>Chọn tháng &amp; bảng</h2>
+
+      <label class="field-label" for="sheetSelect">📄 Sheet</label>
+      <select class="tab-select" id="sheetSelect"></select>
+
+      <label class="field-label" for="tableSelect">📋 Bảng dữ liệu</label>
+      <select class="tab-select" id="tableSelect"></select>
+
+      <label class="field-label" for="monthInput">🗓 Tháng</label>
+      <input class="month-input" id="monthInput" type="month" value="<%= defaultMonth %>">
+
+      <p class="hint" id="statusText">Đang tải…</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat"><span>Tổng chi</span><strong id="statTotal">—</strong></div>
+      <div class="stat"><span>Số khoản</span><strong id="statCount">—</strong></div>
+      <div class="stat"><span>Trung bình</span><strong id="statAverage">—</strong></div>
+      <div class="stat"><span>Lớn nhất</span><strong id="statMax">—</strong></div>
+    </div>
+
+    <div class="card">
+      <h2 id="chartTitle">Chi theo ngày</h2>
+      <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
+      <p class="empty" id="chartEmpty" hidden>Chưa có khoản chi nào trong tháng này.</p>
+    </div>
+
+    <div class="card">
+      <h2>Top nội dung chi nhiều nhất</h2>
+      <ul class="notes" id="topNotes"></ul>
+      <p class="empty" id="notesEmpty">Chưa có dữ liệu.</p>
+    </div>
+
+    <div class="card" id="payerCard" hidden>
+      <h2>Ai chi?</h2>
+      <div class="payer-row"><span>Anh</span><strong id="payerAnh">—</strong></div>
+      <div class="payer-row"><span>Em</span><strong id="payerEm">—</strong></div>
+    </div>
+
+    <p class="readonly">🔒 Trang này chỉ đọc dữ liệu — không ghi/xoá gì trong Google Sheet.</p>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+    async function logout() {
+      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+      location.href = '/';
+    }
+  </script>
+  <script src="/vendor/chart.umd.min.js"></script>
+  <script src="/js/stats.js"></script>
+</body>
+</html>

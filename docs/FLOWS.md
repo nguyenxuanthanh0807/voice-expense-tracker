@@ -87,3 +87,24 @@ src/routes/stt.js → src/stt.js
    │      nên giới hạn thật vẫn là quota của Cloudflare)
    └─ gọi Cloudflare Workers AI — Whisper (timeout 8s) → trả { transcript }
 ```
+
+## 5. Thống kê tháng (CHỈ ĐỌC)
+
+```
+GET /stats (trang)  →  GET /api/stats?sheetId&tableKey&month=YYYY-MM
+   ▼
+src/routes/api.js
+   ├─ đọc metadata + values của tab (readAllValues)
+   ├─ detectTables → chọn bảng (tableKey / bảng chi phí đầu tiên)
+   └─ src/stats.js summarizeMonth(rows, table, month)   ← hàm thuần
+        ├─ lọc dòng có ngày đúng tháng
+        ├─ tổng / số khoản / trung bình / lớn nhất
+        ├─ theo ngày (byDay), theo tuần (byWeek)
+        ├─ top 5 nội dung (topNotes)
+        └─ tách Anh/Em theo checkbox "Ai Chi" (byPayer)
+   ▼
+views/stats.ejs + public/js/stats.js + Chart.js tự host (/vendor/chart.umd.min.js)
+```
+
+**Không ghi gì vào Sheet.** Test route khẳng định `valueWrites` và `batchUpdate`
+đều rỗng sau khi gọi `/api/stats`.
