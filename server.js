@@ -24,6 +24,7 @@ const {
 } = require('./src/config');
 const { securityHeaders, isSameOrigin } = require('./src/security');
 const { wrapSheetsClient } = require('./src/retry');
+const { withLock } = require('./src/lock');
 
 // ---------- Môi trường + biến bắt buộc ----------
 // Môi trường thật (Vercel) BẮT BUỘC có secret — không dùng giá trị đoán được.
@@ -173,44 +174,65 @@ async function readAllValues(sheets, sheetTitle) {
 }
 
 
-/** Xoá màu highlight của các dòng trước đó trong bảng */
-async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0) {
+/**
+ * Xoá màu highlight của các dòng trước đó + (tuỳ chọn) tô vàng dòng mới.
+ * Gộp trong 1 batchUpdate để giảm số lời gọi API.
+ * @param {number|null} highlightRow0 0-based, dòng cần tô vàng
+ */
+async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, highlightRow0) {
   const startCol = table.startCol || 0;
   const colCount = (table.columnNames || []).length;
   if (!colCount) return 0;
 
   const from = table.headerRow + 1;                       // 0-based
   const to = Math.max(lastRow0 == null ? -1 : lastRow0, table.lastDataRow);
-  if (to < from) return 0;
-
-  const range = `'${sheetTitle}'!` +
-    `${colLetter(startCol + 1)}${from + 1}:${colLetter(startCol + colCount)}${to + 1}`;
-  const res = await sheets.spreadsheets.get({
-    spreadsheetId: SPREADSHEET_ID,
-    ranges: [range],
-    includeGridData: true,
-    fields: 'sheets(data(rowData(values(userEnteredFormat.backgroundColor))))'
-  });
-  const rowData = ((res.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
 
   const requests = [];
-  rowData.forEach((rd, i) => {
-    const vals = (rd && rd.values) || [];
-    const hit = vals.some(c => isHighlightColor(c && c.userEnteredFormat && c.userEnteredFormat.backgroundColor));
-    if (!hit) return;
-    const row0 = from + i;
+  if (to >= from) {
+    const range = `'${sheetTitle}'!` +
+      `${colLetter(startCol + 1)}${from + 1}:${colLetter(startCol + colCount)}${to + 1}`;
+    const res = await sheets.spreadsheets.get({
+      spreadsheetId: SPREADSHEET_ID,
+      ranges: [range],
+      includeGridData: true,
+      fields: 'sheets(data(rowData(values(userEnteredFormat.backgroundColor))))'
+    });
+    const rowData = ((res.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
+
+    rowData.forEach((rd, i) => {
+      const vals = (rd && rd.values) || [];
+      const hit = vals.some(c => isHighlightColor(c && c.userEnteredFormat && c.userEnteredFormat.backgroundColor));
+      if (!hit) return;
+      const row0 = from + i;
+      requests.push({
+        repeatCell: {
+          range: {
+            sheetId: gid,
+            startRowIndex: row0, endRowIndex: row0 + 1,
+            startColumnIndex: startCol, endColumnIndex: startCol + colCount
+          },
+          cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
+          fields: 'userEnteredFormat.backgroundColor'
+        }
+      });
+    });
+  }
+
+  // Tô vàng dòng vừa ghi trong cùng batch
+  if (highlightRow0 != null) {
     requests.push({
       repeatCell: {
         range: {
           sheetId: gid,
-          startRowIndex: row0, endRowIndex: row0 + 1,
+          startRowIndex: highlightRow0, endRowIndex: highlightRow0 + 1,
           startColumnIndex: startCol, endColumnIndex: startCol + colCount
         },
-        cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
+        cell: { userEnteredFormat: { backgroundColor: HIGHLIGHT_COLOR } },
         fields: 'userEnteredFormat.backgroundColor'
       }
     });
-  });
+  }
+
   if (requests.length === 0) return 0;
 
   await sheets.spreadsheets.batchUpdate({
@@ -218,30 +240,6 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0) 
     requestBody: { requests }
   });
   return requests.length;
-}
-
-/** Tô màu dòng vừa ghi */
-async function highlightRow(sheets, gid, table, row0) {
-  const startCol = table.startCol || 0;
-  const colCount = (table.columnNames || []).length;
-  if (!colCount) return;
-
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: {
-      requests: [{
-        repeatCell: {
-          range: {
-            sheetId: gid,
-            startRowIndex: row0, endRowIndex: row0 + 1,
-            startColumnIndex: startCol, endColumnIndex: startCol + colCount
-          },
-          cell: { userEnteredFormat: { backgroundColor: HIGHLIGHT_COLOR } },
-          fields: 'userEnteredFormat.backgroundColor'
-        }
-      }]
-    }
-  });
 }
 
 /**
@@ -434,6 +432,9 @@ async function copyRowFromAbove(sheets, sheetTitle, gid, table, rowIndex, writte
   src.forEach((v, c) => {
     const col = startCol + c;
     if (writtenCols.has(col)) return;
+    // Không copy checkbox "Ai Chi" / ô TRUE-FALSE: dòng mới sẽ bị tự phân loại Anh/Em
+    if (typeof v === 'boolean' || /^(true|false)$/i.test(String(v == null ? '' : v).trim())) return;
+    if (normalizeCell(table.columnNames[c]) === 'ai chi') return;
     if (String(v == null ? '' : v).trim() === '') return;
     requests.push({
       copyPaste: {
@@ -462,6 +463,29 @@ async function copyRowFromAbove(sheets, sheetTitle, gid, table, rowIndex, writte
 }
 
 // ---------- Ghi 1 dòng vào bảng: dòng trống đầu tiên, hoặc chèn dòng mới ----------
+
+/**
+ * Dòng `row0` còn trống ở các cột app sẽ ghi không?
+ * Đọc lại từ Sheet bằng FORMULA để:
+ *  - tránh 2 request song song cùng chọn 1 dòng (ghi đè nhau)
+ *  - KHÔNG ghi đè ô đang chứa công thức
+ */
+async function rowIsFreeForWrite(sheets, sheetTitle, table, row0, writtenCols) {
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `'${sheetTitle}'!${colLetter(startCol + 1)}${row0 + 1}:${colLetter(startCol + colCount)}${row0 + 1}`,
+    valueRenderOption: 'FORMULA'
+  });
+  const vals = (res.data.values || [[]])[0] || [];
+  for (const c of writtenCols) {
+    const v = String(vals[c - startCol] == null ? '' : vals[c - startCol]).trim();
+    if (v !== '') return false;
+  }
+  return true;
+}
+
 async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows) {
   const writtenCols = new Set();
   rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
@@ -479,7 +503,10 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
       if (isTotalRow(row)) break;
       const free = [...writtenCols].every(c =>
         String(row[c] == null ? '' : row[c]).trim() === '');
-      if (free) { targetRow = i; break; }
+      if (!free) continue;
+      // Đọc lại dòng đích ngay trước khi ghi (dữ liệu `rows` có thể đã cũ)
+      const stillFree = await rowIsFreeForWrite(sheets, sheetTitle, table, i, writtenCols);
+      if (stillFree) { targetRow = i; break; }
     }
   }
 
@@ -593,10 +620,9 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
     }
   }
 
-  // Tô vàng dòng vừa ghi, bỏ tô dòng của lần ghi trước
+  // Tô vàng dòng vừa ghi + bỏ tô dòng của lần ghi trước (1 batchUpdate)
   try {
-    await clearPreviousHighlight(sheets, sheetTitle, gid, table, targetRow);
-    await highlightRow(sheets, gid, table, targetRow);
+    await clearPreviousHighlight(sheets, sheetTitle, gid, table, targetRow, targetRow);
   } catch (e) {
     console.warn('Không tô được dòng mới:', e.message);
   }
@@ -1325,7 +1351,10 @@ app.post('/api/submit-expense', requireLogin, async (req, res) => {
       return res.status(400).json({ error: e.message });
     }
 
-    const result = await insertRowInTable(sheets, current.title, gid, table, rowValues, rows);
+    // Hai request cùng lúc vào cùng bảng sẽ chạy tuần tự; bên trong
+    // insertRowInTable còn đọc lại dòng đích trước khi ghi (chống ghi trùng).
+    const result = await withLock(`${gid}|${table.key}`, () =>
+      insertRowInTable(sheets, current.title, gid, table, rowValues, rows));
 
     await appendLog({
       user: req.user,
