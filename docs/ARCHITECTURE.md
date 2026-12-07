@@ -13,7 +13,7 @@ src/
   time.js                 # ngày giờ theo giờ VN (KHÔNG dùng new Date() trực tiếp)
   tables.js               # dò bảng trong Sheet + dựng dòng cần ghi (hàm thuần)
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
-  sheets-client.js        # Service Account, retry, cache metadata, đọc values
+  sheets-client.js        # Service Account, retry, cache metadata 10s + cache values 10s
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức
   format.js               # tô màu highlight, định dạng ngày
   undo.js                 # token hoàn tác (HMAC, 5 phút)
@@ -24,6 +24,7 @@ src/
   retry.js                # retry/backoff cho Google API (an toàn)
   lock.js                 # khoá theo bảng (chống ghi trùng)
   security.js             # header bảo mật, kiểm tra Origin
+  rate-limit.js           # giới hạn số lần gọi (in-memory, best-effort)
   routes/
     pages.js              # GET /, GET /dashboard
     auth.js               # /api/auth/*

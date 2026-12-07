@@ -73,7 +73,7 @@ const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
 
   const findTable = async (key) => {
     const fresh = await app.getSpreadsheetMeta(sheets, { fresh: true });
-    const rows = await app.readAllValues(sheets, TITLE);
+    const rows = await app.readAllValues(sheets, TITLE, { fresh: true });
     const tables = app.detectTables(rows, (fresh.find(m => m.sheetId === GID) || {}).tables || []);
     return tables.find(t => t.key === key);
   };

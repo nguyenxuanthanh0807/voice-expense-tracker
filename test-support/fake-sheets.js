@@ -323,6 +323,7 @@ const fakeSheetsClient = {
   getServiceAccountEmail: () => null,
   getSheetsClient: () => fakeClient,
   invalidateMetaCache() {},
+  invalidateValuesCache() {},
   async getSpreadsheetMeta() {
     return state.sheets.map(s => ({
       sheetId: s.sheetId,

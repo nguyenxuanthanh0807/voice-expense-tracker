@@ -108,7 +108,7 @@ async function clearTestRows(gid, title, marker) {
   const SID = process.env.SPREADSHEET_ID;
 
   const meta = await app.getSpreadsheetMeta(sheets, { fresh: true });
-  const rows = await app.readAllValues(sheets, title);
+  const rows = await app.readAllValues(sheets, title, { fresh: true });
   const tables = app.detectTables(rows, (meta.find(m => m.sheetId === gid) || {}).tables || []);
 
   const ranges = [];

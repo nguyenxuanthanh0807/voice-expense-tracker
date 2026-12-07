@@ -24,6 +24,7 @@ src/
   auth.js                 # session, đăng nhập Google, requireLogin
   stt.js                  # Cloudflare Whisper (STT) + giới hạn 30 lần/giờ
   retry.js  lock.js  security.js
+  rate-limit.js           # giới hạn số lần gọi (in-memory, best-effort)
   routes/                 # pages, auth, api, stt
 views/                    # EJS: welcome, dashboard, stats
 public/                   # parser.js, recognition.js, ui.js, sw.js, icons
@@ -115,6 +116,8 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409 (client xác nhận → gửi `force: true`).
 - Hoàn tác (cả mode `insert`) chỉ **xoá giá trị ô**, KHÔNG xoá dòng.
 - Trang `/stats` và `GET /api/stats` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
+- Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.
+- Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 
 ## Security Notes
 
