@@ -22,6 +22,24 @@ const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
 const {
   SPREADSHEET_ID, SHEET_GID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor
 } = require('./src/config');
+const { securityHeaders, isSameOrigin } = require('./src/security');
+
+// ---------- Môi trường + biến bắt buộc ----------
+// Môi trường thật (Vercel) BẮT BUỘC có secret — không dùng giá trị đoán được.
+// Local/dev: thiếu thì dùng giá trị tạm để chạy được.
+const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
+
+function requireEnv(name, hint) {
+  const v = String(process.env[name] || '').trim();
+  if (v) return v;
+  if (IS_PROD) {
+    throw new Error(
+      `Thiếu biến môi trường ${name}${hint ? ' (' + hint + ')' : ''}. ` +
+      'Set trong Vercel → Settings → Environment Variables rồi deploy lại.'
+    );
+  }
+  return '';
+}
 const {
   getTimeVN, getTodayVN, getYesterdayVN, getNowVN, getTimeWithSecondsVN, getTimestampVN,
   withTime, serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat
@@ -38,6 +56,13 @@ app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// ---------- Header bảo mật (CSP đang Report-Only, xem src/security.js) ----------
+app.use((req, res, next) => {
+  const h = securityHeaders(isHttps(req));
+  Object.keys(h).forEach(k => res.setHeader(k, h[k]));
+  next();
+});
 
 // ---------- Service Account ----------
 const SERVICE_ACCOUNT_JSON = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
@@ -578,7 +603,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
 }
 
 // ---------- Hoàn tác (undo) — token ký HMAC, hết hạn 5 phút ----------
-const UNDO_SECRET = process.env.UNDO_SECRET || `vet:${SPREADSHEET_ID}`;
+const UNDO_SECRET = requireEnv('UNDO_SECRET', 'chuỗi random dài') || `vet:${SPREADSHEET_ID}`;
 const UNDO_TTL_MS = 5 * 60 * 1000;
 
 /** Vân tay của 1 dòng để chắc chắn xoá đúng dòng app vừa ghi */
@@ -627,13 +652,13 @@ function lanAddresses() {
 }
 
 // ---------- Đăng nhập Google + phân quyền ----------
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
-const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'nguyenthuythanh9999@gmail.com').toLowerCase().trim();
+const GOOGLE_CLIENT_ID = requireEnv('GOOGLE_CLIENT_ID', 'đăng nhập Google');
+const OWNER_EMAIL = (requireEnv('OWNER_EMAIL', 'email admin') || 'nguyenthuythanh9999@gmail.com').toLowerCase().trim();
 // Cho phép nhiều email admin, cách nhau dấu phẩy
 const OWNER_EMAILS = OWNER_EMAIL.split(',').map(e => e.trim()).filter(Boolean);
 const SESSION_COOKIE = 'vet_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 ngày
-const SESSION_SECRET = process.env.SESSION_SECRET || `vet-session:${SPREADSHEET_ID}`;
+const SESSION_SECRET = requireEnv('SESSION_SECRET', 'chuỗi random dài') || `vet-session:${SPREADSHEET_ID}`;
 const USERS_SHEET = 'Người Dùng';
 const LOG_SHEET = 'NHẬT KÝ';
 const USERS_CACHE_MS = 60 * 1000;
@@ -951,6 +976,21 @@ function allowTranscribe(email) {
 function resetTranscribeLimit(email) {
   _transcribeLog.delete(normalizeEmail(email) || 'unknown');
 }
+
+// ---------- Chống CSRF: request ghi phải đến từ chính site ----------
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/')) return next();
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  const ok = isSameOrigin({
+    origin: req.get('origin'),
+    referer: req.get('referer'),
+    host: req.get('host')
+  });
+  if (!ok) {
+    return res.status(403).json({ error: 'Yêu cầu không đến từ app (Origin không hợp lệ).' });
+  }
+  next();
+});
 
 // ---------- Routes ----------
 
