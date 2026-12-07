@@ -246,6 +246,7 @@ CI chạy: `node --check` các file JS, validate `manifest.webmanifest` + `verce
 - `vercel.json` chỉ deploy `staging` + `master` (`git.deploymentEnabled`) → nhánh `feat/*`
   **không** tạo Preview. Cần test riêng một nhánh: tạm thêm `"feat/<ten>": true`, push,
   test xong đổi lại.
+  Lưu ý minimatch: `*` **không** khớp dấu `/`, nên dùng `"**": false` cho nhánh kiểu `feat/x`.
 - Repo từng nối **2 project Vercel** (`voice-expense-tracker` và `voice-expense-tracker-5ywf`),
   mỗi push tạo 2 deployment. Project `-5ywf` đã được **disconnect** để giảm 50%.
 - Vượt 100 deployment/ngày → chờ 24 giờ; hết build-phút → chờ chu kỳ.
