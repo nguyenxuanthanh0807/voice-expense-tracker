@@ -19,7 +19,7 @@ src/
   users.js                # tab "Người Dùng"
   log.js                  # tab "NHẬT KÝ"
   auth.js                 # session cookie, đăng nhập Google, requireLogin
-  stt.js                  # FPT.AI Speech-to-Text + giới hạn 30 lần/giờ
+  stt.js                  # Cloudflare Whisper (STT) + giới hạn 30 lần/giờ
   retry.js                # retry/backoff cho Google API (an toàn)
   lock.js                 # khoá theo bảng (chống ghi trùng)
   security.js             # header bảo mật, kiểm tra Origin

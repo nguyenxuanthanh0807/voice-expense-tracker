@@ -80,7 +80,10 @@ nếu không nút đăng nhập Google sẽ không hiện.
 Trình duyệt ghi âm (MediaRecorder) → POST /api/transcribe (audio)
    ▼
 src/routes/stt.js → src/stt.js
-   ├─ chưa cấu hình FPT_STT_API_KEY → 501 (client tự fallback Web Speech)
-   ├─ giới hạn 30 lần/giờ/người (in-memory)
-   └─ gọi FPT.AI (timeout 8s) → trả { transcript }
+   ├─ thiếu CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN → 501
+   │     (client tự fallback Web Speech của trình duyệt)
+   ├─ giới hạn 30 lần/giờ/người — BEST-EFFORT theo từng instance
+   │     (Map in-memory, tối đa MAX_TRACKED_USERS email; Vercel nhiều instance
+   │      nên giới hạn thật vẫn là quota của Cloudflare)
+   └─ gọi Cloudflare Workers AI — Whisper (timeout 8s) → trả { transcript }
 ```

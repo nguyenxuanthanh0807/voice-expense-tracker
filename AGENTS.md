@@ -21,7 +21,7 @@ src/
   undo.js                 # token hoàn tác (HMAC, 5 phút)
   users.js  log.js        # tab "Người Dùng" / "NHẬT KÝ"
   auth.js                 # session, đăng nhập Google, requireLogin
-  stt.js                  # FPT.AI Speech-to-Text + giới hạn
+  stt.js                  # Cloudflare Whisper (STT) + giới hạn 30 lần/giờ
   retry.js  lock.js  security.js
   routes/                 # pages, auth, api, stt
 views/                    # EJS: welcome, dashboard
@@ -93,4 +93,6 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Bắt buộc env khi chạy thật: `SESSION_SECRET`, `UNDO_SECRET`, `OWNER_EMAIL`, `GOOGLE_CLIENT_ID`,
   `SPREADSHEET_ID`, `SHEET_GID`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Thiếu → app từ chối khởi động.
 - CSP đang chặn thật (`src/security.js`); cần thêm nguồn ngoài thì sửa đúng directive.
+- STT phía server là **tuỳ chọn**: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`.
+  Thiếu → `/api/transcribe` trả 501, client dùng Web Speech.
 - Không commit PII / token / key vào repo.
