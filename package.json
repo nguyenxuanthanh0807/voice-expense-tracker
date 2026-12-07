@@ -12,6 +12,7 @@
     "format-dates": "node scripts/format-dates.js",
     "date-column-text": "node scripts/date-column-to-text.js",
     "fix-black-rows": "node scripts/fix-black-rows.js",
+    "audit-formulas": "node scripts/audit-formulas.js",
     "icons": "node scripts/make-icons.js"
   },
   "dependencies": {
