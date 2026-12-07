@@ -23,6 +23,7 @@ const {
   SPREADSHEET_ID, SHEET_GID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor
 } = require('./src/config');
 const { securityHeaders, isSameOrigin } = require('./src/security');
+const { wrapSheetsClient } = require('./src/retry');
 
 // ---------- Môi trường + biến bắt buộc ----------
 // Môi trường thật (Vercel) BẮT BUỘC có secret — không dùng giá trị đoán được.
@@ -99,7 +100,8 @@ function getSheetsClient() {
   const credentials = loadServiceAccount();
   if (!credentials) throw new Error(NO_CREDENTIALS_MSG);
   const auth = new google.auth.GoogleAuth({ credentials, scopes: SCOPES });
-  _sheetsClient = google.sheets({ version: 'v4', auth });
+  // Bọc retry: chỉ thử lại thao tác an toàn (xem src/retry.js)
+  _sheetsClient = wrapSheetsClient(google.sheets({ version: 'v4', auth }));
   return _sheetsClient;
 }
 
@@ -114,22 +116,36 @@ function getServiceAccountEmail() {
 
 // ---------- Metadata: các tab + các Table trong doc ----------
 const META_FIELDS =
-  'sheets(properties(sheetId,title,index),' +
+  'sheets(properties(sheetId,title,index,gridProperties(rowCount)),' +
   'protectedRanges(range),' +
   'tables(name,tableId,range,columnProperties(columnIndex,columnName,columnType,dataValidationRule)))';
 
-async function getSpreadsheetMeta(sheets) {
+// Cache metadata 10 giây: mỗi lần ghi đang gọi get 1 lần không cần thiết
+const META_TTL_MS = 10 * 1000;
+let _metaCache = null;   // { at, data }
+
+function invalidateMetaCache() {
+  _metaCache = null;
+}
+
+async function getSpreadsheetMeta(sheets, opts = {}) {
+  if (!opts.fresh && _metaCache && Date.now() - _metaCache.at < META_TTL_MS) {
+    return _metaCache.data;
+  }
   const res = await sheets.spreadsheets.get({
     spreadsheetId: SPREADSHEET_ID,
     fields: META_FIELDS
   });
-  return (res.data.sheets || []).map(sh => ({
+  const data = (res.data.sheets || []).map(sh => ({
     sheetId: sh.properties.sheetId,
     title: sh.properties.title,
     index: sh.properties.index,
+    rowCount: (sh.properties.gridProperties && sh.properties.gridProperties.rowCount) || 0,
     protectedRanges: sh.protectedRanges || [],
     tables: sh.tables || []
   }));
+  _metaCache = { at: Date.now(), data };
+  return data;
 }
 
 async function listSheets(sheets) {
@@ -323,6 +339,7 @@ async function ensureDateTimeColumn(sheets, gid, table) {
       }]
     }
   });
+  invalidateMetaCache();
   return true;
 }
 
@@ -797,6 +814,7 @@ async function ensureUsersSheet(sheets) {
     spreadsheetId: SPREADSHEET_ID,
     requestBody: { requests: [{ addSheet: { properties: { title: USERS_SHEET } } }] }
   });
+  invalidateMetaCache();
   await sheets.spreadsheets.values.update({
     spreadsheetId: SPREADSHEET_ID,
     range: `'${USERS_SHEET}'!A1:E1`,
@@ -858,6 +876,7 @@ async function ensureLogSheet(sheets) {
     spreadsheetId: SPREADSHEET_ID,
     requestBody: { requests: [{ addSheet: { properties: { title: LOG_SHEET } } }] }
   });
+  invalidateMetaCache();
   await sheets.spreadsheets.values.update({
     spreadsheetId: SPREADSHEET_ID,
     range: `'${LOG_SHEET}'!A1:K1`,
