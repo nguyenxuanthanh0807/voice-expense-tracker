@@ -1,0 +1,137 @@
+// =====================================================
+// SHEETS-CLIENT — kết nối Google Sheets + đọc metadata/values
+//
+// Tất cả lời gọi Google API đều đi qua đây:
+//  - Service Account (file credentials.json hoặc env GOOGLE_SERVICE_ACCOUNT_JSON)
+//  - Bọc retry an toàn (src/retry.js)
+//  - Cache metadata 10 giây
+// =====================================================
+
+const path = require('path');
+const fs = require('fs');
+const { google } = require('googleapis');
+
+const { SPREADSHEET_ID, SHEET_GID } = require('./config');
+const { wrapSheetsClient } = require('./retry');
+
+const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
+
+// ---------- Service Account ----------
+const SERVICE_ACCOUNT_JSON = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+const SERVICE_ACCOUNT_FILE = process.env.GOOGLE_APPLICATION_CREDENTIALS
+  || path.join(__dirname, '..', 'credentials.json');
+
+function loadServiceAccount() {
+  if (SERVICE_ACCOUNT_JSON && SERVICE_ACCOUNT_JSON.trim()) {
+    try {
+      return JSON.parse(SERVICE_ACCOUNT_JSON);
+    } catch (e) {
+      throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON không phải JSON hợp lệ: ' + e.message);
+    }
+  }
+  if (fs.existsSync(SERVICE_ACCOUNT_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(SERVICE_ACCOUNT_FILE, 'utf8'));
+    } catch (e) {
+      throw new Error('Không đọc được file credentials (' + SERVICE_ACCOUNT_FILE + '): ' + e.message);
+    }
+  }
+  return null;
+}
+
+const NO_CREDENTIALS_MSG =
+  'Chưa cấu hình Service Account. Đặt file credentials.json vào thư mục project ' +
+  '(hoặc set biến môi trường GOOGLE_SERVICE_ACCOUNT_JSON) rồi khởi động lại. ' +
+  'Xem hướng dẫn: SERVICE-ACCOUNT-SETUP.md';
+
+let _sheetsClient = null;
+
+function getSheetsClient() {
+  if (_sheetsClient) return _sheetsClient;
+  const credentials = loadServiceAccount();
+  if (!credentials) throw new Error(NO_CREDENTIALS_MSG);
+  const auth = new google.auth.GoogleAuth({ credentials, scopes: SCOPES });
+  // Bọc retry: chỉ thử lại thao tác an toàn (xem src/retry.js)
+  _sheetsClient = wrapSheetsClient(google.sheets({ version: 'v4', auth }));
+  return _sheetsClient;
+}
+
+function getServiceAccountEmail() {
+  try {
+    const c = loadServiceAccount();
+    return c && c.client_email ? c.client_email : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// ---------- Metadata: các tab + các Table trong doc ----------
+const META_FIELDS =
+  'sheets(properties(sheetId,title,index,gridProperties(rowCount)),' +
+  'protectedRanges(range),' +
+  'tables(name,tableId,range,columnProperties(columnIndex,columnName,columnType,dataValidationRule)))';
+
+// Cache metadata 10 giây: mỗi lần ghi đang gọi get 1 lần không cần thiết
+const META_TTL_MS = 10 * 1000;
+let _metaCache = null;   // { at, data }
+
+function invalidateMetaCache() {
+  _metaCache = null;
+}
+
+async function getSpreadsheetMeta(sheets, opts = {}) {
+  if (!opts.fresh && _metaCache && Date.now() - _metaCache.at < META_TTL_MS) {
+    return _metaCache.data;
+  }
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId: SPREADSHEET_ID,
+    fields: META_FIELDS
+  });
+  const data = (res.data.sheets || []).map(sh => ({
+    sheetId: sh.properties.sheetId,
+    title: sh.properties.title,
+    index: sh.properties.index,
+    rowCount: (sh.properties.gridProperties && sh.properties.gridProperties.rowCount) || 0,
+    protectedRanges: sh.protectedRanges || [],
+    tables: sh.tables || []
+  }));
+  _metaCache = { at: Date.now(), data };
+  return data;
+}
+
+async function listSheets(sheets) {
+  const meta = await getSpreadsheetMeta(sheets);
+  return meta.map(m => ({ sheetId: m.sheetId, title: m.title, index: m.index }));
+}
+
+async function resolveSheetTitle(sheets, gid) {
+  const meta = await getSpreadsheetMeta(sheets);
+  const targetGid = Number.isFinite(Number(gid)) ? Number(gid) : SHEET_GID;
+  const match = meta.find(m => m.sheetId === targetGid);
+  if (match) return match.title;
+  if (meta.length > 0) return meta[0].title;
+  throw new Error('Không tìm thấy sheet nào trong spreadsheet');
+}
+
+// ---------- Đọc values ----------
+async function readAllValues(sheets, sheetTitle) {
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    // A1:J = toàn bộ cột A–J (không giới hạn số dòng)
+    range: `'${sheetTitle}'!A1:J`
+  });
+  return res.data.values || [];
+}
+
+module.exports = {
+  SCOPES,
+  loadServiceAccount,
+  getSheetsClient,
+  getServiceAccountEmail,
+  META_FIELDS,
+  invalidateMetaCache,
+  getSpreadsheetMeta,
+  listSheets,
+  resolveSheetTitle,
+  readAllValues
+};
