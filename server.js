@@ -35,7 +35,7 @@ const {
   verifyGoogleCredential, authContext, authRequired, requireLogin
 } = require('./src/auth');
 const {
-  allowTranscribe, resetTranscribeLimit, TRANSCRIBE_LIMIT
+  allowTranscribe, resetTranscribeLimit, TRANSCRIBE_LIMIT, sttErrorMessage, STT_ENABLED
 } = require('./src/stt');
 
 // ---------- Thời gian + bảng + tiện ích ----------
@@ -190,6 +190,8 @@ Object.assign(app, {
   allowTranscribe,
   resetTranscribeLimit,
   TRANSCRIBE_LIMIT,
+  sttErrorMessage,
+  STT_ENABLED,
   isDateCell,
   isAmountCell,
   isHeaderRemnant,

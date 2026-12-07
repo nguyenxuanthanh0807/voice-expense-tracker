@@ -13,7 +13,7 @@ let errorStreak = 0;
 let restartTimer = null;
 const MAX_ERROR_STREAK = 3;
 
-// ---- STT phía server (FPT.AI) ----
+// ---- STT phía server (Cloudflare Whisper) ----
 let serverSttEnabled = false;
 let serverSttBroken = false;
 let serverSttActive = false;
@@ -256,7 +256,7 @@ function stopRecordingUI() {
   }
 }
 
-// ================== STT phía server (FPT.AI) ==================
+// ================== STT phía server (Cloudflare Whisper) ==================
 
 function resetMicButton() {
   isRecording = false;
@@ -289,7 +289,7 @@ async function startServerRecording() {
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
   } catch (e) {
-    setStatus('❌ Không cấp được quyền micro. Kiểm tra quyền trình duyệt, hoặc gõ tay bên dưới.');
+    setStatus('❌ ' + micErrorMessage(e) + ' Hoặc dùng ô "⌨️ Gõ câu nói" bên dưới.');
     focusManualInput();
     return;
   }
@@ -374,10 +374,43 @@ async function onServerRecordingStop() {
     setStatus('Đã ghi xong. Kiểm tra rồi bấm "Ghi vào Google Sheet".');
   } catch (e) {
     serverSttBroken = true;
-    setStatus('❌ ' + e.message + ' — tạm chuyển về nhận diện cơ bản, bấm mic để thử lại.');
+    setStatus('❌ ' + sttClientError(e) + ' Tạm chuyển về nhận diện cơ bản, bấm mic để thử lại.');
   } finally {
     transcribing = false;
   }
+}
+
+/** Lỗi micro (DOMException) → câu tiếng Việt */
+function micErrorMessage(e) {
+  const name = (e && e.name) || '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Bạn chưa cho phép dùng micro. Vào Cài đặt trình duyệt → cấp quyền Micro rồi thử lại.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Không tìm thấy micro trên máy.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'Micro đang bị ứng dụng khác sử dụng. Tắt ứng dụng đó rồi thử lại.';
+  }
+  if (name === 'OverconstrainedError') {
+    return 'Micro không hỗ trợ cấu hình thu âm này.';
+  }
+  if (name === 'AbortError') {
+    return 'Không mở được micro, thử lại nhé.';
+  }
+  return 'Không mở được micro. Kiểm tra quyền micro của trình duyệt.';
+}
+
+/** Lỗi khi gọi API nhận diện → câu tiếng Việt */
+function sttClientError(e) {
+  const m = String((e && e.message) || '');
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) {
+    return 'Mất kết nối mạng, kiểm tra rồi thử lại.';
+  }
+  if (/quá chậm|timeout|abort/i.test(m)) {
+    return 'Dịch vụ nhận diện phản hồi chậm, thử lại nhé.';
+  }
+  return m || 'Không nhận diện được giọng nói, thử lại nhé.';
 }
 
 /** Chuyển blob âm thanh (webm/mp4) thành WAV 16-bit mono 16kHz */

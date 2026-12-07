@@ -30,3 +30,26 @@ test('allowTranscribe — không phân biệt hoa thường email', () => {
   resetTranscribeLimit('RL@Gmail.COM');
   assert.ok(allowTranscribe('rl@gmail.com'));
 });
+
+test('sttErrorMessage — dịch lỗi sang tiếng Việt', () => {
+  const { sttErrorMessage } = app;
+
+  const e401 = new Error('Authentication error');
+  e401.status = 401;
+  assert.match(sttErrorMessage(e401), /API token không hợp lệ/);
+
+  const e429 = new Error('rate limit');
+  e429.status = 429;
+  assert.match(sttErrorMessage(e429), /quá tải/);
+
+  const eTimeout = new Error('The operation was aborted');
+  eTimeout.status = 504;
+  assert.match(sttErrorMessage(eTimeout), /phản hồi chậm/);
+
+  assert.match(sttErrorMessage(new Error('fetch failed')), /Không kết nối được/);
+  assert.match(sttErrorMessage(new Error('No speech detected')), /Không nghe thấy giọng nói/);
+  assert.match(sttErrorMessage(new Error('lỗi lạ')), /Không nhận diện được/);
+  assert.match(sttErrorMessage(null), /Không nhận diện được/);
+  // không lộ message tiếng Anh gốc
+  assert.ok(!/Authentication|rate limit|fetch failed/i.test(sttErrorMessage(e401)));
+});
