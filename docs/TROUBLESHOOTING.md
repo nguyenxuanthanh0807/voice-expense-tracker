@@ -18,6 +18,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Vừa ghi xong nhưng danh sách chưa cập nhật** | Cache values 10 giây (`src/sheets-client.js`) | Ghi/hoàn tác tự xoá cache; chờ ~10s hoặc tải lại trang |
 | **429 quota** khi chạy test | Google giới hạn lượt đọc/phút | Chờ ~1 phút; `src/retry.js` tự thử lại 3 lần |
 | **Nhận diện giọng nói phía server không chạy** | Thiếu `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` → `/api/transcribe` trả 501 | Thêm 2 biến môi trường rồi restart; client tự fallback Web Speech |
+| **Nói tiếng Việt nhưng ra tiếng Hàn/Nhật/Trung** | Model STT cũ (`@cf/openai/whisper`) tự đoán ngôn ngữ | Dùng `STT_MODEL=@cf/openai/whisper-large-v3-turbo` + `STT_LANGUAGE=vi` (mặc định mới), redeploy |
 | **`#REF!` sau khi xoá dòng** | Xoá dòng làm công thức tham chiếu mất | Không xoá dòng; sửa công thức hoặc khôi phục từ bản sao |
 | **Dòng tổng bị nhân đôi** | Chèn dòng ngay dưới dòng tổng, copy công thức dòng tổng | Xoá dòng trùng; kiểm tra `insertRowInTable` (`src/writer.js`) |
 | **Hoàn tác báo "dòng đã thay đổi"** | Dòng bị sửa/dịch sau khi ghi | Xoá tay trong Sheet; token chỉ sống 5 phút |

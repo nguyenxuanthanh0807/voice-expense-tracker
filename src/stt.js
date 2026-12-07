@@ -6,12 +6,18 @@ const { normalizeEmail } = require('./users');
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || '';
 const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || '';
-const STT_MODEL = process.env.STT_MODEL || '@cf/openai/whisper';
+// Model mặc định có tham số `language` → buộc tiếng Việt.
+// Model cũ (@cf/openai/whisper) tự đoán ngôn ngữ; clip ngắn dễ ra tiếng Hàn/Nhật.
+const DEFAULT_STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
+const STT_MODEL = process.env.STT_MODEL || DEFAULT_STT_MODEL;
+const STT_LANGUAGE = process.env.STT_LANGUAGE || 'vi';
 const STT_ENABLED = !!(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
 
 const TRANSCRIBE_LIMIT = 30;                       // lần/giờ/người
 const TRANSCRIBE_WINDOW_MS = 60 * 60 * 1000;
-const TRANSCRIBE_TIMEOUT_MS = 8000;
+const TRANSCRIBE_TIMEOUT_MS = 12 * 1000;           // turbo chậm hơn model cũ một chút
+const STT_INITIAL_PROMPT =
+  'Chi tiêu tiếng Việt: mì cay, cơm tấm, xăng, cà phê, trà sữa, đi chợ, tiền nhà, gửi xe.';
 // Giới hạn số email được theo dõi: tránh Map phình vô hạn nếu có nhiều tài khoản.
 // Lưu ý: đây là giới hạn BEST-EFFORT theo từng instance (Vercel chạy nhiều instance);
 // lớp bảo vệ thật vẫn là quota của nhà cung cấp STT.
@@ -88,19 +94,55 @@ function sttErrorMessage(err) {
   return 'Không nhận diện được giọng nói, thử lại nhé.';
 }
 
+/** Model có hỗ trợ tham số `language`? (whisper-large-v3-turbo) */
+function supportsLanguage(model) {
+  return /whisper-large|large-v3|turbo/i.test(String(model || ''));
+}
+
+/**
+ * Dựng request gửi Cloudflare (hàm thuần, test được):
+ *  - turbo: JSON + base64 + language "vi" (ép ngôn ngữ, tránh nhận nhầm tiếng Hàn)
+ *  - legacy @cf/openai/whisper: binary (model không có tham số language)
+ */
+function buildSttRequest(model, audioBuffer, opts = {}) {
+  const language = opts.language || STT_LANGUAGE;
+  const prompt = opts.prompt == null ? STT_INITIAL_PROMPT : opts.prompt;
+
+  if (supportsLanguage(model)) {
+    return {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audio: Buffer.from(audioBuffer).toString('base64'),
+        language,
+        task: 'transcribe',
+        vad_filter: true,
+        condition_on_previous_text: false,
+        initial_prompt: prompt
+      })
+    };
+  }
+
+  return {
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: audioBuffer
+  };
+}
+
 /**
  * Gửi audio (WAV) tới Cloudflare Workers AI — Whisper.
  * @returns {Promise<string>} transcript
  */
 async function transcribeAudio(audioBuffer, signal) {
   const url = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/${STT_MODEL}`;
+  const req = buildSttRequest(STT_MODEL, audioBuffer);
+
   const r = await fetch(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${CLOUDFLARE_API_TOKEN}`,
-      'Content-Type': 'application/octet-stream'
+      ...req.headers
     },
-    body: audioBuffer,
+    body: req.body,
     signal
   });
   const j = await r.json().catch(() => ({}));
@@ -116,7 +158,9 @@ async function transcribeAudio(audioBuffer, signal) {
 
 module.exports = {
   CLOUDFLARE_ACCOUNT_ID, STT_MODEL, STT_ENABLED,
+  DEFAULT_STT_MODEL, STT_LANGUAGE,
   TRANSCRIBE_LIMIT, TRANSCRIBE_WINDOW_MS, TRANSCRIBE_TIMEOUT_MS,
   MAX_TRACKED_USERS, sweepTranscribeLog, transcribeLogSize,
+  supportsLanguage, buildSttRequest,
   allowTranscribe, resetTranscribeLimit, sttErrorMessage, transcribeAudio
 };

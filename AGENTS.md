@@ -22,7 +22,7 @@ src/
   undo.js                 # token hoàn tác (HMAC, 5 phút)
   users.js  log.js        # tab "Người Dùng" / "NHẬT KÝ"
   auth.js                 # session, đăng nhập Google, requireLogin
-  stt.js                  # Cloudflare Whisper (STT) + giới hạn 30 lần/giờ
+  stt.js                  # Cloudflare Whisper turbo (language vi) + giới hạn 30 lần/giờ
   retry.js  lock.js  security.js
   rate-limit.js           # giới hạn số lần gọi (in-memory, best-effort)
   routes/                 # pages, auth, api, stt
