@@ -32,6 +32,20 @@ test('allowTranscribe — không phân biệt hoa thường email', () => {
   assert.ok(allowTranscribe('rl@gmail.com'));
 });
 
+test('allowTranscribe — bộ nhớ theo dõi có giới hạn (không phình vô hạn)', () => {
+  const { MAX_TRACKED_USERS, transcribeLogSize } = app;
+  for (let i = 0; i < MAX_TRACKED_USERS + 20; i++) allowTranscribe(`u${i}@test.local`);
+  assert.ok(transcribeLogSize() <= MAX_TRACKED_USERS);
+  assert.ok(allowTranscribe('nguoi-moi@test.local'), 'người mới vẫn dùng được sau khi dọn');
+});
+
+test('sweepTranscribeLog — dọn sạch key đã hết hạn', () => {
+  const { sweepTranscribeLog, transcribeLogSize } = app;
+  // Ở thời điểm 2 giờ sau, mọi mốc cũ đều ra khỏi cửa sổ 1 giờ
+  sweepTranscribeLog(Date.now() + 2 * 60 * 60 * 1000);
+  assert.strictEqual(transcribeLogSize(), 0);
+});
+
 test('sttErrorMessage — dịch lỗi sang tiếng Việt', () => {
   const { sttErrorMessage } = app;
 

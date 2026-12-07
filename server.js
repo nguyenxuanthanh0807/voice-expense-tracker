@@ -35,7 +35,8 @@ const {
   verifyGoogleCredential, authContext, authRequired, requireLogin
 } = require('./src/auth');
 const {
-  allowTranscribe, resetTranscribeLimit, TRANSCRIBE_LIMIT, sttErrorMessage, STT_ENABLED
+  allowTranscribe, resetTranscribeLimit, TRANSCRIBE_LIMIT, sttErrorMessage, STT_ENABLED,
+  MAX_TRACKED_USERS, sweepTranscribeLog, transcribeLogSize
 } = require('./src/stt');
 
 // ---------- Thời gian + bảng + tiện ích ----------
@@ -197,6 +198,9 @@ Object.assign(app, {
   allowTranscribe,
   resetTranscribeLimit,
   TRANSCRIBE_LIMIT,
+  MAX_TRACKED_USERS,
+  sweepTranscribeLog,
+  transcribeLogSize,
   sttErrorMessage,
   STT_ENABLED,
   isDateCell,

@@ -12,7 +12,26 @@ const STT_ENABLED = !!(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
 const TRANSCRIBE_LIMIT = 30;                       // lần/giờ/người
 const TRANSCRIBE_WINDOW_MS = 60 * 60 * 1000;
 const TRANSCRIBE_TIMEOUT_MS = 8000;
+// Giới hạn số email được theo dõi: tránh Map phình vô hạn nếu có nhiều tài khoản.
+// Lưu ý: đây là giới hạn BEST-EFFORT theo từng instance (Vercel chạy nhiều instance);
+// lớp bảo vệ thật vẫn là quota của nhà cung cấp STT.
+const MAX_TRACKED_USERS = 1000;
 const _transcribeLog = new Map();
+
+/** Xoá các mốc thời gian đã ra khỏi cửa sổ 1 giờ (key hết hạn thì bỏ luôn) */
+function sweepTranscribeLog(now) {
+  const t = now || Date.now();
+  for (const [key, arr] of _transcribeLog) {
+    const alive = arr.filter(ts => t - ts < TRANSCRIBE_WINDOW_MS);
+    if (alive.length === 0) _transcribeLog.delete(key);
+    else _transcribeLog.set(key, alive);
+  }
+}
+
+/** Số email đang được theo dõi (dùng cho test/giám sát) */
+function transcribeLogSize() {
+  return _transcribeLog.size;
+}
 
 function allowTranscribe(email) {
   const key = normalizeEmail(email) || 'unknown';
@@ -24,6 +43,17 @@ function allowTranscribe(email) {
   }
   arr.push(now);
   _transcribeLog.set(key, arr);
+
+  // Vượt giới hạn bộ nhớ → dọn key hết hạn, rồi bỏ key cũ nhất (giữ key hiện tại)
+  if (_transcribeLog.size > MAX_TRACKED_USERS) {
+    sweepTranscribeLog(now);
+    if (_transcribeLog.size > MAX_TRACKED_USERS) {
+      for (const k of [..._transcribeLog.keys()]) {
+        if (_transcribeLog.size <= MAX_TRACKED_USERS) break;
+        if (k !== key) _transcribeLog.delete(k);
+      }
+    }
+  }
   return true;
 }
 
@@ -87,5 +117,6 @@ async function transcribeAudio(audioBuffer, signal) {
 module.exports = {
   CLOUDFLARE_ACCOUNT_ID, STT_MODEL, STT_ENABLED,
   TRANSCRIBE_LIMIT, TRANSCRIBE_WINDOW_MS, TRANSCRIBE_TIMEOUT_MS,
+  MAX_TRACKED_USERS, sweepTranscribeLog, transcribeLogSize,
   allowTranscribe, resetTranscribeLimit, sttErrorMessage, transcribeAudio
 };
