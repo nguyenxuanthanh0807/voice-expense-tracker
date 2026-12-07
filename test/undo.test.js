@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
+require('../test-support/env');
 const app = require('../server.js');
 
 const { signUndo, verifyUndo, rowFingerprint } = app;

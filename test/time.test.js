@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
+require('../test-support/env');
 
 // Module tách riêng phải require được độc lập (không cần nạp cả server)
 const config = require('../src/config');

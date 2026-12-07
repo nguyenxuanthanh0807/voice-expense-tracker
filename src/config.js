@@ -4,7 +4,6 @@
 // =====================================================
 
 const SPREADSHEET_ID = process.env.SPREADSHEET_ID;
-const SHEET_GID = parseInt(process.env.SHEET_GID || '1194278633', 10);
 const TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
 
 // ---------- Môi trường + biến bắt buộc ----------
@@ -22,6 +21,19 @@ function requireEnv(name, hint) {
     );
   }
   return '';
+}
+
+/**
+ * gid tab dữ liệu — BẮT BUỘC.
+ * Không có default: thiếu biến mà lặng lẽ dùng gid tab production sẽ khiến
+ * Preview/staging ghi nhầm vào dữ liệu thật.
+ */
+const SHEET_GID = parseInt(requireEnv('SHEET_GID', 'gid tab dữ liệu'), 10);
+if (!Number.isInteger(SHEET_GID) || SHEET_GID <= 0) {
+  throw new Error(
+    'SHEET_GID phải là gid số của tab dữ liệu (lấy từ URL: .../edit#gid=XXXX). ' +
+    'Xem .env.example.'
+  );
 }
 
 // Email admin (nhiều email cách nhau dấu phẩy)

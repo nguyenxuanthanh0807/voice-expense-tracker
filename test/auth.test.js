@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 // Đặt secret cố định trước khi nạp server (module đọc env lúc require)
+require('../test-support/env');
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret-1234567890';
 
 const app = require('../server.js');
