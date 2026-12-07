@@ -7,6 +7,31 @@ const SPREADSHEET_ID = process.env.SPREADSHEET_ID;
 const SHEET_GID = parseInt(process.env.SHEET_GID || '1194278633', 10);
 const TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
 
+// ---------- Môi trường + biến bắt buộc ----------
+// Môi trường thật (Vercel) BẮT BUỘC có secret — không dùng giá trị đoán được.
+// Local/dev: thiếu thì dùng giá trị tạm để chạy được.
+const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
+
+function requireEnv(name, hint) {
+  const v = String(process.env[name] || '').trim();
+  if (v) return v;
+  if (IS_PROD) {
+    throw new Error(
+      `Thiếu biến môi trường ${name}${hint ? ' (' + hint + ')' : ''}. ` +
+      'Set trong Vercel → Settings → Environment Variables rồi deploy lại.'
+    );
+  }
+  return '';
+}
+
+// Email admin (nhiều email cách nhau dấu phẩy)
+const OWNER_EMAIL = (requireEnv('OWNER_EMAIL', 'email admin') || 'nguyenthuythanh9999@gmail.com').toLowerCase().trim();
+const OWNER_EMAILS = OWNER_EMAIL.split(',').map(e => e.trim()).filter(Boolean);
+
+// Tên các tab hệ thống (không phải bảng chi tiêu)
+const USERS_SHEET = 'Người Dùng';
+const LOG_SHEET = 'NHẬT KÝ';
+
 /** Màu tô dòng vừa ghi (vàng nhạt #FFF3B0) */
 const HIGHLIGHT_COLOR = { red: 1, green: 0.953, blue: 0.690 };
 
@@ -33,5 +58,7 @@ function isHighlightColor(bg) {
 
 module.exports = {
   SPREADSHEET_ID, SHEET_GID, TIME_ZONE,
+  IS_PROD, requireEnv,
+  OWNER_EMAIL, OWNER_EMAILS, USERS_SHEET, LOG_SHEET,
   HIGHLIGHT_COLOR, NO_FILL_COLOR, sameColor, isHighlightColor
 };

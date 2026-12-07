@@ -16,7 +16,8 @@ const PORT = process.env.PORT || 3000;
 
 // ---------- Module nội bộ ----------
 const {
-  SPREADSHEET_ID, SHEET_GID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor
+  SPREADSHEET_ID, SHEET_GID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor,
+  requireEnv, OWNER_EMAILS, USERS_SHEET, LOG_SHEET
 } = require('./src/config');
 const { securityHeaders, isSameOrigin } = require('./src/security');
 const { withLock } = require('./src/lock');
@@ -24,23 +25,14 @@ const {
   getSheetsClient, getServiceAccountEmail, invalidateMetaCache,
   getSpreadsheetMeta, listSheets, resolveSheetTitle, readAllValues
 } = require('./src/sheets-client');
+const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('./src/undo');
+const {
+  normalizeEmail, isActiveStatus, findUser, getUsers, invalidateUsersCache, ensureUsersSheet
+} = require('./src/users');
+const { appendLog, readLog, ensureLogSheet } = require('./src/log');
 
 // ---------- Môi trường + biến bắt buộc ----------
-// Môi trường thật (Vercel) BẮT BUỘC có secret — không dùng giá trị đoán được.
-// Local/dev: thiếu thì dùng giá trị tạm để chạy được.
-const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
-
-function requireEnv(name, hint) {
-  const v = String(process.env[name] || '').trim();
-  if (v) return v;
-  if (IS_PROD) {
-    throw new Error(
-      `Thiếu biến môi trường ${name}${hint ? ' (' + hint + ')' : ''}. ` +
-      'Set trong Vercel → Settings → Environment Variables rồi deploy lại.'
-    );
-  }
-  return '';
-}
+// (IS_PROD / requireEnv đã chuyển sang src/config.js)
 const {
   getTimeVN, getTodayVN, getYesterdayVN, getNowVN, getTimeWithSecondsVN, getTimestampVN,
   withTime, serialToVN, DATE_ONLY_FORMAT, DATE_TIME_FORMAT, pickDateFormat, vnNowMs
@@ -539,81 +531,16 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
   };
 }
 
-// ---------- Hoàn tác (undo) — token ký HMAC, hết hạn 5 phút ----------
-const UNDO_SECRET = requireEnv('UNDO_SECRET', 'chuỗi random dài') || `vet:${SPREADSHEET_ID}`;
-const UNDO_TTL_MS = 5 * 60 * 1000;
-
-/** Vân tay của 1 dòng để chắc chắn xoá đúng dòng app vừa ghi */
-function rowFingerprint(values) {
-  return crypto.createHash('sha1')
-    .update((values || []).map(v => String(v == null ? '' : v)).join('|'))
-    .digest('base64url')
-    .slice(0, 16);
-}
-
-function signUndo(payload) {
-  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', UNDO_SECRET).update(body).digest('base64url');
-  return `${body}.${sig}`;
-}
-
-/** @returns {object|null} payload nếu token hợp lệ và chưa hết hạn */
-function verifyUndo(token) {
-  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
-  const [body, sig] = token.split('.');
-  if (!body || !sig) return null;
-  const expect = crypto.createHmac('sha256', UNDO_SECRET).update(body).digest('base64url');
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expect);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  try {
-    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (!p || typeof p.row !== 'number' || typeof p.gid !== 'number') return null;
-    if (!p.exp || p.exp < Date.now()) return null;
-    return p;
-  } catch (e) {
-    return null;
-  }
-}
-
-/** Lấy các IP LAN để mở app từ điện thoại */
-function lanAddresses() {
-  const out = [];
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) out.push(net.address);
-    }
-  }
-  return out;
-}
-
 // ---------- Đăng nhập Google + phân quyền ----------
 const GOOGLE_CLIENT_ID = requireEnv('GOOGLE_CLIENT_ID', 'đăng nhập Google');
-const OWNER_EMAIL = (requireEnv('OWNER_EMAIL', 'email admin') || 'nguyenthuythanh9999@gmail.com').toLowerCase().trim();
-// Cho phép nhiều email admin, cách nhau dấu phẩy
-const OWNER_EMAILS = OWNER_EMAIL.split(',').map(e => e.trim()).filter(Boolean);
 const SESSION_COOKIE = 'vet_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 ngày
 const SESSION_SECRET = requireEnv('SESSION_SECRET', 'chuỗi random dài') || `vet-session:${SPREADSHEET_ID}`;
-const USERS_SHEET = 'Người Dùng';
-const LOG_SHEET = 'NHẬT KÝ';
-const USERS_CACHE_MS = 60 * 1000;
-
-const USERS_HEADERS = ['Email', 'Tên', 'Vai trò', 'Trạng thái', 'Ghi chú'];
-const LOG_HEADERS = [
-  'Thời gian', 'Email', 'Tên', 'Hành động', 'Tab', 'Bảng', 'Dòng',
-  'Ngày ghi', 'Nội dung', 'Số tiền', 'Chi tiết'
-];
 
 /** Tab hệ thống (quản lý người dùng / nhật ký) — không phải bảng chi tiêu */
 function isSystemSheet(title) {
   const t = normalizeCell(title);
   return t === normalizeCell(USERS_SHEET) || t === normalizeCell(LOG_SHEET);
-}
-
-function normalizeEmail(v) {
-  return String(v == null ? '' : v).toLowerCase().trim();
 }
 
 /** Chuẩn hoá chuỗi ngày để ghép nhật ký: "04/12/2026 10:50:00" → "4/12/2026 10:50" */
@@ -624,7 +551,6 @@ function normalizeDateKey(v) {
     (m, d, mo, y) => `${Number(d)}/${Number(mo)}/${y}`);
   return s;
 }
-
 
 // --- Session cookie (ký HMAC, không cần database) ---
 function signSession(payload) {
@@ -709,170 +635,16 @@ async function verifyGoogleCredential(credential) {
   return p;
 }
 
-// --- Danh sách người dùng (tab "Người Dùng") ---
-let _usersCache = { at: 0, list: null };
-
-function isActiveStatus(status) {
-  const s = normalizeCell(status);
-  if (!s) return true;
-  return !/(tạm dừng|tam dung|khoá|khoa|ngừng|ngung|inactive|disabled|off)/.test(s);
-}
-
-/** Tìm user trong danh sách; OWNER_EMAIL luôn có quyền owner */
-function findUser(users, email) {
-  const e = normalizeEmail(email);
-  if (!e) return null;
-  if (OWNER_EMAILS.includes(e)) {
-    const found = (users || []).find(u => u.email === e);
-    return { email: e, name: found && found.name ? found.name : 'Admin', role: 'owner', active: true };
-  }
-  const u = (users || []).find(x => x.email === e);
-  if (!u) return null;
-  return { email: u.email, name: u.name, role: u.role || 'editor', active: isActiveStatus(u.status) };
-}
-
-async function ensureUsersSheet(sheets) {
-  const meta = await getSpreadsheetMeta(sheets);
-  const found = meta.find(m => normalizeCell(m.title) === normalizeCell(USERS_SHEET));
-  if (found) return found.title;
-
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: { requests: [{ addSheet: { properties: { title: USERS_SHEET } } }] }
-  });
-  invalidateMetaCache();
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: SPREADSHEET_ID,
-    range: `'${USERS_SHEET}'!A1:E1`,
-    valueInputOption: 'RAW',
-    requestBody: { values: [USERS_HEADERS] }
-  });
-  if (OWNER_EMAILS.length > 0) {
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${USERS_SHEET}'!A:E`,
-      valueInputOption: 'RAW',
-      requestBody: { values: OWNER_EMAILS.map(e => [e, 'Admin', 'owner', 'hoạt động', 'tự tạo']) }
-    });
-  }
-  return USERS_SHEET;
-}
-
-async function getUsers(sheets) {
-  if (_usersCache.list && Date.now() - _usersCache.at < USERS_CACHE_MS) return _usersCache.list;
-
-  let list = [];
-  try {
-    const title = await ensureUsersSheet(sheets);
-    const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${title}'!A2:E`
-    });
-    list = (res.data.values || []).map(r => ({
-      email: normalizeEmail((r || [])[0]),
-      name: String((r || [])[1] || '').trim(),
-      role: normalizeCell((r || [])[2]) || 'editor',
-      status: normalizeCell((r || [])[3]) || 'hoạt động',
-      note: String((r || [])[4] || '').trim()
-    })).filter(u => u.email);
-  } catch (e) {
-    console.warn('Không đọc được tab Người Dùng:', e.message);
-  }
-  _usersCache = { at: Date.now(), list };
-  return list;
-}
-
-function invalidateUsersCache() {
-  _usersCache = { at: 0, list: null };
-}
-
-// --- Nhật ký thao tác (tab "NHẬT KÝ") ---
-let _logSheetTitle = null;
-
-async function ensureLogSheet(sheets) {
-  if (_logSheetTitle) return _logSheetTitle;
-  const meta = await getSpreadsheetMeta(sheets);
-  const found = meta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
-  if (found) {
-    _logSheetTitle = found.title;
-    return _logSheetTitle;
-  }
-
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: { requests: [{ addSheet: { properties: { title: LOG_SHEET } } }] }
-  });
-  invalidateMetaCache();
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: SPREADSHEET_ID,
-    range: `'${LOG_SHEET}'!A1:K1`,
-    valueInputOption: 'RAW',
-    requestBody: { values: [LOG_HEADERS] }
-  });
-  _logSheetTitle = LOG_SHEET;
-  return _logSheetTitle;
-}
-
-/**
- * Ghi 1 dòng nhật ký. Không bao giờ làm hỏng luồng chính.
- * @param {object} entry { user, action, sheet, table, row, content, amount, detail }
- */
-async function appendLog(entry) {
-  try {
-    const sheets = getSheetsClient();
-    const title = await ensureLogSheet(sheets);
-    const u = entry.user || {};
-    const row = [
-      getTimestampVN(),
-      normalizeEmail(u.email),
-      u.name || '',
-      entry.action || '',
-      entry.sheet || '',
-      entry.table || '',
-      entry.row == null ? '' : String(entry.row),
-      entry.date || '',
-      entry.content || '',
-      entry.amount == null ? '' : String(entry.amount),
-      entry.detail || ''
-    ];
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${title}'!A:K`,
-      valueInputOption: 'RAW',
-      insertDataOption: 'INSERT_ROWS',
-      requestBody: { values: [row] }
-    });
-  } catch (e) {
-    console.warn('Không ghi được nhật ký:', e.message);
-  }
-}
-
-/** Đọc nhật ký (tối đa `limit` dòng gần nhất) để hiển thị "Người nhập" */
-async function readLog(sheets, limit) {
-  try {
-    const title = await ensureLogSheet(sheets);
-    const n = Math.max(1, Number(limit) || 300);
-
-    // Chỉ đọc phần đuôi của tab (log tăng vô hạn → đọc hết sẽ chậm dần)
-    let startRow = 2;
-    try {
-      const meta = await getSpreadsheetMeta(sheets);
-      const sh = meta.find(m => normalizeCell(m.title) === normalizeCell(title));
-      const rowCount = sh && sh.rowCount ? sh.rowCount : 0;
-      if (rowCount > n + 1) startRow = rowCount - n + 1;
-    } catch (e) {
-      // không lấy được rowCount → đọc từ đầu như cũ
+/** Lấy các IP LAN để mở app từ điện thoại */
+function lanAddresses() {
+  const out = [];
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) out.push(net.address);
     }
-
-    const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${title}'!A${startRow}:K`
-    });
-    const rows = res.data.values || [];
-    return rows.slice(-n).reverse();
-  } catch (e) {
-    return [];
   }
+  return out;
 }
 
 // ---------- Middleware đăng nhập ----------
