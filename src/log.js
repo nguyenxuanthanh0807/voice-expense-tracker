@@ -78,19 +78,18 @@ async function appendLog(entry) {
 /** Đọc nhật ký (tối đa `limit` dòng gần nhất) để hiển thị "Người nhập" */
 async function readLog(sheets, limit) {
   try {
-    const title = await ensureLogSheet(sheets);
+    // CHỈ ĐỌC: không tạo tab NHẬT KÝ khi mở dashboard.
+    // Tab thiếu → chưa có nhật ký, không phải lỗi.
+    const meta = await getSpreadsheetMeta(sheets);
+    const sh = meta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
+    if (!sh) return [];
+    const title = sh.title;
     const n = Math.max(1, Number(limit) || 300);
 
     // Chỉ đọc phần đuôi của tab (log tăng vô hạn → đọc hết sẽ chậm dần)
     let startRow = 2;
-    try {
-      const meta = await getSpreadsheetMeta(sheets);
-      const sh = meta.find(m => normalizeCell(m.title) === normalizeCell(title));
-      const rowCount = sh && sh.rowCount ? sh.rowCount : 0;
-      if (rowCount > n + 1) startRow = rowCount - n + 1;
-    } catch (e) {
-      // không lấy được rowCount → đọc từ đầu như cũ
-    }
+    const rowCount = sh.rowCount || 0;
+    if (rowCount > n + 1) startRow = rowCount - n + 1;
 
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,

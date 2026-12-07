@@ -306,3 +306,34 @@ test('tài khoản bị "tạm dừng" mất quyền ngay dù cookie còn hạn'
   const r = await api('GET', '/api/sheets', null, { cookie: sessionCookie(fixtures.MEMBER) });
   assert.strictEqual(r.status, 401);
 });
+
+// ---------- Chỉ đọc: không tạo tab ----------
+
+test('thiếu tab Người Dùng — đọc không tự tạo tab', async () => {
+  fake.load(fixtures.workbook({ noUsersSheet: true }));
+  app.invalidateUsersCache();
+
+  const r = await api('GET', '/api/sheets');
+  assert.strictEqual(r.status, 200);
+  assert.ok(!fake.getState().sheets.some(s => s.title === fixtures.USERS_TITLE));
+  assert.ok(!fake.getState().batchLog.some(q => q.addSheet));
+});
+
+test('thiếu tab Người Dùng — người lạ bị từ chối (fail-closed)', async () => {
+  fake.load(fixtures.workbook({ noUsersSheet: true }));
+  app.invalidateUsersCache();
+
+  const r = await api('GET', '/api/sheets', null, { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(r.status, 401);
+  assert.ok(!fake.getState().sheets.some(s => s.title === fixtures.USERS_TITLE));
+});
+
+test('mở dashboard khi thiếu tab NHẬT KÝ — không tạo tab, vẫn 200', async () => {
+  fake.load(fixtures.workbook({ noLogSheet: true }));
+  app.invalidateUsersCache();
+
+  const r = await api('GET', '/dashboard');
+  assert.strictEqual(r.status, 200);
+  assert.ok(!fake.getState().sheets.some(s => s.title === fixtures.LOG_TITLE));
+  assert.ok(!fake.getState().batchLog.some(q => q.addSheet));
+});

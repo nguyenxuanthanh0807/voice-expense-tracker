@@ -79,17 +79,22 @@ function rowsWithoutTemplate() {
  * @param {string} opts.amountType   columnType của cột "Tiền chi" (mặc định CURRENCY)
  * @param {boolean} opts.template    có dòng trống kéo sẵn công thức? (mặc định true)
  * @param {string} opts.memberStatus trạng thái của tài khoản MEMBER (mặc định hoạt động)
+ * @param {boolean} opts.noUsersSheet bỏ hẳn tab "Người Dùng"
+ * @param {boolean} opts.noLogSheet   bỏ hẳn tab "NHẬT KÝ"
  */
 function workbook(opts = {}) {
   const rows = opts.rows || (opts.template === false ? rowsWithoutTemplate() : defaultRows());
-  return [
+  const sheets = [
     {
       sheetId: TEST_GID,
       title: TEST_TITLE,
       rows,
       tables: [tableMeta(rows.length, opts.amountType)]
-    },
-    {
+    }
+  ];
+
+  if (!opts.noUsersSheet) {
+    sheets.push({
       sheetId: USERS_GID,
       title: USERS_TITLE,
       rows: [
@@ -97,13 +102,18 @@ function workbook(opts = {}) {
         [OWNER, 'Admin', 'owner', 'hoạt động', ''],
         [MEMBER, 'Em', 'editor', opts.memberStatus || 'hoạt động', '']
       ]
-    },
-    {
+    });
+  }
+
+  if (!opts.noLogSheet) {
+    sheets.push({
       sheetId: LOG_GID,
       title: LOG_TITLE,
       rows: [LOG_HEADERS.slice()]
-    }
-  ];
+    });
+  }
+
+  return sheets;
 }
 
 /** Workbook có sẵn 1 khoản vừa ghi (cùng nội dung + số tiền) để test chống trùng */

@@ -11,6 +11,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Nút đăng nhập Google không hiện** | CSP chặn `accounts.google.com` / `gstatic` | `src/security.js` — kiểm tra CSP, tạm đổi sang Report-Only |
 | **Không nhận ra bảng nào** | Tên cột không khớp từ khoá, hoặc bảng nằm ngoài A–J | `npm run explain -- --sheet "..."` → xem `src/tables.js` |
 | **Ghi vào tab hệ thống bị chặn** (400) | Chọn nhầm tab `Người Dùng`/`NHẬT KÝ` | Chọn tab tháng; `isSystemSheet` trong `src/tables.js` |
+| **Mọi người (trừ owner) bị 401 dù đã đăng nhập** | Tab `Người Dùng` bị đổi tên/thiếu — app chỉ đọc, **không tự tạo tab** (fail-closed) | Tạo lại tab đúng tên `Người Dùng` (Email, Tên, Vai trò, Trạng thái, Ghi chú) |
 | **409 "Khoản này vừa được ghi"** | Chống ghi trùng: cùng nội dung + số tiền trong 2 phút | Đổi nội dung hoặc chờ 2 phút (`findRecentDuplicate`) |
 | **429 quota** khi chạy test | Google giới hạn lượt đọc/phút | Chờ ~1 phút; `src/retry.js` tự thử lại 3 lần |
 | **`#REF!` sau khi xoá dòng** | Xoá dòng làm công thức tham chiếu mất | Không xoá dòng; sửa công thức hoặc khôi phục từ bản sao |

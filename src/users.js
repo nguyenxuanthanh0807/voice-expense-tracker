@@ -67,10 +67,18 @@ async function getUsers(sheets) {
 
   let list = [];
   try {
-    const title = await ensureUsersSheet(sheets);
+    // CHỈ ĐỌC: không tạo tab từ thao tác đọc (getUsers chạy ở mọi request đã đăng nhập).
+    // Tab thiếu → coi như chưa có ai dùng (chỉ email trong OWNER_EMAIL còn quyền).
+    const meta = await getSpreadsheetMeta(sheets);
+    const found = meta.find(m => normalizeCell(m.title) === normalizeCell(USERS_SHEET));
+    if (!found) {
+      _usersCache = { at: Date.now(), list };
+      return list;
+    }
+
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
-      range: `'${title}'!A2:E`
+      range: `'${found.title}'!A2:E`
     });
     list = (res.data.values || []).map(r => ({
       email: normalizeEmail((r || [])[0]),
