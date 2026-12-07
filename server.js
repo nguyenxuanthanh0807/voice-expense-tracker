@@ -258,18 +258,21 @@ function isProtectedCell(protections, sheetId, rowIndex, colIndex) {
 }
 
 /**
- * Đặt định dạng ngày (+ giờ) cho cả cột ngày của 1 bảng.
+ * Đặt định dạng ngày (+ giờ) cho cột ngày của 1 bảng.
  * Ô nào có giờ → "dd/mm/yyyy hh:mm", ô chỉ có ngày → "dd/mm/yyyy".
  * lastRow1Based: dòng cuối cần xử lý (mặc định = dòng dữ liệu cuối của bảng).
  * protections: danh sách protectedRanges của sheet — ô bị khoá sẽ được bỏ qua.
+ * opts.onlyRow: chỉ định dạng đúng 1 dòng (1-based) — dùng khi vừa ghi xong,
+ *               tránh quét lại cả cột mỗi lần ghi.
  */
-async function formatDateColumn(sheets, sheetTitle, gid, table, lastRow1Based, protections) {
+async function formatDateColumn(sheets, sheetTitle, gid, table, lastRow1Based, protections, opts = {}) {
   const col = table.dateCol || 0;
   // Cột kiểu TEXT: ngày được ghi dạng chữ, không cần number format
   if (table.dateColType === 'TEXT') return 0;
   const dc = colLetter(col + 1);
-  const from = table.headerRow + 2;                       // 1-based, dòng dữ liệu đầu tiên
-  const to = lastRow1Based || (table.lastDataRow + 1);    // 1-based, dòng cuối
+  const onlyRow = opts.onlyRow || null;
+  const from = onlyRow || (table.headerRow + 2);          // 1-based, dòng dữ liệu đầu tiên
+  const to = onlyRow || lastRow1Based || (table.lastDataRow + 1);  // 1-based, dòng cuối
   if (!(to >= from)) return 0;
 
   const res = await sheets.spreadsheets.values.get({
@@ -590,9 +593,9 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows)
     console.warn('Không đổi được cột ngày sang ngày+giờ:', e.message);
   }
 
-  // Đặt định dạng ngày (+ giờ) cho cột ngày — sửa luôn các dòng cũ bị định dạng chỉ ngày
+  // Chỉ đặt định dạng ngày (+ giờ) cho đúng dòng vừa ghi (không quét cả cột)
   try {
-    await formatDateColumn(sheets, sheetTitle, gid, table, rowNumber);
+    await formatDateColumn(sheets, sheetTitle, gid, table, rowNumber, undefined, { onlyRow: rowNumber });
   } catch (e) {
     // Cột bị khoá (protected) → ít nhất đặt định dạng cho đúng dòng vừa ghi
     const dateIdx = table.dateCol || 0;
@@ -951,12 +954,25 @@ async function appendLog(entry) {
 async function readLog(sheets, limit) {
   try {
     const title = await ensureLogSheet(sheets);
+    const n = Math.max(1, Number(limit) || 300);
+
+    // Chỉ đọc phần đuôi của tab (log tăng vô hạn → đọc hết sẽ chậm dần)
+    let startRow = 2;
+    try {
+      const meta = await getSpreadsheetMeta(sheets);
+      const sh = meta.find(m => normalizeCell(m.title) === normalizeCell(title));
+      const rowCount = sh && sh.rowCount ? sh.rowCount : 0;
+      if (rowCount > n + 1) startRow = rowCount - n + 1;
+    } catch (e) {
+      // không lấy được rowCount → đọc từ đầu như cũ
+    }
+
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
-      range: `'${title}'!A2:K`
+      range: `'${title}'!A${startRow}:K`
     });
     const rows = res.data.values || [];
-    return rows.slice(-limit).reverse();
+    return rows.slice(-n).reverse();
   } catch (e) {
     return [];
   }

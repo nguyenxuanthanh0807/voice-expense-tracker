@@ -8,6 +8,11 @@ let currentTranscript = '';
 let parsedData = null;
 let manualStop = false;
 
+// Đếm lỗi liên tiếp để tránh vòng lặp tự khởi động lại vô hạn
+let errorStreak = 0;
+let restartTimer = null;
+const MAX_ERROR_STREAK = 3;
+
 // ---- STT phía server (FPT.AI) ----
 let serverSttEnabled = false;
 let serverSttBroken = false;
@@ -123,6 +128,7 @@ function initSpeechRecognition() {
     box.style.display = 'block';
 
     if (final) {
+      errorStreak = 0;                    // nghe được chữ → reset chuỗi lỗi
       currentTranscript = (currentTranscript + ' ' + final).trim();
       box.innerHTML = '<strong>Bạn nói:</strong> ' + escapeHtml(currentTranscript);
       parsedData = Parser.parse(currentTranscript);
@@ -138,6 +144,7 @@ function initSpeechRecognition() {
     const err = event.error;
 
     if (err === 'no-speech') {
+      errorStreak++;
       setStatus('😅 Không nghe thấy gì, thử lại nhé...');
     } else if (err === 'aborted') {
       // người dùng tự dừng — bỏ qua
@@ -148,6 +155,7 @@ function initSpeechRecognition() {
       setStatus('❌ Không tìm thấy micro trên máy. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
       focusManualInput();
     } else if (err === 'network') {
+      errorStreak++;
       setStatus('❌ Lỗi mạng khi nhận giọng nói. Kiểm tra kết nối rồi thử lại, hoặc gõ tay bên dưới.');
       focusManualInput();
     } else if (err === 'language-not-supported') {
@@ -162,7 +170,22 @@ function initSpeechRecognition() {
   recognition.onend = () => {
     // Nếu người dùng chưa bấm dừng và đang trong chế độ ghi → tự khởi động lại
     if (isRecording && !manualStop) {
-      try { recognition.start(); } catch (e) { stopRecordingUI(); }
+      // Lỗi liên tiếp: backoff 1s → 2s, quá 3 lần thì dừng hẳn (tránh loop vô hạn)
+      if (errorStreak >= MAX_ERROR_STREAK) {
+        setStatus('❌ Nhận giọng nói lỗi nhiều lần. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới, hoặc bấm micro thử lại.');
+        errorStreak = 0;
+        manualStop = true;
+        stopRecordingUI();
+        focusManualInput();
+        return;
+      }
+      const delay = errorStreak > 0 ? 1000 * Math.pow(2, errorStreak - 1) : 0;
+      if (restartTimer) clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => {
+        restartTimer = null;
+        if (!isRecording || manualStop) return;
+        try { recognition.start(); } catch (e) { stopRecordingUI(); }
+      }, delay);
     } else {
       stopRecordingUI();
     }
@@ -181,6 +204,8 @@ function startRecording() {
 
   if (!recognition && !initSpeechRecognition()) return;
   manualStop = false;
+  errorStreak = 0;
+  if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
   currentTranscript = '';
   parsedData = null;
 
@@ -212,6 +237,7 @@ function stopRecording() {
   if (serverSttActive) { stopServerRecording(); return; }
   manualStop = true;
   isRecording = false;
+  if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
   if (recognition) {
     try { recognition.stop(); } catch (e) {}
   }
