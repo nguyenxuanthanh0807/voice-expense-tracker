@@ -75,23 +75,29 @@
     }
     .stat {
       background: white; border-radius: 14px; padding: 16px;
-      box-shadow: 0 4px 18px rgba(20,30,60,.07);
+      box-shadow: 0 4px 18px rgba(20,30,60,.07); min-width: 0;
     }
     .stat span { display: block; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
-    .stat strong { font-size: 20px; color: #2a2f3c; }
+    .stat strong { font-size: 20px; color: #2a2f3c; overflow-wrap: anywhere; }
 
     .chart-wrap { position: relative; height: 260px; }
     .empty { font-size: 14px; color: #98a0b3; text-align: center; padding: 10px 0; }
 
     .notes { list-style: none; }
     .notes li {
-      display: flex; justify-content: space-between; gap: 12px;
+      display: flex; align-items: center; gap: 8px;
       padding: 9px 0; border-bottom: 1px dashed #e7ebf3; font-size: 14px;
     }
     .notes li:last-child { border-bottom: none; }
-    .notes .note-name { color: #2a2f3c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .notes .note-money { color: #4c5bd4; font-weight: 600; flex: none; }
-    .notes .note-count { color: #98a0b3; font-size: 12px; flex: none; }
+    .notes .note-name {
+      flex: 1 1 auto; min-width: 0; color: #2a2f3c;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .notes .note-count {
+      flex: none; color: #6b7280; font-size: 12px;
+      background: #f3f5fa; border-radius: 999px; padding: 2px 8px;
+    }
+    .notes .note-money { flex: none; color: #4c5bd4; font-weight: 600; text-align: right; }
 
     .payer-row {
       display: flex; justify-content: space-between; padding: 9px 0;
