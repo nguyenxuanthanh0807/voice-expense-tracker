@@ -443,6 +443,16 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   assert.strictEqual(fake.getState().batchLog.length, 0);
 });
 
+test('GET /api/stats — kèm tổng tháng trước để so sánh', async () => {
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.json.previous);
+  assert.strictEqual(r.json.previous.month, '2026-11');
+  assert.strictEqual(r.json.previous.monthLabel, 'Tháng 11/2026');
+  assert.strictEqual(r.json.previous.total, 0);
+  assert.strictEqual(r.json.previous.count, 0);
+});
+
 test('GET /api/stats — tableKey lạ thì dùng bảng chi phí đầu tiên', async () => {
   const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&tableKey=khong-co&month=2026-12`);
   assert.strictEqual(r.status, 200);

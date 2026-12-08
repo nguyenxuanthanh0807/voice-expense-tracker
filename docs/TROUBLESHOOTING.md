@@ -26,6 +26,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **App không khởi động trên Vercel** | Thiếu `SESSION_SECRET` / `UNDO_SECRET` / `OWNER_EMAIL` | Set env trong Vercel → redeploy (fail-fast báo rõ tên biến) |
 | **Ngày bị lệch 1 ngày** | Dùng giờ máy thay vì giờ VN | `src/time.js`; client nhận `window.SERVER_DATES` |
 | **Tổng không cập nhật sau khi thêm dòng** | Dòng mới nằm ngoài bảng (sau dòng tổng) | Kiểm tra `lastDataRow`/`endRow` bằng `npm run explain` |
+| **Số dư quỹ theo tuần lệch** | Công thức cộng dồn trỏ sai dòng (vd `E9=E5+B9` thay vì `E8+B9`) — audit chỉ báo tham chiếu xuống nên không bắt | Soi cột cộng dồn: mỗi ô phải trỏ đúng dòng ngay trên; sửa bằng `values.update` đúng 1 ô |
 | **Mic tự bật lại liên tục** | Vòng `onend` không backoff | `public/js/recognition.js` (`errorStreak`) |
 | **Trang thống kê trống / biểu đồ không hiện** | Client còn cache JS cũ, hoặc thiếu `public/vendor/chart.umd.min.js` | Tăng `CACHE` trong `public/sw.js`; kiểm tra file vendor + Console trình duyệt |
 

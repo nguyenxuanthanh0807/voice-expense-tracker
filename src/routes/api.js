@@ -13,7 +13,7 @@ const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo')
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { vnNowMs } = require('../time');
-const { isValidMonth, currentMonthVN, summarizeMonth } = require('../stats');
+const { isValidMonth, currentMonthVN, shiftMonth, summarizeMonth } = require('../stats');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
 
@@ -282,11 +282,17 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
 
     const month = isValidMonth(req.query.month) ? String(req.query.month) : currentMonthVN();
+    const summary = summarizeMonth(rows, table, month);
+    const prevMonth = shiftMonth(month, -1);
+    const prev = prevMonth ? summarizeMonth(rows, table, prevMonth) : null;
     res.json({
       sheetTitle: current.title,
       tableKey: table.key,
       label: table.label,
-      ...summarizeMonth(rows, table, month)
+      ...summary,
+      previous: prev
+        ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
+        : null
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
