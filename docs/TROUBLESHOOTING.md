@@ -29,6 +29,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Số dư quỹ theo tuần lệch** | Công thức cộng dồn trỏ sai dòng (vd `E9=E5+B9` thay vì `E8+B9`) — audit chỉ báo tham chiếu xuống nên không bắt | Soi cột cộng dồn: mỗi ô phải trỏ đúng dòng ngay trên; sửa bằng `values.update` đúng 1 ô |
 | **Mic tự bật lại liên tục** | Vòng `onend` không backoff | `public/js/recognition.js` (`errorStreak`) |
 | **Trang thống kê trống / biểu đồ không hiện** | Client còn cache JS cũ, hoặc thiếu `public/vendor/chart.umd.min.js` | Tăng `CACHE` trong `public/sw.js`; kiểm tra file vendor + Console trình duyệt |
+| **Card “Gợi ý cho bạn” không có nhận xét AI** | `AI_ADVICE_ENABLED` chưa `true` hoặc thiếu `AI_API_KEY` | Xem `docs/AI-ADVICE.md`; gợi ý rule vẫn chạy bình thường |
 
 ## Công cụ chẩn đoán (đều chỉ đọc, trừ khi có `--yes`)
 

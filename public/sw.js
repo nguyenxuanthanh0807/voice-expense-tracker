@@ -4,14 +4,14 @@
 // =====================================================
 
 // Khi sửa JS/CSS: tăng số này VÀ `?v=` trong views/*.ejs để tránh cache cũ.
-const CACHE = 'vet-v15';
+const CACHE = 'vet-v16';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',
-  '/js/parser.js?v=15',
-  '/js/recognition.js?v=15',
-  '/js/ui.js?v=15',
-  '/js/stats.js?v=15',
+  '/js/parser.js?v=16',
+  '/js/recognition.js?v=16',
+  '/js/ui.js?v=16',
+  '/js/stats.js?v=16',
   '/icons/icon-192.png',
   '/icons/icon-512.png'
 ];

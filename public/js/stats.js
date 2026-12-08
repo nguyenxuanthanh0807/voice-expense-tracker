@@ -9,7 +9,7 @@
   const money = (n) => fmt.format(Math.round(Number(n) || 0)) + ' đ';
   const el = (id) => document.getElementById(id);
 
-  const state = { sheets: [], tables: [], chart: null, loadId: 0 };
+  const state = { sheets: [], tables: [], chart: null, loadId: 0, aiId: 0 };
 
   function setStatus(msg, isError) {
     const box = el('statusText');
@@ -68,6 +68,9 @@
     el('notesEmpty').hidden = false;
     el('weekRows').innerHTML = '';
     el('weekEmpty').hidden = false;
+    el('insightList').innerHTML = '';
+    el('insightEmpty').hidden = false;
+    hideAi();
     el('payerCard').hidden = true;
     el('chartEmpty').hidden = false;
     el('chartEmpty').textContent = 'Chưa có khoản chi nào trong tháng này.';
@@ -114,8 +117,12 @@
     drawChart(data);
     renderDelta(data);
     renderWeeks(data);
+    renderInsights(data.insights);
     renderNotes(data.topNotes);
     renderPayer(data.byPayer);
+
+    if (data.aiEnabled) loadAiAdvice(data);
+    else hideAi();
 
     setStatus((data.label || '') + ' · ' + data.monthLabel, false);
   }
@@ -217,6 +224,71 @@
       row.appendChild(total);
       box.appendChild(row);
     });
+  }
+
+  function renderInsights(list) {
+    const ul = el('insightList');
+    ul.innerHTML = '';
+    if (!list || list.length === 0) {
+      el('insightEmpty').hidden = false;
+      return;
+    }
+    el('insightEmpty').hidden = true;
+    list.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = item.level || 'info';
+
+      const ico = document.createElement('span');
+      ico.className = 'ico';
+      ico.textContent = item.icon || '•';
+
+      const body = document.createElement('div');
+      body.className = 'body';
+      const title = document.createElement('div');
+      title.className = 'ttl';
+      title.textContent = item.title || '';
+      const text = document.createElement('div');
+      text.className = 'txt';
+      text.textContent = item.text || '';
+      body.appendChild(title);
+      body.appendChild(text);
+
+      li.appendChild(ico);
+      li.appendChild(body);
+      ul.appendChild(li);
+    });
+  }
+
+  function hideAi() {
+    state.aiId++;
+    const box = el('aiBox');
+    if (box) box.hidden = true;
+    const text = el('aiText');
+    if (text) text.textContent = '';
+  }
+
+  async function loadAiAdvice(data) {
+    const box = el('aiBox');
+    const text = el('aiText');
+    if (!box || !text) return;
+
+    const id = ++state.aiId;
+    box.hidden = false;
+    text.textContent = 'Đang tạo nhận xét…';
+
+    const params = new URLSearchParams({ sheetId: el('sheetSelect').value });
+    if (data.tableKey) params.set('tableKey', data.tableKey);
+    if (data.month) params.set('month', data.month);
+
+    try {
+      const res = await getJson('/api/advice?' + params.toString());
+      if (id !== state.aiId) return;
+      const ai = res.ai || {};
+      text.textContent = ai.text || ai.error || 'Chưa có nhận xét AI.';
+    } catch (err) {
+      if (id !== state.aiId) return;
+      text.textContent = 'Không tải được nhận xét AI.';
+    }
   }
 
   function renderNotes(list) {

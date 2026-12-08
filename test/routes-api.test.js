@@ -27,6 +27,8 @@ process.env.GOOGLE_SERVICE_ACCOUNT_JSON = '';
 process.env.GOOGLE_APPLICATION_CREDENTIALS = 'khong-ton-tai.json';
 process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account';
 process.env.CLOUDFLARE_API_TOKEN = 'test-token';
+process.env.AI_ADVICE_ENABLED = 'false';
+process.env.AI_API_KEY = '';
 
 const fake = require('../test-support/fake-sheets');
 fake.install();
@@ -451,6 +453,8 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   assert.strictEqual(r.json.total, 20000);
   assert.strictEqual(r.json.count, 1);
   assert.strictEqual(r.json.byDay[3].total, 20000);
+  assert.ok(Array.isArray(r.json.insights));
+  assert.strictEqual(r.json.aiEnabled, false);
 
   // Trang thống kê là READ-ONLY: không ghi value, không batchUpdate
   assert.strictEqual(fake.getState().valueWrites.length, 0);
@@ -500,6 +504,35 @@ test('GET /api/stats — tab TỔNG KẾT bị chặn (chỉ đọc)', async () 
 test('GET /api/stats — chưa đăng nhập thì 401', async () => {
   const r = await api('GET', '/api/stats', null, { cookie: false });
   assert.strictEqual(r.status, 401);
+});
+
+test('GET /api/advice — trả gợi ý rule, AI tắt mặc định', async () => {
+  const r = await api('GET',
+    `/api/advice?sheetId=${fixtures.TEST_GID}&tableKey=${encodeURIComponent(fixtures.TABLE_NAME)}&month=2026-12`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.month, '2026-12');
+  assert.ok(Array.isArray(r.json.insights));
+  assert.ok(r.json.insights.length > 0);
+  assert.strictEqual(r.json.ai.enabled, false);
+  assert.strictEqual(r.json.ai.text, null);
+});
+
+test('GET /api/advice — chưa đăng nhập thì 401', async () => {
+  const r = await api('GET', '/api/advice', null, { cookie: false });
+  assert.strictEqual(r.status, 401);
+});
+
+test('GET /api/advice — tab chỉ đọc bị chặn', async () => {
+  fake.load(fixtures.workbook({ withSummarySheet: true }));
+  const r = await api('GET', `/api/advice?sheetId=${fixtures.SUMMARY_GID}`);
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /chỉ đọc/);
+});
+
+test('GET /api/advice — sheetId lạ thì 400', async () => {
+  const r = await api('GET', '/api/advice?sheetId=999999');
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy tab/);
 });
 
 test('GET /stats — trang thống kê render được', async () => {

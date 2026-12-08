@@ -110,6 +110,7 @@ app.use((req, res, next) => {
 require('./src/routes/pages')(app);
 require('./src/routes/auth')(app);
 require('./src/routes/stt')(app);
+require('./src/routes/advice')(app);
 require('./src/routes/api')(app);
 
 // ---------- Bắt lỗi cuối cùng ----------

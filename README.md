@@ -14,6 +14,7 @@ Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự độ
 - 📱 **Cài như app (PWA)** — Thêm vào màn hình chính, mở toàn màn hình, có icon riêng
 - 🔐 **Đăng nhập Google** — Chỉ email trong tab `Người Dùng` mới vào được; nhớ phiên 30 ngày
 - 🧾 **Nhật ký ai nhập** — Tab `NHẬT KÝ` ghi lại mọi lần ghi / hoàn tác / đăng nhập / lỗi
+- 💡 **Gợi ý chi tiêu** — Rule miễn phí (so tháng trước, tuần cao, khoản lặp lại…); lớp AI tuỳ chọn
 - 💸 **Thông minh** — Phân tích lệnh: "mì cay 50k anh trả" → tự hiểu chi phí Anh 50.000đ
 - 🆓 **HOÀN TOÀN MIỄN PHÍ** — Không cần domain, hosting, hay mua API gì cả
 
@@ -27,6 +28,7 @@ Code được tách thành module nhỏ trong `src/` (mỗi file < 350 dòng), `
 | [docs/FLOWS.md](docs/FLOWS.md) | 3 luồng chính: ghi khoản chi, hoàn tác, đăng nhập |
 | [docs/SHEET-MODEL.md](docs/SHEET-MODEL.md) | Cấu trúc Sheet: cột nào app ghi, cột nào công thức |
 | [docs/ONBOARDING.md](docs/ONBOARDING.md) | Cài đặt + 3 bài tập cho người mới |
+| [docs/AI-ADVICE.md](docs/AI-ADVICE.md) | Gợi ý chi tiêu: rule + lớp AI tuỳ chọn |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Lỗi thường gặp → mở file nào |
 
 Công cụ chẩn đoán (chỉ đọc): `npm run check`, `npm run explain -- --sheet "THÁNG 12"`,
