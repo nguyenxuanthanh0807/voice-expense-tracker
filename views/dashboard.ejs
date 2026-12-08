@@ -265,7 +265,7 @@
         <label class="field-label" for="sheetSelect">📄 Sheet (tab trong Google Docs)</label>
         <select class="tab-select" id="sheetSelect" onchange="switchSheet(this.value)">
           <% sheetList.forEach(s => { %>
-            <option value="<%= s.sheetId %>" <%= s.sheetId === currentSheetId ? 'selected' : '' %>><%= s.title %></option>
+            <option value="<%= s.sheetId %>" <%= s.sheetId === currentSheetId ? 'selected' : '' %>><%= s.title %><%= s.readOnly ? ' (chỉ đọc)' : '' %></option>
           <% }) %>
         </select>
       <% } else { %>

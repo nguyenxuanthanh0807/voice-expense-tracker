@@ -97,6 +97,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 
 ### Không được
 - Ghi thử / xoá dòng / đổi cấu trúc trên tab `THÁNG 12` (dữ liệu thật). Mọi test dùng tab `Bản sao`.
+- Ghi vào tab chỉ đọc (`TỔNG KẾT`, `Câu trả lời biểu mẫu *`) — app đã chặn ở `src/sheet-tabs.js`, không bỏ chặn.
 - **Xoá dòng** trong Sheet — làm công thức tham chiếu bị `#REF!`. Muốn bỏ dữ liệu thì xoá **giá trị** các ô.
 - Commit `.env`, `credentials.json` (đã gitignore).
 - Tự ý deploy production khi chưa được yêu cầu.

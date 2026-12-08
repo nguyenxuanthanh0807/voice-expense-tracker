@@ -37,7 +37,8 @@
 
   async function loadSheets() {
     const data = await getJson('/api/sheets');
-    state.sheets = data.sheets || [];
+    // Chỉ tab dữ liệu (bỏ tab hệ thống / tổng hợp / biểu mẫu)
+    state.sheets = (data.sheets || []).filter(s => !s.readOnly);
     fillSelect(el('sheetSelect'), state.sheets.map(s => ({ value: s.sheetId, title: s.title })),
       s => s.title);
     if (data.defaultSheetId != null && state.sheets.some(s => s.sheetId === data.defaultSheetId)) {

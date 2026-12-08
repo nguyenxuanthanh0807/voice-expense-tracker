@@ -9,9 +9,11 @@
 const TEST_GID = 470002712;
 const USERS_GID = 1095318467;
 const LOG_GID = 1126465873;
+const SUMMARY_GID = 296881266;
 const TEST_TITLE = 'Bản sao của THÁNG 12';
 const USERS_TITLE = 'Người Dùng';
 const LOG_TITLE = 'NHẬT KÝ';
+const SUMMARY_TITLE = 'TỔNG KẾT';
 
 const OWNER = 'owner@test.local';
 const MEMBER = 'em@test.local';
@@ -81,6 +83,7 @@ function rowsWithoutTemplate() {
  * @param {string} opts.memberStatus trạng thái của tài khoản MEMBER (mặc định hoạt động)
  * @param {boolean} opts.noUsersSheet bỏ hẳn tab "Người Dùng"
  * @param {boolean} opts.noLogSheet   bỏ hẳn tab "NHẬT KÝ"
+ * @param {boolean} opts.withSummarySheet thêm tab "TỔNG KẾT" (chỉ đọc)
  * @param {boolean} opts.protectDate  khoá (protected range) cột NGÀY của tab test
  */
 function workbook(opts = {}) {
@@ -123,6 +126,21 @@ function workbook(opts = {}) {
     });
   }
 
+  if (opts.withSummarySheet) {
+    // Có bảng trông giống bảng chi phí, nhưng tab này CHỈ ĐỌC.
+    sheets.push({
+      sheetId: SUMMARY_GID,
+      title: SUMMARY_TITLE,
+      rows: [
+        ['TỔNG KẾT THÁNG'],
+        [],
+        ['NGÀY', 'Nội dung', 'Tiền chi'],
+        ['01/12/2026', 'Tổng thu', 100000],
+        ['', 'Tổng chi', 50000]
+      ]
+    });
+  }
+
   return sheets;
 }
 
@@ -134,8 +152,8 @@ function workbookWithRecentDuplicate(note, amount, dateTime) {
 }
 
 module.exports = {
-  TEST_GID, USERS_GID, LOG_GID,
-  TEST_TITLE, USERS_TITLE, LOG_TITLE,
+  TEST_GID, USERS_GID, LOG_GID, SUMMARY_GID,
+  TEST_TITLE, USERS_TITLE, LOG_TITLE, SUMMARY_TITLE,
   OWNER, MEMBER, HEADER, LOG_HEADERS, USERS_HEADERS, TABLE_NAME,
   tableMeta, defaultRows, rowsWithoutTemplate,
   workbook, workbookWithRecentDuplicate

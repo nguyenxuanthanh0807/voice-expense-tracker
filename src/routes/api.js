@@ -6,7 +6,7 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, listSheets, invalidateValuesCache
 } = require('../sheets-client');
 const {
-  detectTables, isSystemSheet, buildRowValues, findRecentDuplicate, colLetter
+  detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate, colLetter
 } = require('../tables');
 const { insertRowInTable } = require('../writer');
 const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo');
@@ -29,7 +29,10 @@ module.exports = function register(app) {
 app.get('/api/sheets', requireLogin, async (req, res) => {
   try {
     const sheets = getSheetsClient();
-    res.json({ sheets: await listSheets(sheets), defaultSheetId: SHEET_GID });
+    const list = (await listSheets(sheets)).map(s => ({
+      ...s, readOnly: isReadOnlySheet(s.title)
+    }));
+    res.json({ sheets: list, defaultSheetId: SHEET_GID });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -42,8 +45,9 @@ app.get('/api/tables', requireLogin, async (req, res) => {
     const meta = await getSpreadsheetMeta(sheets);
     const current = meta.find(m => m.sheetId === gid) || meta[0];
     const rows = await readAllValues(sheets, current.title);
-    const tables = isSystemSheet(current.title) ? [] : detectTables(rows, current.tables || []);
-    res.json({ sheetTitle: current.title, tables });
+    const readOnly = isReadOnlySheet(current.title);
+    const tables = readOnly ? [] : detectTables(rows, current.tables || []);
+    res.json({ sheetTitle: current.title, readOnly, tables });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -70,9 +74,9 @@ app.post('/api/submit-expense', requireLogin,
     const meta = await getSpreadsheetMeta(sheets);
     const current = meta.find(m => m.sheetId === gid) || meta[0];
 
-    // Tab hệ thống (Người Dùng / NHẬT KÝ) không phải bảng chi tiêu → không ghi
-    if (isSystemSheet(current.title)) {
-      return res.status(400).json({ error: 'Tab này là tab hệ thống, không ghi chi tiêu vào được.' });
+    // Tab hệ thống / tổng hợp / biểu mẫu là chỉ đọc → không ghi chi tiêu
+    if (isReadOnlySheet(current.title)) {
+      return res.status(400).json({ error: 'Tab này chỉ đọc, không ghi chi tiêu vào được.' });
     }
 
     const rows = await readAllValues(sheets, current.title);
@@ -264,8 +268,8 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     const meta = await getSpreadsheetMeta(sheets);
     const current = meta.find(m => m.sheetId === gid) || meta[0];
 
-    if (isSystemSheet(current.title)) {
-      return res.status(400).json({ error: 'Tab hệ thống không có số liệu chi tiêu.' });
+    if (isReadOnlySheet(current.title)) {
+      return res.status(400).json({ error: 'Tab này chỉ đọc, không có số liệu chi tiêu.' });
     }
 
     const rows = await readAllValues(sheets, current.title);
