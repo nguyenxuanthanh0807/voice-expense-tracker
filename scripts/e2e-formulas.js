@@ -37,12 +37,16 @@ const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
     return (await sheets.spreadsheets.values.get(p)).data.values || [];
   };
 
-  /** Chụp trạng thái công thức + tổng của 1 bảng */
-  async function snapshot(table) {
+  /**
+   * Chụp trạng thái công thức + tổng của 1 bảng.
+   * `endRow` cố định lấy TRƯỚC khi ghi: sau khi ghi, lastDataRow tăng làm range
+   * tự mở rộng và đếm thêm công thức của dòng kế tiếp (false positive).
+   */
+  async function snapshot(table, endRow) {
     const c1 = app.colLetter(table.startCol + 1);
     const c2 = app.colLetter(table.startCol + table.columnNames.length);
     const r1 = table.headerRow + 1;
-    const r2 = table.lastDataRow + 3;
+    const r2 = endRow || table.endRow || (table.lastDataRow + 3);
     const range = `${c1}${r1}:${c2}${r2}`;
 
     const formulaRows = await values(range, 'FORMULA');
@@ -87,7 +91,8 @@ const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
       const table = await findTable(key);
       if (!table) { L.check(`${key}: tìm thấy bảng`, false); continue; }
 
-      const before = await snapshot(table);
+      const beforeEnd = table.endRow;
+      const before = await snapshot(table, beforeEnd);
       L.check(`${key}: trước khi ghi có công thức`, before.formCount > 0,
         `${before.formCount} công thức, tổng ${before.dataSum}`);
 
@@ -101,7 +106,7 @@ const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
 
       if (!row) continue;
 
-      const after = await snapshot(await findTable(key));
+      const after = await snapshot(await findTable(key), beforeEnd);
       L.check(`${key}: KHÔNG mất công thức`, after.formCount >= before.formCount,
         `${before.formCount} → ${after.formCount}`);
       L.check(`${key}: KHÔNG có ô lỗi công thức`, after.errs.length === 0,
@@ -129,7 +134,7 @@ const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
         L.check(`${key}: hoàn tác thành công`, u.status === 200 && u.json?.success === true);
         tokens.pop();
 
-        const back = await snapshot(await findTable(key));
+        const back = await snapshot(await findTable(key), beforeEnd);
         L.check(`${key}: hoàn tác trả tổng về như cũ`, back.dataSum === before.dataSum,
           `${back.dataSum} (trước: ${before.dataSum})`);
         L.check(`${key}: hoàn tác giữ nguyên công thức`, back.formCount === before.formCount,
