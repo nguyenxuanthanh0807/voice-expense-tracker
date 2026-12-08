@@ -37,7 +37,8 @@
 
   async function loadSheets() {
     const data = await getJson('/api/sheets');
-    state.sheets = data.sheets || [];
+    // Chỉ tab dữ liệu (bỏ tab hệ thống / tổng hợp / biểu mẫu)
+    state.sheets = (data.sheets || []).filter(s => !s.readOnly);
     fillSelect(el('sheetSelect'), state.sheets.map(s => ({ value: s.sheetId, title: s.title })),
       s => s.title);
     if (data.defaultSheetId != null && state.sheets.some(s => s.sheetId === data.defaultSheetId)) {
@@ -60,8 +61,13 @@
 
   function clearSummary() {
     ['statTotal', 'statCount', 'statAverage', 'statMax'].forEach(id => { el(id).textContent = '—'; });
+    const delta = el('statDelta');
+    delta.textContent = '';
+    delta.className = 'delta';
     el('topNotes').innerHTML = '';
     el('notesEmpty').hidden = false;
+    el('weekRows').innerHTML = '';
+    el('weekEmpty').hidden = false;
     el('payerCard').hidden = true;
     el('chartEmpty').hidden = false;
     el('chartEmpty').textContent = 'Chưa có khoản chi nào trong tháng này.';
@@ -106,6 +112,8 @@
 
     el('chartTitle').textContent = 'Chi theo ngày — ' + data.monthLabel;
     drawChart(data);
+    renderDelta(data);
+    renderWeeks(data);
     renderNotes(data.topNotes);
     renderPayer(data.byPayer);
 
@@ -161,6 +169,53 @@
           }
         }
       }
+    });
+  }
+
+  function renderDelta(data) {
+    const box = el('statDelta');
+    box.textContent = '';
+    box.className = 'delta';
+    const prev = data.previous;
+    if (!prev) return;
+
+    if (!prev.total) {
+      if (data.total) box.textContent = 'Tháng trước chưa có khoản chi';
+      return;
+    }
+
+    const pct = Math.round(((data.total - prev.total) / prev.total) * 100);
+    const sign = pct > 0 ? '+' : '';
+    box.textContent = `${sign}${pct}% so với ${prev.monthLabel}`;
+    if (pct > 0) box.className = 'delta up';
+    else if (pct < 0) box.className = 'delta down';
+  }
+
+  function renderWeeks(data) {
+    const box = el('weekRows');
+    box.innerHTML = '';
+    const weeks = data.byWeek || [];
+    el('weekEmpty').hidden = weeks.length > 0;
+    weeks.forEach((w) => {
+      const from = (w.week - 1) * 7 + 1;
+      const to = Math.min(w.week * 7, data.daysInMonth);
+      const row = document.createElement('div');
+      row.className = 'payer-row';
+
+      const label = document.createElement('span');
+      label.className = 'week-label';
+      label.textContent = `Tuần ${w.week}`;
+      const sub = document.createElement('span');
+      sub.className = 'week-sub';
+      sub.textContent = `${from}–${to}/${Number(data.month.slice(5))} · ${fmt.format(w.count)} lần`;
+      label.appendChild(sub);
+
+      const total = document.createElement('strong');
+      total.textContent = money(w.total);
+
+      row.appendChild(label);
+      row.appendChild(total);
+      box.appendChild(row);
     });
   }
 

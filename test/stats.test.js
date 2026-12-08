@@ -9,7 +9,7 @@ require('../test-support/env');
 
 const { detectTables } = require('../src/tables');
 const {
-  isValidMonth, parseDateParts, currentMonthVN, summarizeMonth
+  isValidMonth, parseDateParts, currentMonthVN, shiftMonth, summarizeMonth
 } = require('../src/stats');
 
 const HEADER = [
@@ -118,6 +118,15 @@ test('summarizeMonth — tháng không hợp lệ trả null', () => {
   assert.strictEqual(summarizeMonth(rows, table, '12/2026'), null);
   assert.strictEqual(summarizeMonth(rows, table, ''), null);
   assert.strictEqual(summarizeMonth(rows, null, '2026-12'), null);
+});
+
+test('shiftMonth — lùi/tiến qua năm đúng', () => {
+  assert.strictEqual(shiftMonth('2026-12', -1), '2026-11');
+  assert.strictEqual(shiftMonth('2026-01', -1), '2025-12');
+  assert.strictEqual(shiftMonth('2026-12', 1), '2027-01');
+  assert.strictEqual(shiftMonth('2026-12', 0), '2026-12');
+  assert.strictEqual(shiftMonth('', -1), '');
+  assert.strictEqual(shiftMonth('12/2026', -1), '');
 });
 
 test('isValidMonth / parseDateParts / currentMonthVN', () => {

@@ -6,7 +6,7 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues
 } = require('../sheets-client');
 const {
-  detectTables, isSystemSheet, normalizeCell, colLetter
+  detectTables, isReadOnlySheet, normalizeCell, colLetter
 } = require('../tables');
 const {
   serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey
@@ -42,7 +42,10 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   try {
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    sheetList = meta.map(m => ({ sheetId: m.sheetId, title: m.title, index: m.index }));
+    sheetList = meta.map(m => ({
+      sheetId: m.sheetId, title: m.title, index: m.index,
+      readOnly: isReadOnlySheet(m.title)
+    }));
 
     if (meta.length > 0 && !meta.some(m => m.sheetId === currentSheetId)) {
       currentSheetId = meta.some(m => m.sheetId === SHEET_GID) ? SHEET_GID : meta[0].sheetId;
@@ -52,9 +55,12 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     sheetTitle = current.title;
 
     const rows = await readAllValues(sheets, sheetTitle);
-    tables = isSystemSheet(sheetTitle) ? [] : detectTables(rows, current.tables || []);
+    const readOnly = isReadOnlySheet(sheetTitle);
+    tables = readOnly ? [] : detectTables(rows, current.tables || []);
 
-    if (tables.length === 0) {
+    if (readOnly) {
+      warning = `Tab "${sheetTitle}" chỉ đọc — chọn tab tháng để ghi chi tiêu.`;
+    } else if (tables.length === 0) {
       warning = `Không nhận ra bảng nào trong sheet "${sheetTitle}".`;
     } else {
       let table = tables.find(t => t.key === String(currentTableKey));

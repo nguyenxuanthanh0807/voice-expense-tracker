@@ -6,14 +6,14 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, listSheets, invalidateValuesCache
 } = require('../sheets-client');
 const {
-  detectTables, isSystemSheet, buildRowValues, findRecentDuplicate, colLetter
+  detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate, colLetter
 } = require('../tables');
 const { insertRowInTable } = require('../writer');
 const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo');
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { vnNowMs } = require('../time');
-const { isValidMonth, currentMonthVN, summarizeMonth } = require('../stats');
+const { isValidMonth, currentMonthVN, shiftMonth, summarizeMonth } = require('../stats');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
 
@@ -29,7 +29,10 @@ module.exports = function register(app) {
 app.get('/api/sheets', requireLogin, async (req, res) => {
   try {
     const sheets = getSheetsClient();
-    res.json({ sheets: await listSheets(sheets), defaultSheetId: SHEET_GID });
+    const list = (await listSheets(sheets)).map(s => ({
+      ...s, readOnly: isReadOnlySheet(s.title)
+    }));
+    res.json({ sheets: list, defaultSheetId: SHEET_GID });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -40,10 +43,14 @@ app.get('/api/tables', requireLogin, async (req, res) => {
     const gid = Number(req.query.sheetId) || SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
     const rows = await readAllValues(sheets, current.title);
-    const tables = isSystemSheet(current.title) ? [] : detectTables(rows, current.tables || []);
-    res.json({ sheetTitle: current.title, tables });
+    const readOnly = isReadOnlySheet(current.title);
+    const tables = readOnly ? [] : detectTables(rows, current.tables || []);
+    res.json({ sheetTitle: current.title, readOnly, tables });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -68,11 +75,14 @@ app.post('/api/submit-expense', requireLogin,
 
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
 
-    // Tab hệ thống (Người Dùng / NHẬT KÝ) không phải bảng chi tiêu → không ghi
-    if (isSystemSheet(current.title)) {
-      return res.status(400).json({ error: 'Tab này là tab hệ thống, không ghi chi tiêu vào được.' });
+    // Tab hệ thống / tổng hợp / biểu mẫu là chỉ đọc → không ghi chi tiêu
+    if (isReadOnlySheet(current.title)) {
+      return res.status(400).json({ error: 'Tab này chỉ đọc, không ghi chi tiêu vào được.' });
     }
 
     const rows = await readAllValues(sheets, current.title);
@@ -242,7 +252,10 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
     const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
     const rows = await readAllValues(sheets, current.title);
     const tables = detectTables(rows, current.tables || []);
     const table = tables.find(t => t.key === req.params.tableKey);
@@ -262,10 +275,13 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
 
-    if (isSystemSheet(current.title)) {
-      return res.status(400).json({ error: 'Tab hệ thống không có số liệu chi tiêu.' });
+    if (isReadOnlySheet(current.title)) {
+      return res.status(400).json({ error: 'Tab này chỉ đọc, không có số liệu chi tiêu.' });
     }
 
     const rows = await readAllValues(sheets, current.title);
@@ -278,11 +294,17 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
 
     const month = isValidMonth(req.query.month) ? String(req.query.month) : currentMonthVN();
+    const summary = summarizeMonth(rows, table, month);
+    const prevMonth = shiftMonth(month, -1);
+    const prev = prevMonth ? summarizeMonth(rows, table, prevMonth) : null;
     res.json({
       sheetTitle: current.title,
       tableKey: table.key,
       label: table.label,
-      ...summarizeMonth(rows, table, month)
+      ...summary,
+      previous: prev
+        ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
+        : null
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

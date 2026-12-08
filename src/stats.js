@@ -32,6 +32,14 @@ function currentMonthVN(todayVN) {
   return `${p.y}-${String(p.m).padStart(2, '0')}`;
 }
 
+/** Dịch tháng: shiftMonth("2026-01", -1) → "2025-12" */
+function shiftMonth(month, delta) {
+  const m = MONTH_RE.exec(String(month == null ? '' : month).trim());
+  if (!m) return '';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + Number(delta || 0), 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 /** Cột chứa số tiền của bảng (0-based) hoặc -1 */
 function amountColumn(table) {
   if (!table) return -1;
@@ -141,6 +149,6 @@ function summarizeMonth(rows, table, month) {
 }
 
 module.exports = {
-  MONTH_RE, isValidMonth, parseDateParts, currentMonthVN,
+  MONTH_RE, isValidMonth, parseDateParts, currentMonthVN, shiftMonth,
   amountColumn, payerColumn, summarizeMonth
 };

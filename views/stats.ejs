@@ -79,6 +79,9 @@
     }
     .stat span { display: block; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
     .stat strong { font-size: 20px; color: #2a2f3c; overflow-wrap: anywhere; }
+    .stat .delta { display: block; font-size: 12px; margin-top: 6px; color: #7a8194; }
+    .stat .delta.up { color: #c0392b; }
+    .stat .delta.down { color: #1e8e5a; }
 
     .chart-wrap { position: relative; height: 260px; }
     .empty { font-size: 14px; color: #98a0b3; text-align: center; padding: 10px 0; }
@@ -104,6 +107,8 @@
       border-bottom: 1px dashed #e7ebf3; font-size: 14px;
     }
     .payer-row:last-child { border-bottom: none; }
+    .payer-row .week-label { color: #2a2f3c; }
+    .payer-row .week-sub { color: #98a0b3; font-size: 12px; margin-left: 6px; }
 
     .readonly { font-size: 12px; color: #7a8194; text-align: center; }
 
@@ -149,7 +154,7 @@
     </div>
 
     <div class="stats-grid">
-      <div class="stat"><span>Tổng chi</span><strong id="statTotal">—</strong></div>
+      <div class="stat"><span>Tổng chi</span><strong id="statTotal">—</strong><small class="delta" id="statDelta"></small></div>
       <div class="stat"><span>Số khoản</span><strong id="statCount">—</strong></div>
       <div class="stat"><span>Trung bình</span><strong id="statAverage">—</strong></div>
       <div class="stat"><span>Lớn nhất</span><strong id="statMax">—</strong></div>
@@ -159,6 +164,12 @@
       <h2 id="chartTitle">Chi theo ngày</h2>
       <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
       <p class="empty" id="chartEmpty" hidden>Chưa có khoản chi nào trong tháng này.</p>
+    </div>
+
+    <div class="card">
+      <h2>Chi theo tuần</h2>
+      <div id="weekRows"></div>
+      <p class="empty" id="weekEmpty">Chưa có dữ liệu.</p>
     </div>
 
     <div class="card">

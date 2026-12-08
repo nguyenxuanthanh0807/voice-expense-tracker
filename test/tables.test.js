@@ -256,6 +256,19 @@ test('isSystemSheet — chặn ghi vào tab hệ thống', () => {
   assert.ok(!isSystemSheet('Bản sao của THÁNG 12'));
 });
 
+test('isReadOnlySheet — chặn tab tổng hợp / biểu mẫu', () => {
+  const { isReadOnlySheet } = app;
+  assert.ok(isReadOnlySheet('TỔNG KẾT'));
+  assert.ok(isReadOnlySheet(' tổng kết '));
+  assert.ok(isReadOnlySheet('Câu trả lời biểu mẫu 1'));
+  assert.ok(isReadOnlySheet('Câu trả lời biểu mẫu 12'));
+  assert.ok(isReadOnlySheet('Người Dùng'));
+  assert.ok(isReadOnlySheet('NHẬT KÝ'));
+  assert.ok(!isReadOnlySheet('THÁNG 12'));
+  assert.ok(!isReadOnlySheet('Bản sao của THÁNG 12'));
+  assert.ok(!isReadOnlySheet(''));
+});
+
 test('isHighlightColor — nhận diện màu vàng highlight', () => {
   const { isHighlightColor, HIGHLIGHT_COLOR } = app;
   assert.ok(isHighlightColor(HIGHLIGHT_COLOR));

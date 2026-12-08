@@ -133,6 +133,32 @@ test('GET /api/tables — tab hệ thống không có bảng chi tiêu', async (
   assert.deepStrictEqual(r.json.tables, []);
 });
 
+test('GET /api/tables — sheetId lạ thì 400, không đọc nhầm tab', async () => {
+  const r = await api('GET', '/api/tables?sheetId=999999');
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy tab/);
+});
+
+test('GET /api/tables — tab TỔNG KẾT chỉ đọc, không trả bảng', async () => {
+  fake.load(fixtures.workbook({ withSummarySheet: true }));
+  const r = await api('GET', `/api/tables?sheetId=${fixtures.SUMMARY_GID}`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.sheetTitle, fixtures.SUMMARY_TITLE);
+  assert.strictEqual(r.json.readOnly, true);
+  assert.deepStrictEqual(r.json.tables, []);
+});
+
+test('GET /api/sheets — đánh dấu readOnly cho tab tổng hợp', async () => {
+  fake.load(fixtures.workbook({ withSummarySheet: true }));
+  const r = await api('GET', '/api/sheets');
+  assert.strictEqual(r.status, 200);
+  const summary = r.json.sheets.find(s => s.sheetId === fixtures.SUMMARY_GID);
+  assert.ok(summary);
+  assert.strictEqual(summary.readOnly, true);
+  const data = r.json.sheets.find(s => s.sheetId === fixtures.TEST_GID);
+  assert.strictEqual(data.readOnly, false);
+});
+
 test('GET /api/tables — chưa đăng nhập thì 401', async () => {
   const r = await api('GET', '/api/tables', null, { cookie: false });
   assert.strictEqual(r.status, 401);
@@ -154,10 +180,27 @@ test('POST /api/submit-expense — thiếu dữ liệu thì 400', async () => {
 test('POST /api/submit-expense — tab hệ thống bị chặn', async () => {
   const r = await api('POST', '/api/submit-expense', submit({ sheetId: fixtures.USERS_GID }));
   assert.strictEqual(r.status, 400);
-  assert.match(r.json.error, /hệ thống/);
+  assert.match(r.json.error, /chỉ đọc|hệ thống/);
 });
 
 // ---------- Ghi (fill: dùng dòng trống đã kéo công thức) ----------
+
+test('POST /api/submit-expense — sheetId lạ bị chặn, không ghi nhầm tab', async () => {
+  const before = fake.sheet(fixtures.TEST_TITLE).grid.map(r => r.slice());
+  const r = await api('POST', '/api/submit-expense', submit({ sheetId: 999999 }));
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy tab/);
+  assert.deepStrictEqual(fake.sheet(fixtures.TEST_TITLE).grid, before);
+});
+
+test('POST /api/submit-expense — tab TỔNG KẾT bị chặn (chỉ đọc)', async () => {
+  fake.load(fixtures.workbook({ withSummarySheet: true }));
+  const before = fake.sheet(fixtures.SUMMARY_TITLE).grid.map(r => r.slice());
+  const r = await api('POST', '/api/submit-expense', submit({ sheetId: fixtures.SUMMARY_GID }));
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /chỉ đọc/);
+  assert.deepStrictEqual(fake.sheet(fixtures.SUMMARY_TITLE).grid, before);
+});
 
 test('POST /api/submit-expense — điền dòng trống, không đè công thức', async () => {
   const r = await api('POST', '/api/submit-expense', submit());
@@ -414,6 +457,16 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   assert.strictEqual(fake.getState().batchLog.length, 0);
 });
 
+test('GET /api/stats — kèm tổng tháng trước để so sánh', async () => {
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.json.previous);
+  assert.strictEqual(r.json.previous.month, '2026-11');
+  assert.strictEqual(r.json.previous.monthLabel, 'Tháng 11/2026');
+  assert.strictEqual(r.json.previous.total, 0);
+  assert.strictEqual(r.json.previous.count, 0);
+});
+
 test('GET /api/stats — tableKey lạ thì dùng bảng chi phí đầu tiên', async () => {
   const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&tableKey=khong-co&month=2026-12`);
   assert.strictEqual(r.status, 200);
@@ -429,6 +482,19 @@ test('GET /api/stats — thiếu month thì dùng tháng hiện tại (giờ VN)
 test('GET /api/stats — tab hệ thống bị chặn', async () => {
   const r = await api('GET', `/api/stats?sheetId=${fixtures.USERS_GID}&month=2026-12`);
   assert.strictEqual(r.status, 400);
+});
+
+test('GET /api/stats — sheetId lạ thì 400', async () => {
+  const r = await api('GET', '/api/stats?sheetId=999999');
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy tab/);
+});
+
+test('GET /api/stats — tab TỔNG KẾT bị chặn (chỉ đọc)', async () => {
+  fake.load(fixtures.workbook({ withSummarySheet: true }));
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.SUMMARY_GID}`);
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /chỉ đọc/);
 });
 
 test('GET /api/stats — chưa đăng nhập thì 401', async () => {

@@ -35,6 +35,12 @@ Cột (tab test): `NGÀY | Chi phí (anh trả) | TIỀN CÒN LẠI | Ghi chú`
 ### 4. `TỔNG KẾT`
 Bảng tổng hợp tham chiếu các tuần; cột A có protected range (chỉ đọc).
 
+## Tab chỉ đọc
+
+`TỔNG KẾT` và các tab `Câu trả lời biểu mẫu *` là **chỉ đọc**: app không nhận diện
+bảng, không ghi chi tiêu, không thống kê. Thêm tab khác bằng env `READONLY_SHEETS`
+(cách nhau dấu phẩy). Logic ở `src/sheet-tabs.js`.
+
 ## Tab hệ thống
 
 ### `Người Dùng`
