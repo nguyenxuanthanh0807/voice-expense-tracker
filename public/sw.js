@@ -3,14 +3,15 @@
 // API luôn gọi mạng (không cache) để dữ liệu không bị cũ
 // =====================================================
 
-const CACHE = 'vet-v14';
+// Khi sửa JS/CSS: tăng số này VÀ `?v=` trong views/*.ejs để tránh cache cũ.
+const CACHE = 'vet-v15';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',
-  '/js/parser.js',
-  '/js/recognition.js',
-  '/js/ui.js',
-  '/js/stats.js',
+  '/js/parser.js?v=15',
+  '/js/recognition.js?v=15',
+  '/js/ui.js?v=15',
+  '/js/stats.js?v=15',
   '/icons/icon-192.png',
   '/icons/icon-512.png'
 ];
