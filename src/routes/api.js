@@ -43,7 +43,10 @@ app.get('/api/tables', requireLogin, async (req, res) => {
     const gid = Number(req.query.sheetId) || SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
     const rows = await readAllValues(sheets, current.title);
     const readOnly = isReadOnlySheet(current.title);
     const tables = readOnly ? [] : detectTables(rows, current.tables || []);
@@ -72,7 +75,10 @@ app.post('/api/submit-expense', requireLogin,
 
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
 
     // Tab hệ thống / tổng hợp / biểu mẫu là chỉ đọc → không ghi chi tiêu
     if (isReadOnlySheet(current.title)) {
@@ -246,7 +252,10 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
     const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
     const rows = await readAllValues(sheets, current.title);
     const tables = detectTables(rows, current.tables || []);
     const table = tables.find(t => t.key === req.params.tableKey);
@@ -266,7 +275,10 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid) || meta[0];
+    const current = meta.find(m => m.sheetId === gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
 
     if (isReadOnlySheet(current.title)) {
       return res.status(400).json({ error: 'Tab này chỉ đọc, không có số liệu chi tiêu.' });
