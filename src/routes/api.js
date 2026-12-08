@@ -12,8 +12,10 @@ const { insertRowInTable } = require('../writer');
 const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo');
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
-const { vnNowMs } = require('../time');
+const { vnNowMs, getTodayVN } = require('../time');
 const { isValidMonth, currentMonthVN, shiftMonth, summarizeMonth } = require('../stats');
+const { buildInsights } = require('../insights');
+const { isAiEnabled } = require('../ai-advice');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
 
@@ -297,14 +299,21 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     const summary = summarizeMonth(rows, table, month);
     const prevMonth = shiftMonth(month, -1);
     const prev = prevMonth ? summarizeMonth(rows, table, prevMonth) : null;
+    const previous = prev
+      ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
+      : null;
+    const insights = buildInsights({ ...summary, previous }, {
+      todayVN: getTodayVN(),
+      nowMonth: currentMonthVN()
+    });
     res.json({
       sheetTitle: current.title,
       tableKey: table.key,
       label: table.label,
       ...summary,
-      previous: prev
-        ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
-        : null
+      previous,
+      insights,
+      aiEnabled: isAiEnabled()
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

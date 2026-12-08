@@ -110,6 +110,29 @@
     .payer-row .week-label { color: #2a2f3c; }
     .payer-row .week-sub { color: #98a0b3; font-size: 12px; margin-left: 6px; }
 
+    .insights { list-style: none; }
+    .insights li {
+      display: flex; gap: 10px; padding: 10px 0;
+      border-bottom: 1px dashed #e7ebf3; font-size: 14px;
+    }
+    .insights li:last-child { border-bottom: none; }
+    .insights .ico { flex: none; font-size: 18px; line-height: 1.3; }
+    .insights .body { min-width: 0; }
+    .insights .ttl { font-weight: 600; color: #2a2f3c; }
+    .insights .txt { color: #5b6478; font-size: 13px; line-height: 1.45; margin-top: 2px; }
+    .insights li.warn .ttl { color: #b35a00; }
+    .insights li.good .ttl { color: #1e8e5a; }
+
+    .ai-box {
+      margin-top: 14px; padding: 12px; border-radius: 10px;
+      background: #f5f6ff; border: 1px solid #dfe3ff;
+    }
+    .ai-box .ai-title {
+      font-size: 12px; font-weight: 700; color: #4c5bd4;
+      margin-bottom: 6px; text-transform: uppercase; letter-spacing: .3px;
+    }
+    .ai-box p { font-size: 13px; line-height: 1.55; color: #3a4152; white-space: pre-line; }
+
     .readonly { font-size: 12px; color: #7a8194; text-align: center; }
 
     @media (max-width: 420px) {
@@ -161,6 +184,16 @@
     </div>
 
     <div class="card">
+      <h2>💡 Gợi ý cho bạn</h2>
+      <ul class="insights" id="insightList"></ul>
+      <p class="empty" id="insightEmpty">Chưa có gợi ý.</p>
+      <div class="ai-box" id="aiBox" hidden>
+        <div class="ai-title">🤖 Nhận xét AI</div>
+        <p id="aiText"></p>
+      </div>
+    </div>
+
+    <div class="card">
       <h2 id="chartTitle">Chi theo ngày</h2>
       <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
       <p class="empty" id="chartEmpty" hidden>Chưa có khoản chi nào trong tháng này.</p>
@@ -199,6 +232,6 @@
     }
   </script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=15"></script>
+  <script src="/js/stats.js?v=16"></script>
 </body>
 </html>

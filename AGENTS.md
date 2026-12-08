@@ -16,6 +16,8 @@ src/
   time.js                 # ngày giờ VN (mọi nơi phải dùng)
   tables.js               # dò bảng + dựng dòng cần ghi (hàm thuần)
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
+  insights.js             # gợi ý chi tiêu bằng rule (hàm thuần, CHỈ ĐỌC)
+  ai-advice.js            # lớp AI tuỳ chọn (tắt mặc định, chỉ diễn giải)
   sheets-client.js        # Service Account, retry, cache metadata
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức
   format.js               # tô màu highlight, định dạng ngày
@@ -25,13 +27,13 @@ src/
   stt.js                  # Cloudflare Whisper turbo (language vi) + giới hạn 30 lần/giờ
   retry.js  lock.js  security.js
   rate-limit.js           # giới hạn số lần gọi (in-memory, best-effort)
-  routes/                 # pages, auth, api, stt
+  routes/                 # pages, auth, api, stt, advice
 views/                    # EJS: welcome, dashboard, stats
 public/                   # parser.js, recognition.js, ui.js, sw.js, icons
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
 test-support/             # Sheets giả (in-memory) + fixtures cho test route
-docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, TROUBLESHOOTING
+docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADVICE, TROUBLESHOOTING
 ```
 
 ## Commands
@@ -119,7 +121,8 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Đọc lại dòng đích trước khi ghi (chống 2 request ghi trùng + không đè công thức).
 - Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409 (client xác nhận → gửi `force: true`).
 - Hoàn tác (cả mode `insert`) chỉ **xoá giá trị ô**, KHÔNG xoá dòng.
-- Trang `/stats` và `GET /api/stats` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
+- Trang `/stats`, `GET /api/stats`, `GET /api/advice` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
+- Gợi ý chi tiêu: rule trong `src/insights.js` luôn chạy; AI trong `src/ai-advice.js` tắt mặc định (`AI_ADVICE_ENABLED`).
 - Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.
 - Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 
