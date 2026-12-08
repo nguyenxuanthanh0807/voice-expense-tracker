@@ -19,6 +19,44 @@ function renderParsed(data) {
   document.getElementById('submitBtn').style.display = 'block';
   const retry = document.getElementById('retryBtn');
   if (retry) retry.style.display = 'block';
+  const cancel = document.getElementById('cancelBtn');
+  if (cancel) cancel.style.display = 'block';
+
+  bindAmountPreview();
+  updateAmountPreview();
+}
+
+/** Gắn listener 1 lần cho ô số tiền (hiện lại số sẽ ghi) */
+function bindAmountPreview() {
+  const input = document.getElementById('pAmount');
+  if (!input || input.dataset.previewBound) return;
+  input.addEventListener('input', updateAmountPreview);
+  input.dataset.previewBound = '1';
+}
+
+/** Hiện "Sẽ ghi: 50.000 đ" để người dùng soát lại trước khi gửi */
+function updateAmountPreview() {
+  const input = document.getElementById('pAmount');
+  const box = document.getElementById('amountPreview');
+  if (!input || !box) return;
+  const n = Number(input.value) || 0;
+  if (!n) {
+    box.style.display = 'none';
+    box.textContent = '';
+    box.className = 'amount-preview';
+    return;
+  }
+  box.style.display = 'block';
+  box.className = 'amount-preview' + (n < 0 ? ' bad' : '');
+  box.textContent = n < 0
+    ? 'Số tiền không được âm'
+    : 'Sẽ ghi: ' + new Intl.NumberFormat('vi-VN').format(n) + ' đ';
+}
+
+/** Ngày hợp lệ: 4/12, 4/12/2026, 4/12/2026 15:34 */
+function isValidDateInput(s) {
+  if (!s) return true;
+  return /^\d{1,2}\/\d{1,2}(\/\d{2,4})?(\s+\d{1,2}:\d{2}(:\d{2})?)?$/.test(s);
 }
 
 /** "4/12/2026" → "4/12/2026 08:51" (giờ VN), giữ nguyên nếu đã có giờ */
@@ -82,6 +120,12 @@ async function submitToSheet() {
       btn.disabled = false;
       submitting = false;
       return;
+    }
+    if (!isValidDateInput(dateVal)) {
+      throw new Error('Ngày không hợp lệ — dùng dạng 4/12/2026 hoặc 4/12.');
+    }
+    if (amountVal < 0) {
+      throw new Error('Số tiền không được âm.');
     }
 
     const payload = {
@@ -150,6 +194,14 @@ function resetParsedPanel() {
   document.getElementById('parsedResult').style.display = 'none';
   const retryBtn = document.getElementById('retryBtn');
   if (retryBtn) retryBtn.style.display = 'none';
+  const cancelBtn = document.getElementById('cancelBtn');
+  if (cancelBtn) cancelBtn.style.display = 'none';
+  const preview = document.getElementById('amountPreview');
+  if (preview) {
+    preview.style.display = 'none';
+    preview.textContent = '';
+    preview.className = 'amount-preview';
+  }
   const warn = document.getElementById('confidenceWarn');
   if (warn) warn.style.display = 'none';
   ['pDate', 'pCategory', 'pAmount', 'pNote'].forEach(id => {

@@ -149,6 +149,14 @@
       font-size: 14px; font-weight: 600; cursor: pointer; display: none;
     }
     .retry-btn:hover { background: #eef1ff; }
+    .retry-btn.cancel-btn { color: #6b7280; border-color: #d1d5db; margin-top: 8px; }
+    .retry-btn.cancel-btn:hover { background: #f3f4f6; }
+
+    .amount-preview {
+      display: none; text-align: right; font-size: 12px;
+      color: #1e7b34; margin: -2px 0 6px;
+    }
+    .amount-preview.bad { color: #c0392b; }
 
     .confidence-warn {
       display: none; margin-top: 8px; font-size: 12px; line-height: 1.45;
@@ -286,8 +294,8 @@
       <% } %>
 
       <div class="mic-wrap">
-        <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎙️</button>
-        <p class="status" id="statusText">Nhấn nút để bắt đầu nói</p>
+        <button class="mic-btn" id="micBtn" type="button" aria-label="Bắt đầu ghi âm" onclick="toggleRecording()">🎙️</button>
+        <p class="status" id="statusText" role="status" aria-live="polite">Nhấn nút để bắt đầu nói</p>
       </div>
 
       <label class="field-label" for="manualInput">⌨️ Hoặc gõ câu nói (dùng khi không có micro / HTTP)</label>
@@ -300,7 +308,7 @@
       <div class="transcript" id="transcriptBox"></div>
       <div class="confidence-warn" id="confidenceWarn"></div>
 
-      <div class="parsed" id="parsedResult">
+      <div class="parsed" id="parsedResult" aria-live="polite">
         <h3>✅ Đã phân tích</h3>
         <div class="hint">Sửa lại nếu cần rồi bấm "Ghi vào Google Sheet"</div>
         <div class="prow"><span class="k">Ngày</span>
@@ -309,12 +317,14 @@
           <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)"></div>
         <div class="prow"><span class="k">Số tiền</span>
           <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0"></div>
+        <div class="amount-preview" id="amountPreview"></div>
         <div class="prow"><span class="k">Ghi chú</span>
           <input class="v-edit" id="pNote" type="text" placeholder="Nội dung chi tiêu"></div>
       </div>
 
-      <button class="submit-btn" id="submitBtn" onclick="submitToSheet()">📤 Ghi vào Google Sheet</button>
-      <button class="retry-btn" id="retryBtn" onclick="restartRecording()">🎙️ Nói lại</button>
+      <button class="submit-btn" id="submitBtn" type="button" onclick="submitToSheet()">📤 Ghi vào Google Sheet</button>
+      <button class="retry-btn" id="retryBtn" type="button" onclick="restartRecording()">🎙️ Nói lại</button>
+      <button class="retry-btn cancel-btn" id="cancelBtn" type="button" onclick="resetParsedPanel()">✕ Huỷ</button>
 
       <div class="quick">
         <button onclick="quickMode('expense')">💸 Chi phí</button>
@@ -358,7 +368,7 @@
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <div class="undo-bar" id="undoBar">
     <span id="undoText"></span>
@@ -388,6 +398,13 @@
       try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
       location.href = '/';
     }
+
+    // Ctrl/Cmd + Enter: ghi luôn khi bảng xem trước đang mở
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
+      const btn = document.getElementById('submitBtn');
+      if (btn && btn.style.display !== 'none' && !btn.disabled) submitToSheet();
+    });
   </script>
   <script src="/js/parser.js"></script>
   <script src="/js/recognition.js"></script>
