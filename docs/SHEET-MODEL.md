@@ -17,6 +17,9 @@ Cột: `Tháng | Thu nhập (thực tế) | Thu nhập (dự kiến) | Chênh l�
 - Cột A là chữ (tuần/tháng), kiểu **TEXT**.
 - Công thức: `Chênh lệch = B - C`, `Tiền quỹ = E(dòng trên) + B`.
 
+> **Tổng tháng** trên trang Thống kê = cộng các bảng `TỔNG CHI TUẦN 01..04`.
+> Không cộng `TIỀN CHI CỦA ANH` (tránh đếm đôi) và không cộng `TỔNG KẾT`.
+
 ### 2. `TỔNG CHI TUẦN 01..04`
 Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ) | Đã phê duyệt | Nội dung | Tiền chi | Ai Chi`
 

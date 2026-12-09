@@ -40,42 +40,6 @@ function buildInsights(summary, opts = {}) {
   const out = [];
   const total = summary.total;
 
-  // 0) Ngân sách tháng (nếu có cấu hình)
-  const budget = summary.budget;
-  if (budget) {
-    if (budget.status === 'over') {
-      out.push({
-        level: 'warn',
-        icon: '🚨',
-        title: 'Đã vượt ngân sách',
-        text: `Đã chi ${formatVND(budget.spent)} / ${formatVND(budget.amount)} — ` +
-          `vượt ${formatVND(Math.abs(budget.remaining))}.`
-      });
-    } else if (budget.percent >= 80) {
-      let text = `Đã dùng ${budget.percent}% ngân sách, còn ${formatVND(budget.remaining)}`;
-      if (budget.isCurrent && budget.daysLeft > 0) {
-        text += ` cho ${budget.daysLeft} ngày ` +
-          `(~${formatVND(Math.round(budget.remaining / budget.daysLeft))}/ngày)`;
-      }
-      out.push({ level: 'warn', icon: '⚠️', title: 'Sắp chạm ngân sách', text: text + '.' });
-    } else if (budget.isCurrent && budget.projected > budget.amount) {
-      out.push({
-        level: 'warn',
-        icon: '📈',
-        title: 'Dự kiến vượt ngân sách',
-        text: `Với nhịp ~${formatVND(budget.dailyAverage)}/ngày, dự kiến ` +
-          `${formatVND(budget.projected)} — vượt ${formatVND(budget.projected - budget.amount)}.`
-      });
-    } else if (budget.isCurrent) {
-      out.push({
-        level: 'good',
-        icon: '✅',
-        title: 'Trong tầm ngân sách',
-        text: `Đã dùng ${budget.percent}% ngân sách, còn ${formatVND(budget.remaining)}.`
-      });
-    }
-  }
-
   // 1) So với tháng trước
   const prev = summary.previous;
   if (prev && prev.total > 0) {

@@ -167,6 +167,13 @@ test('isValidMonth / parseDateParts / currentMonthVN', () => {
   assert.deepStrictEqual(parseDateParts('04/12/26'), { d: 4, m: 12, y: 2026 });
   assert.strictEqual(parseDateParts('không phải ngày'), null);
 
+  // Ngày dạng khoảng (bảng thu nhập) — lấy ngày đầu
+  assert.deepStrictEqual(parseDateParts('21-22/11', 2026), { d: 21, m: 11, y: 2026 });
+  assert.deepStrictEqual(parseDateParts('21/11-22/11', 2026), { d: 21, m: 11, y: 2026 });
+
+  // Serial number của Google Sheets
+  assert.deepStrictEqual(parseDateParts(46360.45138888889, 2026), { d: 4, m: 12, y: 2026 });
+
   assert.strictEqual(currentMonthVN('7/12/2026'), '2026-12');
   assert.strictEqual(currentMonthVN('7/1/2026'), '2026-01');
 });

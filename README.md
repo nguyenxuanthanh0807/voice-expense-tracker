@@ -15,7 +15,6 @@ Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự độ
 - 🔐 **Đăng nhập Google** — Chỉ email trong tab `Người Dùng` mới vào được; nhớ phiên 30 ngày
 - 🧾 **Nhật ký ai nhập** — Tab `NHẬT KÝ` ghi lại mọi lần ghi / hoàn tác / đăng nhập / lỗi
 - 💡 **Gợi ý chi tiêu** — Rule miễn phí (so tháng trước, tuần cao, khoản lặp lại…); lớp AI tuỳ chọn
-- 🎯 **Ngân sách tháng** — Đặt `MONTHLY_BUDGET`, xem tiến độ và cảnh báo vượt ngân sách
 - 🎯 **Mục tiêu chi tiêu** — 4 loại (tiết kiệm, chi tối đa, thu nhập, theo nhóm), nhiều mục tiêu/tháng
 - 💸 **Thông minh** — Phân tích lệnh: "mì cay 50k anh trả" → tự hiểu chi phí Anh 50.000đ
 - 🆓 **HOÀN TOÀN MIỄN PHÍ** — Không cần domain, hosting, hay mua API gì cả
@@ -31,7 +30,6 @@ Code được tách thành module nhỏ trong `src/` (mỗi file < 350 dòng), `
 | [docs/SHEET-MODEL.md](docs/SHEET-MODEL.md) | Cấu trúc Sheet: cột nào app ghi, cột nào công thức |
 | [docs/ONBOARDING.md](docs/ONBOARDING.md) | Cài đặt + 3 bài tập cho người mới |
 | [docs/AI-ADVICE.md](docs/AI-ADVICE.md) | Gợi ý chi tiêu: rule + lớp AI tuỳ chọn |
-| [docs/BUDGET.md](docs/BUDGET.md) | Ngân sách tháng + cảnh báo vượt |
 | [docs/GOALS.md](docs/GOALS.md) | 4 loại mục tiêu chi tiêu + khoảng ngày A–B |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Lỗi thường gặp → mở file nào |
 

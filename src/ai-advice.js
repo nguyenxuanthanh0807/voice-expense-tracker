@@ -49,7 +49,6 @@ function compactFacts(summary, insights) {
       week: w.week, total: w.total, count: w.count
     })),
     byPayer: summary.byPayer || null,
-    budget: summary.budget || null,
     rules: (insights || []).map(i => ({ title: i.title, text: i.text }))
   };
 }

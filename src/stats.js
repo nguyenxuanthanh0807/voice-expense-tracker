@@ -6,23 +6,59 @@
 // =====================================================
 
 const { parseMoneyCell, isTotalRow, normalizeCell } = require('./tables');
-const { getTodayVN } = require('./time');
+const { getTodayVN, serialToVN } = require('./time');
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/;
+const RANGE_RE = /^(\d{1,2})\s*-\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/;
+const RANGE2_RE = /^(\d{1,2})\s*\/\s*(\d{1,2})\s*-\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/;
 
 /** "2026-12" hợp lệ? */
 function isValidMonth(v) {
   return MONTH_RE.test(String(v == null ? '' : v).trim());
 }
 
-/** Đọc ngày dạng "4/12/2026 15:34" → { d, m, y } */
-function parseDateParts(v) {
-  const m = DATE_RE.exec(String(v == null ? '' : v).trim());
-  if (!m) return null;
-  let y = Number(m[3]);
-  if (y < 100) y += 2000;
-  return { d: Number(m[1]), m: Number(m[2]), y };
+function yearOr(raw, fallback) {
+  if (raw) {
+    const y = Number(raw);
+    return y < 100 ? y + 2000 : y;
+  }
+  const today = DATE_RE.exec(getTodayVN());
+  return fallback || (today ? Number(today[3]) : new Date().getFullYear());
+}
+
+/**
+ * Đọc ngày → { d, m, y }.
+ * Hỗ trợ: "4/12/2026 15:34", "21-22/11", "21/11-22/11", serial number.
+ * Ngày không có năm dùng `defaultYear` (hoặc năm hiện tại).
+ */
+function parseDateParts(v, defaultYear) {
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    const s = serialToVN(v);
+    return s ? parseDateParts(s, defaultYear) : null;
+  }
+
+  const s = String(v == null ? '' : v).trim();
+  const m = DATE_RE.exec(s);
+  if (m) {
+    let y = Number(m[3]);
+    if (y < 100) y += 2000;
+    return { d: Number(m[1]), m: Number(m[2]), y };
+  }
+
+  // "21-22/11" hoặc "21-22/11/2026"
+  const r = RANGE_RE.exec(s);
+  if (r) {
+    return { d: Number(r[1]), m: Number(r[3]), y: yearOr(r[4], defaultYear) };
+  }
+
+  // "21/11-22/11" hoặc "21/11-22/11/2026"
+  const r2 = RANGE2_RE.exec(s);
+  if (r2) {
+    return { d: Number(r2[1]), m: Number(r2[2]), y: yearOr(r2[5], defaultYear) };
+  }
+
+  return null;
 }
 
 /** Tháng hiện tại theo giờ VN: "2026-12" */
@@ -90,7 +126,7 @@ function summarizeMonth(rows, table, month) {
     const row = list[i] || [];
     if (isTotalRow(row)) continue;
 
-    const p = parseDateParts(row[dateCol]);
+    const p = parseDateParts(row[dateCol], year);
     if (!p || p.y !== year || p.m !== monthNum) continue;
 
     const amount = amtCol >= 0 ? parseMoneyCell(row[amtCol]) : NaN;
@@ -183,6 +219,7 @@ function summarizeRange(rows, table, from, to, amountColOverride) {
   const toKey = toParts ? dayKey(toParts) : 99999999;
   const list = Array.isArray(rows) ? rows : [];
   const noteMap = new Map();
+  const fallbackYear = (fromParts && fromParts.y) || (toParts && toParts.y);
 
   let total = 0;
   let count = 0;
@@ -193,7 +230,7 @@ function summarizeRange(rows, table, from, to, amountColOverride) {
     const row = list[i] || [];
     if (isTotalRow(row)) continue;
 
-    const p = parseDateParts(row[dateCol]);
+    const p = parseDateParts(row[dateCol], fallbackYear);
     if (!p) continue;
     const key = dayKey(p);
     if (key < fromKey || key > toKey) continue;

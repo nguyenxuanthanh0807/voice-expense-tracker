@@ -11,12 +11,10 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues
 } = require('../sheets-client');
 const { detectTables, isReadOnlySheet } = require('../tables');
-const {
-  isValidMonth, currentMonthVN, shiftMonth, summarizeMonth
-} = require('../stats');
+const { isValidMonth, currentMonthVN, shiftMonth } = require('../stats');
+const { pickExpenseScope, summarizeMonthScope } = require('../stats-scope');
 const { getTodayVN } = require('../time');
 const { buildInsights } = require('../insights');
-const { monthlyBudget, budgetStatus } = require('../budget');
 const { isAiEnabled, generateAdvice } = require('../ai-advice');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
@@ -76,23 +74,20 @@ module.exports = function register(app) {
           return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });
         }
 
-        let table = tables.find(t => t.key === String(req.query.tableKey));
-        if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
+        const scope = pickExpenseScope(tables, req.query.tableKey);
+        if (scope.tables.length === 0) {
+          return res.status(400).json({ error: 'Không tìm thấy bảng chi phí nào trong sheet này' });
+        }
 
         const month = isValidMonth(req.query.month) ? String(req.query.month) : currentMonthVN();
-        const summary = summarizeMonth(rows, table, month);
+        const summary = summarizeMonthScope(rows, scope, month);
         const prevMonth = shiftMonth(month, -1);
-        const prev = prevMonth ? summarizeMonth(rows, table, prevMonth) : null;
-        const budget = budgetStatus(summary, monthlyBudget(), {
-          todayVN: getTodayVN(),
-          nowMonth: currentMonthVN()
-        });
+        const prev = prevMonth ? summarizeMonthScope(rows, scope, prevMonth) : null;
         const withPrev = {
           ...summary,
           previous: prev
             ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
-            : null,
-          budget
+            : null
         };
 
         const insights = buildInsights(withPrev, {
@@ -103,7 +98,7 @@ module.exports = function register(app) {
         let text = null;
         let aiError = null;
         if (isAiEnabled()) {
-          const key = `${gid}|${table.key}|${month}|${summary.total}|${summary.count}`;
+          const key = `${gid}|${scope.key}|${month}|${summary.total}|${summary.count}`;
           text = cachedAi(key);
           if (!text) {
             try {
@@ -119,8 +114,8 @@ module.exports = function register(app) {
         res.json({
           month: summary.month,
           monthLabel: summary.monthLabel,
-          tableKey: table.key,
-          label: table.label,
+          tableKey: scope.key,
+          label: scope.label,
           insights,
           ai: { enabled: isAiEnabled(), text, error: aiError }
         });

@@ -49,8 +49,10 @@ Thanh tiến độ đứng ở 0 vì chưa để dành được đồng nào.
 
 ## Phân quyền
 
-Hiện tại **chưa khóa quyền**: mọi người đã đăng nhập đều sửa được (để test).
-Khi cần khóa: thêm kiểm tra role `owner`/`admin` ở `src/routes/goals.js`.
+- `GOALS_EDIT_OPEN=true` (mặc định): mọi người đã đăng nhập đều sửa được (để test).
+- `GOALS_EDIT_OPEN=false`: chỉ `owner` hoặc role `admin` được sửa.
+- Khi khách feedback OK: set `GOALS_EDIT_OPEN=false` trong Vercel rồi redeploy.
+- Thành viên khác vẫn xem được mục tiêu, chỉ ẩn nút Sửa/Xoá/Thêm.
 
 ## Kiểm tra
 

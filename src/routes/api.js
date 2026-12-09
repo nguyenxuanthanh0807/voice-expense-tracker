@@ -14,14 +14,14 @@ const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { vnNowMs, getTodayVN } = require('../time');
 const {
-  isValidMonth, currentMonthVN, shiftMonth, summarizeMonth, parseDateParts
+  isValidMonth, currentMonthVN, shiftMonth, parseDateParts
 } = require('../stats');
+const { pickExpenseScope, summarizeMonthScope } = require('../stats-scope');
 const { buildInsights } = require('../insights');
-const { monthlyBudget, budgetStatus } = require('../budget');
 const { isAiEnabled } = require('../ai-advice');
 const { goalsForMonth } = require('../goals-store');
 const { createLimiter, rateLimit } = require('../rate-limit');
-const { requireLogin } = require('../auth');
+const { requireLogin, canEditGoals } = require('../auth');
 
 // Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
 const SUBMIT_RATE_LIMIT = 20;
@@ -296,39 +296,37 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });
     }
 
-    let table = tables.find(t => t.key === String(req.query.tableKey));
-    if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
+    const scope = pickExpenseScope(tables, req.query.tableKey);
+    if (scope.tables.length === 0) {
+      return res.status(400).json({ error: 'Không tìm thấy bảng chi phí nào trong sheet này' });
+    }
 
     const month = isValidMonth(req.query.month) ? String(req.query.month) : currentMonthVN();
-    const summary = summarizeMonth(rows, table, month);
+    const summary = summarizeMonthScope(rows, scope, month);
     const prevMonth = shiftMonth(month, -1);
-    const prev = prevMonth ? summarizeMonth(rows, table, prevMonth) : null;
+    const prev = prevMonth ? summarizeMonthScope(rows, scope, prevMonth) : null;
     const previous = prev
       ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
       : null;
     const nowMonth = currentMonthVN();
     const todayParts = parseDateParts(getTodayVN());
-    const budget = budgetStatus(summary, monthlyBudget(), {
-      todayVN: getTodayVN(),
-      nowMonth
-    });
-    const insights = buildInsights({ ...summary, previous, budget }, {
+    const insights = buildInsights({ ...summary, previous }, {
       todayVN: getTodayVN(),
       nowMonth
     });
 
-    // Mục tiêu của tháng: tính tiến độ theo đúng khoảng ngày của từng mục tiêu.
-    const goals = await goalsForMonth(sheets, rows, table, tables, month, current.sheetId);
+    // Mục tiêu của tháng: luôn dùng các bảng tuần (không phụ thuộc bảng đang xem).
+    const goals = await goalsForMonth(sheets, rows, tables, month, current.sheetId);
 
     res.json({
       sheetTitle: current.title,
-      tableKey: table.key,
-      label: table.label,
+      tableKey: scope.key,
+      label: scope.label,
       ...summary,
       previous,
-      budget,
       insights,
       goals,
+      canEditGoals: canEditGoals(req.user),
       // Cho biểu đồ: tháng đang chạy chỉ cần vẽ tới hôm nay
       isCurrentMonth: month === nowMonth,
       todayDay: todayParts ? todayParts.d : 0,

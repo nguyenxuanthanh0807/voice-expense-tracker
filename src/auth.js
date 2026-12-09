@@ -133,10 +133,17 @@ function requireLogin(req, res, next) {
   return res.redirect('/?error=login');
 }
 
+/** owner/admin được sửa mục tiêu; GOALS_EDIT_OPEN=true để mở cho test */
+function canEditGoals(user) {
+  const open = String(process.env.GOALS_EDIT_OPEN || 'true').toLowerCase() !== 'false';
+  if (open || !authRequired()) return true;
+  return !!user && (user.role === 'owner' || user.role === 'admin');
+}
+
 module.exports = {
   GOOGLE_CLIENT_ID, SESSION_COOKIE, SESSION_TTL_MS,
   signSession, verifySession, parseCookies,
   setSessionCookie, clearSessionCookie,
   verifyGoogleCredential,
-  authContext, authRequired, requireLogin
+  authContext, authRequired, requireLogin, canEditGoals
 };

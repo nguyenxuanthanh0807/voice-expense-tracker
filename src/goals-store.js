@@ -12,6 +12,7 @@ const {
 const { normalizeCell } = require('./tables');
 const { getNowVN } = require('./time');
 const { summarizeRange, incomeColumn } = require('./stats');
+const { summarizeRangeMany, weeklyExpenseTables } = require('./stats-scope');
 const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress } = require('./goals');
 
 /** Tạo tab MỤC TIÊU nếu chưa có (chỉ gọi khi admin lưu lần đầu) */
@@ -136,9 +137,13 @@ async function deleteGoal(sheets, id) {
  * @param {Array} tables tất cả bảng trong tab
  * @param {string} month "YYYY-MM"
  */
-async function goalsForMonth(sheets, rows, table, tables, month, gid) {
+async function goalsForMonth(sheets, rows, tables, month, gid) {
   const incomeTable = (tables || []).find(t => t.kind === 'income');
   const incomeCol = incomeTable ? incomeColumn(incomeTable) : -1;
+  const weekly = weeklyExpenseTables(tables);
+  const expenseTables = weekly.length > 0
+    ? weekly
+    : (tables || []).filter(t => t.kind === 'expense');
   const prefix = gid ? `${gid}:` : '';
 
   let monthGoals = [];
@@ -152,7 +157,7 @@ async function goalsForMonth(sheets, rows, table, tables, month, gid) {
   }
 
   return monthGoals.map((goal) => {
-    const exp = summarizeRange(rows, table, goal.from, goal.to);
+    const exp = summarizeRangeMany(rows, expenseTables, goal.from, goal.to);
     const inc = incomeTable
       ? summarizeRange(rows, incomeTable, goal.from, goal.to, incomeCol)
       : { total: 0, count: 0, notes: [] };

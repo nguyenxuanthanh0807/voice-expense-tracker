@@ -29,7 +29,6 @@ process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account';
 process.env.CLOUDFLARE_API_TOKEN = 'test-token';
 process.env.AI_ADVICE_ENABLED = 'false';
 process.env.AI_API_KEY = '';
-process.env.MONTHLY_BUDGET = '';
 
 const fake = require('../test-support/fake-sheets');
 fake.install();
@@ -470,7 +469,6 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   assert.strictEqual(r.json.byDay[3].total, 20000);
   assert.ok(Array.isArray(r.json.insights));
   assert.deepStrictEqual(r.json.goals, []);
-  assert.strictEqual(r.json.budget, null);
   assert.strictEqual(r.json.aiEnabled, false);
   // Dữ liệu cho biểu đồ: biết tháng đang chạy để chỉ vẽ tới hôm nay
   assert.strictEqual(r.json.isCurrentMonth, currentMonthVN() === '2026-12');
@@ -479,24 +477,6 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   // Trang thống kê là READ-ONLY: không ghi value, không batchUpdate
   assert.strictEqual(fake.getState().valueWrites.length, 0);
   assert.strictEqual(fake.getState().batchLog.length, 0);
-});
-
-test('GET /api/stats — có MONTHLY_BUDGET thì trả trạng thái ngân sách', async () => {
-  const old = process.env.MONTHLY_BUDGET;
-  process.env.MONTHLY_BUDGET = '100000';
-  try {
-    const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
-    assert.strictEqual(r.status, 200);
-    assert.ok(r.json.budget);
-    assert.strictEqual(r.json.budget.amount, 100000);
-    assert.strictEqual(r.json.budget.spent, 20000);
-    assert.strictEqual(r.json.budget.percent, 20);
-    assert.strictEqual(r.json.budget.status, 'ok');
-    assert.ok(r.json.insights.some(i => /ngân sách/.test(i.title)));
-  } finally {
-    if (old === undefined) delete process.env.MONTHLY_BUDGET;
-    else process.env.MONTHLY_BUDGET = old;
-  }
 });
 
 test('GET /api/stats — kèm tổng tháng trước để so sánh', async () => {
@@ -656,6 +636,25 @@ test('POST /api/goals — dữ liệu sai bị từ chối', async () => {
 test('POST /api/goals — chưa đăng nhập thì 401', async () => {
   const r = await api('POST', '/api/goals', goal(), { cookie: false });
   assert.strictEqual(r.status, 401);
+});
+
+test('POST /api/goals — GOALS_EDIT_OPEN=false: member 403, owner 200', async () => {
+  const old = process.env.GOALS_EDIT_OPEN;
+  process.env.GOALS_EDIT_OPEN = 'false';
+  try {
+    const member = await api('POST', '/api/goals', goal(), {
+      cookie: sessionCookie(fixtures.MEMBER)
+    });
+    assert.strictEqual(member.status, 403);
+
+    const owner = await api('POST', '/api/goals', goal(), {
+      cookie: sessionCookie(fixtures.OWNER)
+    });
+    assert.strictEqual(owner.status, 200);
+  } finally {
+    if (old === undefined) delete process.env.GOALS_EDIT_OPEN;
+    else process.env.GOALS_EDIT_OPEN = old;
+  }
 });
 
 test('GET /stats — trang thống kê render được', async () => {

@@ -6,7 +6,7 @@
 // =====================================================
 
 const { SHEET_GID } = require('../config');
-const { requireLogin } = require('../auth');
+const { requireLogin, canEditGoals } = require('../auth');
 const { getSheetsClient } = require('../sheets-client');
 const { validateGoalInput } = require('../goals');
 const { saveGoal, deleteGoal } = require('../goals-store');
@@ -21,8 +21,13 @@ const goalLimiter = createLimiter({
   windowMs: GOAL_RATE_WINDOW_MS
 });
 
+function requireGoalEdit(req, res, next) {
+  if (canEditGoals(req.user)) return next();
+  return res.status(403).json({ error: 'Chỉ admin được sửa mục tiêu.' });
+}
+
 module.exports = function register(app) {
-  app.post('/api/goals', requireLogin,
+  app.post('/api/goals', requireLogin, requireGoalEdit,
     rateLimit(goalLimiter,
       req => (req.user && req.user.email) || 'unknown',
       `Bạn sửa mục tiêu quá nhiều (tối đa ${GOAL_RATE_LIMIT} lần/giờ). Thử lại sau ít phút.`),

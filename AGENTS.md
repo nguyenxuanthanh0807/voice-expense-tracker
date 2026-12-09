@@ -16,8 +16,8 @@ src/
   time.js                 # ngày giờ VN (mọi nơi phải dùng)
   tables.js               # dò bảng + dựng dòng cần ghi (hàm thuần)
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
+  stats-scope.js          # gộp các bảng TỔNG CHI TUẦN thành tổng tháng
   insights.js             # gợi ý chi tiêu bằng rule (hàm thuần, CHỈ ĐỌC)
-  budget.js               # ngân sách tháng từ env MONTHLY_BUDGET (hàm thuần)
   goals.js  goals-store.js # 4 loại mục tiêu + đọc/ghi tab MỤC TIÊU
   ai-advice.js            # lớp AI tuỳ chọn (tắt mặc định, chỉ diễn giải)
   sheets-client.js        # Service Account, retry, cache metadata
@@ -35,7 +35,7 @@ public/                   # parser.js, recognition.js, ui.js, sw.js, icons
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
 test-support/             # Sheets giả (in-memory) + fixtures cho test route
-docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADVICE, BUDGET, GOALS, TROUBLESHOOTING
+docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADVICE, GOALS, TROUBLESHOOTING
 ```
 
 ## Commands
@@ -49,6 +49,7 @@ npm run audit-formulas     # rà công thức, ô lỗi (chỉ đọc)
 npm run check:size         # mỗi file <= 350 dòng
 npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
 npm run fix-black-rows     # xem trước dòng bị tô đen
+npm run clean:data         # xem trước dòng rác NHẬT KÝ / MỤC TIÊU
 ```
 
 ## Workflow
@@ -125,8 +126,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Hoàn tác (cả mode `insert`) chỉ **xoá giá trị ô**, KHÔNG xoá dòng.
 - Trang `/stats`, `GET /api/stats`, `GET /api/advice` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
 - Gợi ý chi tiêu: rule trong `src/insights.js` luôn chạy; AI trong `src/ai-advice.js` tắt mặc định (`AI_ADVICE_ENABLED`).
-- Ngân sách tháng: `src/budget.js` đọc env `MONTHLY_BUDGET`; chưa đặt thì ẩn card, không ghi Sheet.
-- Mục tiêu: `src/goals.js` + tab `MỤC TIÊU` (4 loại, nhiều mục tiêu/tháng); **chưa khóa quyền** để test, không ghi vào bảng chi tiêu.
+- Mục tiêu: `src/goals.js` + tab `MỤC TIÊU` (4 loại, nhiều mục tiêu/tháng); không ghi vào bảng chi tiêu.
+- Tổng tháng = chỉ các bảng `TỔNG CHI TUẦN 01..04`; **không** cộng `TIỀN CHI CỦA ANH`.
+- Sửa mục tiêu: `GOALS_EDIT_OPEN=true` cho test; khi feedback OK đổi `false` (chỉ owner/admin).
 - Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.
 - Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 

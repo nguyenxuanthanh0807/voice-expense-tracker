@@ -11,7 +11,7 @@
 
   const state = {
     sheets: [], tables: [], chart: null, loadId: 0, aiId: 0,
-    goals: [], goalMonth: '', goalDays: 0
+    goals: [], goalMonth: '', goalDays: 0, canEditGoals: true
   };
 
   const GOAL_TYPE_HINTS = {
@@ -77,9 +77,13 @@
     if (!gid) return;
     const data = await getJson('/api/tables?sheetId=' + encodeURIComponent(gid));
     const all = data.tables || [];
-    // Ưu tiên bảng chi phí; không có thì mới hiện tất cả
+    // Ưu tiên bảng chi phí; thêm lựa chọn tổng tháng trên các bảng tuần
     const expenses = all.filter(t => t.kind === 'expense');
-    state.tables = expenses.length > 0 ? expenses : all;
+    const weekly = expenses.filter(t => /tổng chi tuần/i.test(t.label || ''));
+    const withAll = weekly.length > 0
+      ? [{ key: '__all__', label: 'Tất cả tuần (tổng tháng)' }, ...expenses]
+      : expenses;
+    state.tables = withAll.length > 0 ? withAll : all;
     fillSelect(el('tableSelect'), state.tables.map(t => ({ value: t.key, label: t.label })),
       t => t.label);
     el('tableSelect').disabled = state.tables.length === 0;
@@ -102,7 +106,6 @@
     el('goalList').innerHTML = '';
     el('goalEmpty').hidden = false;
     closeGoalForm();
-    el('budgetCard').hidden = true;
     hideAi();
     el('payerCard').hidden = true;
     el('chartEmpty').hidden = false;
@@ -152,12 +155,12 @@
     state.goals = data.goals || [];
     state.goalMonth = data.month || '';
     state.goalDays = data.daysInMonth || 0;
+    state.canEditGoals = data.canEditGoals !== false;
 
     el('chartTitle').textContent = 'Chi theo ngày — ' + data.monthLabel;
     drawChart(data);
     renderDelta(data);
     renderGoals(state.goals);
-    renderBudget(data.budget);
     renderWeeks(data);
     renderInsights(data.insights);
     renderNotes(data.topNotes);
@@ -264,7 +267,16 @@
     const box = el('goalList');
     box.innerHTML = '';
     el('goalEmpty').hidden = !!(list && list.length);
+    el('goalAddBtn').hidden = !state.canEditGoals;
     if (!list || list.length === 0) return;
+
+    // Nếu nhiều mục tiêu trùng tên, đánh số để phân biệt
+    const totals = {};
+    list.forEach(g => {
+      const base = g.title || 'Mục tiêu';
+      totals[base] = (totals[base] || 0) + 1;
+    });
+    const seen = {};
 
     list.forEach((g) => {
       const item = document.createElement('div');
@@ -276,7 +288,13 @@
       const info = document.createElement('div');
       const title = document.createElement('div');
       title.className = 'goal-title';
-      title.textContent = g.title || 'Mục tiêu';
+      const base = g.title || 'Mục tiêu';
+      let displayTitle = base;
+      if (totals[base] > 1) {
+        seen[base] = (seen[base] || 0) + 1;
+        displayTitle = `${base} #${seen[base]}`;
+      }
+      title.textContent = displayTitle;
       const sub = document.createElement('div');
       sub.className = 'goal-sub';
       sub.textContent = [g.typeLabel, `${g.fromText} – ${g.toText}`]
@@ -284,21 +302,22 @@
       info.appendChild(title);
       info.appendChild(sub);
 
-      const actions = document.createElement('div');
-      actions.className = 'goal-actions';
-      const edit = document.createElement('button');
-      edit.type = 'button';
-      edit.textContent = 'Sửa';
-      edit.onclick = () => openGoalForm(g.id);
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.textContent = 'Xoá';
-      del.onclick = () => deleteGoal(g.id);
-      actions.appendChild(edit);
-      actions.appendChild(del);
-
       top.appendChild(info);
-      top.appendChild(actions);
+      if (state.canEditGoals) {
+        const actions = document.createElement('div');
+        actions.className = 'goal-actions';
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.textContent = 'Sửa';
+        edit.onclick = () => openGoalForm(g.id);
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = 'Xoá';
+        del.onclick = () => deleteGoal(g.id);
+        actions.appendChild(edit);
+        actions.appendChild(del);
+        top.appendChild(actions);
+      }
 
       const bar = document.createElement('div');
       bar.className = 'goal-bar';
@@ -379,6 +398,7 @@
   }
 
   function openGoalForm(id) {
+    if (!state.canEditGoals) return;
     if (!state.goalMonth) {
       state.goalMonth = el('monthInput').value || '';
       const m = /^(\d{4})-(\d{2})$/.exec(state.goalMonth);
@@ -437,7 +457,7 @@
     const form = el('goalForm');
     if (!form) return;
     form.hidden = true;
-    el('goalAddBtn').hidden = false;
+    el('goalAddBtn').hidden = !state.canEditGoals;
     el('goalId').value = '';
     el('goalMonthHint').textContent = '';
     el('goalType').value = 'tiet_kiem';
@@ -533,6 +553,18 @@
       return;
     }
 
+    const note = String(el('goalNote').value || '').trim();
+    const editingId = el('goalId').value || '';
+    const dup = state.goals.find(g =>
+      g.id !== editingId &&
+      g.type === type &&
+      g.month === state.goalMonth &&
+      String(g.note || '').trim().toLowerCase() === note.toLowerCase() &&
+      (type !== 'nhom' || String(g.category || '') === category));
+    if (dup && !window.confirm(
+      `Đã có mục tiêu "${note || 'cùng loại'}" trong tháng này. Vẫn thêm mục tiêu mới?`
+    )) return;
+
     const btn = el('goalSaveBtn');
     btn.disabled = true;
     btn.textContent = 'Đang lưu...';
@@ -548,7 +580,7 @@
         from,
         to,
         category,
-        note: String(el('goalNote').value || '').trim()
+        note
       });
       closeGoalForm();
       await loadStats();
@@ -570,30 +602,6 @@
     } catch (err) {
       setStatus(err.message || 'Không xoá được mục tiêu.', true);
     }
-  }
-
-  function renderBudget(b) {
-    const card = el('budgetCard');
-    if (!b) { card.hidden = true; return; }
-    card.hidden = false;
-
-    el('budgetSpent').textContent = money(b.spent);
-    el('budgetTotal').textContent = '/ ' + money(b.amount);
-
-    const fill = el('budgetFill');
-    fill.style.width = Math.min(100, Math.max(0, b.percent)) + '%';
-    fill.className = b.status === 'over' ? 'over' : b.status === 'warn' ? 'warn' : '';
-
-    const parts = [`Đã dùng ${b.percent}%`];
-    if (b.remaining >= 0) parts.push(`còn ${money(b.remaining)}`);
-    else parts.push(`vượt ${money(Math.abs(b.remaining))}`);
-
-    if (b.remaining >= 0 && b.isCurrent && b.daysLeft > 0) {
-      parts.push(`${b.daysLeft} ngày còn lại (~${money(Math.round(b.remaining / b.daysLeft))}/ngày)`);
-    }
-    if (b.isCurrent) parts.push(`dự kiến ${money(b.projected)}`);
-
-    el('budgetNote').textContent = parts.join(' · ');
   }
 
   function renderDelta(data) {
