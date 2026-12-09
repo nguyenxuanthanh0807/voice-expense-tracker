@@ -83,6 +83,23 @@
     .stat .delta.up { color: #c0392b; }
     .stat .delta.down { color: #1e8e5a; }
 
+    .budget-top {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .budget-top strong { font-size: 20px; color: #2a2f3c; overflow-wrap: anywhere; }
+    .budget-top span { font-size: 13px; color: #6b7280; flex: none; }
+    .budget-bar {
+      height: 10px; background: #eef1f6; border-radius: 999px; overflow: hidden;
+    }
+    .budget-bar > div {
+      height: 100%; width: 0; background: #22a04a;
+      border-radius: 999px; transition: width .3s;
+    }
+    .budget-bar > div.warn { background: #f0a500; }
+    .budget-bar > div.over { background: #e3342f; }
+    .budget-note { font-size: 13px; color: #5b6478; margin-top: 8px; line-height: 1.45; }
+
     .chart-scroll {
       overflow-x: auto; -webkit-overflow-scrolling: touch;
       scrollbar-width: thin; padding-bottom: 2px;
@@ -187,6 +204,16 @@
       <div class="stat"><span>Lớn nhất</span><strong id="statMax">—</strong></div>
     </div>
 
+    <div class="card" id="budgetCard" hidden>
+      <h2>🎯 Ngân sách tháng</h2>
+      <div class="budget-top">
+        <strong id="budgetSpent">—</strong>
+        <span id="budgetTotal">/ —</span>
+      </div>
+      <div class="budget-bar"><div id="budgetFill"></div></div>
+      <p class="budget-note" id="budgetNote"></p>
+    </div>
+
     <div class="card">
       <h2>💡 Gợi ý cho bạn</h2>
       <ul class="insights" id="insightList"></ul>
@@ -236,6 +263,6 @@
     }
   </script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=17"></script>
+  <script src="/js/stats.js?v=18"></script>
 </body>
 </html>

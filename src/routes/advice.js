@@ -16,6 +16,7 @@ const {
 } = require('../stats');
 const { getTodayVN } = require('../time');
 const { buildInsights } = require('../insights');
+const { monthlyBudget, budgetStatus } = require('../budget');
 const { isAiEnabled, generateAdvice } = require('../ai-advice');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
@@ -82,11 +83,16 @@ module.exports = function register(app) {
         const summary = summarizeMonth(rows, table, month);
         const prevMonth = shiftMonth(month, -1);
         const prev = prevMonth ? summarizeMonth(rows, table, prevMonth) : null;
+        const budget = budgetStatus(summary, monthlyBudget(), {
+          todayVN: getTodayVN(),
+          nowMonth: currentMonthVN()
+        });
         const withPrev = {
           ...summary,
           previous: prev
             ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
-            : null
+            : null,
+          budget
         };
 
         const insights = buildInsights(withPrev, {
