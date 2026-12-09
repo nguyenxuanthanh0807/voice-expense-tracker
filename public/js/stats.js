@@ -14,6 +14,13 @@
     goals: [], goalMonth: '', goalDays: 0
   };
 
+  const GOAL_TYPE_HINTS = {
+    tiet_kiem: 'Dựa trên: Thu nhập − Chi tiêu trong khoảng đã chọn. Cần bảng thu nhập của tab.',
+    chi_tieu: 'Dựa trên: Tổng chi tiêu trong khoảng đã chọn.',
+    thu_nhap: 'Dựa trên: Thu nhập trong khoảng đã chọn. Cần bảng thu nhập của tab.',
+    nhom: 'Dựa trên: Các khoản chi có Nội dung khớp nhóm (ví dụ Ăn uống, Xăng xe…).'
+  };
+
   function setStatus(msg, isError) {
     const box = el('statusText');
     box.textContent = msg || '';
@@ -434,6 +441,7 @@
     el('goalTo').value = '';
     el('goalCategory').value = 'ăn uống';
     el('goalCategoryCustom').value = '';
+    el('goalTypeHint').textContent = '';
     el('goalAmountPreview').textContent = '';
     el('goalSaveBtn').disabled = false;
     el('goalSaveBtn').textContent = 'Lưu mục tiêu';
@@ -443,7 +451,9 @@
   }
 
   function onGoalTypeChange() {
-    el('goalCategoryWrap').hidden = el('goalType').value !== 'nhom';
+    const type = el('goalType').value;
+    el('goalCategoryWrap').hidden = type !== 'nhom';
+    el('goalTypeHint').textContent = GOAL_TYPE_HINTS[type] || '';
   }
 
   function onGoalCategoryChange() {
