@@ -15,10 +15,10 @@
   };
 
   const GOAL_TYPE_HINTS = {
-    tiet_kiem: 'Dựa trên: Thu nhập − Chi tiêu trong khoảng đã chọn. Cần bảng thu nhập của tab.',
-    chi_tieu: 'Dựa trên: Tổng chi tiêu trong khoảng đã chọn.',
-    thu_nhap: 'Dựa trên: Thu nhập trong khoảng đã chọn. Cần bảng thu nhập của tab.',
-    nhom: 'Dựa trên: Các khoản chi có Nội dung khớp nhóm (ví dụ Ăn uống, Xăng xe…).'
+    tiet_kiem: 'Dựa trên: Thu nhập − Chi tiêu. Ví dụ: thu 3 triệu, chi 2 triệu → để dành 1 triệu.',
+    chi_tieu: 'Dựa trên: Tổng chi tiêu. Ví dụ: đặt 2 triệu, đã chi 1,5 triệu → còn 500k.',
+    thu_nhap: 'Dựa trên: Thu nhập. Ví dụ: đặt 10 triệu, đã có 8,5 triệu → còn thiếu 1,5 triệu.',
+    nhom: 'Dựa trên: các khoản chi có Nội dung khớp nhóm. Ví dụ: Ăn uống tối đa 1 triệu.'
   };
 
   function setStatus(msg, isError) {
@@ -268,7 +268,7 @@
 
     list.forEach((g) => {
       const item = document.createElement('div');
-      item.className = 'goal-item';
+      item.className = 'goal-item' + (g.status === 'over' ? ' over' : '');
 
       const top = document.createElement('div');
       top.className = 'goal-top';
@@ -326,9 +326,15 @@
     let text;
 
     if (g.type === 'tiet_kiem') {
-      text = g.remaining > 0
-        ? `Đã để dành ${actual} / ${target} (${pct}%) · còn thiếu ${money(g.remaining)}`
-        : `Đã để dành ${actual} / ${target} (${pct}%) · đã đạt mục tiêu`;
+      if (g.actual < 0) {
+        text = `Tháng này đang âm ${money(Math.abs(g.actual))} ` +
+          `(thu ${money(g.income)} − chi ${money(g.expense)}). ` +
+          `Cần thêm ${money(g.target + Math.abs(g.actual))} để đạt mục tiêu.`;
+      } else {
+        text = `Đã để dành ${actual} / ${target} (${pct}%) ` +
+          `(thu ${money(g.income)} − chi ${money(g.expense)}) · ` +
+          (g.remaining > 0 ? `còn thiếu ${money(g.remaining)}` : 'đã đạt mục tiêu');
+      }
     } else if (g.type === 'thu_nhap') {
       text = g.remaining > 0
         ? `Đã có ${actual} / ${target} (${pct}%) · còn thiếu ${money(g.remaining)}`

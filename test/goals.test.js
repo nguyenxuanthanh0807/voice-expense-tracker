@@ -95,8 +95,22 @@ test('goalProgress — tiết kiệm', () => {
   }, { income: 3000000, expense: 2400000, notes: [], hasIncome: true });
   assert.strictEqual(g.actual, 600000);
   assert.strictEqual(g.remaining, 400000);
+  assert.strictEqual(g.income, 3000000);
+  assert.strictEqual(g.expense, 2400000);
   assert.strictEqual(g.mode, 'min');
   assert.strictEqual(g.status, 'info');
+});
+
+test('goalProgress — tiết kiệm đang âm', () => {
+  const g = goalProgress({
+    id: 'g', type: 'tiet_kiem', amount: 1000000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, { income: 415000, expense: 852000, notes: [], hasIncome: true });
+  assert.strictEqual(g.actual, -437000);
+  assert.strictEqual(g.income, 415000);
+  assert.strictEqual(g.expense, 852000);
+  assert.strictEqual(g.remaining, 1437000);
+  assert.strictEqual(g.status, 'over');
 });
 
 test('goalProgress — chi tiêu vượt', () => {

@@ -43,6 +43,10 @@ Mục tiêu `tiet_kiem` và `thu_nhap` cần bảng thu nhập trong tab
 (`TỔNG THU CHẠY SHIP`). Nếu tab chưa có bảng thu nhập, app ghi chú
 “chưa có dữ liệu thu nhập”.
 
+Nếu **chi > thu**, mục tiêu tiết kiệm sẽ **âm**: app hiển thị
+“Tháng này đang âm … (thu … − chi …)” và số tiền cần thêm để đạt mục tiêu.
+Thanh tiến độ đứng ở 0 vì chưa để dành được đồng nào.
+
 ## Phân quyền
 
 Hiện tại **chưa khóa quyền**: mọi người đã đăng nhập đều sửa được (để test).

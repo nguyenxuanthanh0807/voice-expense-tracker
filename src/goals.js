@@ -246,6 +246,8 @@ function goalProgress(goal, data) {
   } else {
     status = actual > target ? 'over' : percent >= 80 ? 'warn' : 'good';
   }
+  // Tiết kiệm đang âm: tô đỏ để dễ thấy là đang chi vượt thu.
+  if (goal.type === 'tiet_kiem' && actual < 0) status = 'over';
 
   return {
     ...goal,
@@ -256,6 +258,8 @@ function goalProgress(goal, data) {
     remaining,
     mode,
     status,
+    income,
+    expense,
     hasIncome: data.hasIncome !== false,
     fromText: formatDate(goal.from),
     toText: formatDate(goal.to)
