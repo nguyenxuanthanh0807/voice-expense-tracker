@@ -349,11 +349,7 @@ async function onServerRecordingStop() {
   try {
     const blob = new Blob(audioChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
     const wav = await blobToWav16k(blob);
-    const r = await fetch('/api/transcribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: wav
-    });
+    const r = await postTranscribe(wav);
     if (typeof handleUnauthorized === 'function' && handleUnauthorized(r)) return;
 
     const j = await r.json().catch(() => ({}));
@@ -374,9 +370,39 @@ async function onServerRecordingStop() {
     setStatus('Đã ghi xong. Kiểm tra rồi bấm "Ghi vào Google Sheet".');
   } catch (e) {
     serverSttBroken = true;
-    setStatus('❌ ' + sttClientError(e) + ' Tạm chuyển về nhận diện cơ bản, bấm mic để thử lại.');
+    const msg = sttClientError(e);
+    setStatus('❌ ' + msg + ' Bạn gõ tay bên dưới nhé.');
+    if (/mất kết nối|mạng/i.test(msg) && typeof focusManualInput === 'function') {
+      focusManualInput();
+    }
   } finally {
     transcribing = false;
+  }
+}
+
+/** Gọi /api/transcribe, tự thử lại 1 lần nếu lỗi mạng, timeout 20 giây */
+async function postTranscribe(wav) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+
+  const send = () => fetch('/api/transcribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: wav,
+    signal: controller.signal
+  });
+
+  try {
+    try {
+      return await send();
+    } catch (e) {
+      if (!/load failed|failed to fetch|networkerror|network request failed/i
+        .test(String((e && e.message) || ''))) throw e;
+      await new Promise(r => setTimeout(r, 700));
+      return await send();
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }
 

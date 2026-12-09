@@ -94,6 +94,11 @@ async function submitToSheet() {
     return;
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    showToast('Điện thoại đang mất mạng. Kiểm tra kết nối rồi thử lại.', 'err');
+    return;
+  }
+
   const btn = document.getElementById('submitBtn');
   submitting = true;
   btn.disabled = true;
@@ -175,7 +180,11 @@ async function submitToSheet() {
     if (!added) setTimeout(() => location.reload(), 1200); // chưa có bảng lịch sử → tải lại
   } catch (err) {
     console.error(err);
-    showToast('❌ ' + err.message, 'err');
+    const raw = String((err && err.message) || '');
+    const network = /load failed|failed to fetch|networkerror|network request failed/i.test(raw);
+    showToast('❌ ' + (network
+      ? 'Mất kết nối mạng. Kiểm tra mạng rồi thử lại; nếu khoản đã ghi, xem lịch sử bên dưới trước.'
+      : raw || 'Gửi thất bại, thử lại nhé.'), 'err');
     btn.textContent = '📤 Ghi vào Google Sheet';
     btn.disabled = false;
   } finally {
