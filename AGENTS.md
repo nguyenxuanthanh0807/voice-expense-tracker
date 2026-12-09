@@ -17,6 +17,7 @@ src/
   tables.js               # dò bảng + dựng dòng cần ghi (hàm thuần)
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
   insights.js             # gợi ý chi tiêu bằng rule (hàm thuần, CHỈ ĐỌC)
+  budget.js               # ngân sách tháng từ env MONTHLY_BUDGET (hàm thuần)
   ai-advice.js            # lớp AI tuỳ chọn (tắt mặc định, chỉ diễn giải)
   sheets-client.js        # Service Account, retry, cache metadata
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức
@@ -123,6 +124,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Hoàn tác (cả mode `insert`) chỉ **xoá giá trị ô**, KHÔNG xoá dòng.
 - Trang `/stats`, `GET /api/stats`, `GET /api/advice` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
 - Gợi ý chi tiêu: rule trong `src/insights.js` luôn chạy; AI trong `src/ai-advice.js` tắt mặc định (`AI_ADVICE_ENABLED`).
+- Ngân sách tháng: `src/budget.js` đọc env `MONTHLY_BUDGET`; chưa đặt thì ẩn card, không ghi Sheet.
 - Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.
 - Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 

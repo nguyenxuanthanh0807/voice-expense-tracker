@@ -93,6 +93,45 @@ test('buildInsights — một khoản chiếm >=25% tổng chi', () => {
   assert.match(hit.text, /30%/);
 });
 
+test('buildInsights — ngân sách vượt là cảnh báo đầu tiên', () => {
+  const list = buildInsights(summary({
+    budget: {
+      amount: 800000, spent: 1000000, remaining: -200000, percent: 125,
+      status: 'over', isCurrent: false, daysLeft: 0, projected: 1000000
+    }
+  }));
+  assert.strictEqual(list[0].title, 'Đã vượt ngân sách');
+  assert.strictEqual(list[0].level, 'warn');
+  assert.match(list[0].text, /vượt/);
+});
+
+test('buildInsights — sắp chạm ngân sách', () => {
+  const list = buildInsights(summary({
+    budget: {
+      amount: 1000000, spent: 850000, remaining: 150000, percent: 85,
+      status: 'warn', isCurrent: false, daysLeft: 0, projected: 850000
+    }
+  }));
+  assert.ok(list.some(i => i.title === 'Sắp chạm ngân sách'));
+});
+
+test('buildInsights — trong tầm ngân sách là tin tốt', () => {
+  const list = buildInsights(summary({
+    topNotes: [],
+    byWeek: [{ week: 1, total: 1000000, count: 10 }],
+    max: 100000,
+    previous: null,
+    byPayer: null,
+    budget: {
+      amount: 2000000, spent: 1000000, remaining: 1000000, percent: 50,
+      status: 'ok', isCurrent: true, daysLeft: 20, projected: 1500000
+    }
+  }), { todayVN: '10/12/2026', nowMonth: '2026-12' });
+  const hit = list.find(i => i.title === 'Trong tầm ngân sách');
+  assert.ok(hit);
+  assert.strictEqual(hit.level, 'good');
+});
+
 test('buildInsights — không lặp "khoản lớn" khi đã là top nội dung', () => {
   const list = buildInsights(summary({
     topNotes: [{ note: 'Mì cay', total: 300000, count: 1 }],

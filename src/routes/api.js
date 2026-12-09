@@ -15,6 +15,7 @@ const { withLock } = require('../lock');
 const { vnNowMs, getTodayVN } = require('../time');
 const { isValidMonth, currentMonthVN, shiftMonth, summarizeMonth, parseDateParts } = require('../stats');
 const { buildInsights } = require('../insights');
+const { monthlyBudget, budgetStatus } = require('../budget');
 const { isAiEnabled } = require('../ai-advice');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
@@ -304,7 +305,11 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       : null;
     const nowMonth = currentMonthVN();
     const todayParts = parseDateParts(getTodayVN());
-    const insights = buildInsights({ ...summary, previous }, {
+    const budget = budgetStatus(summary, monthlyBudget(), {
+      todayVN: getTodayVN(),
+      nowMonth
+    });
+    const insights = buildInsights({ ...summary, previous, budget }, {
       todayVN: getTodayVN(),
       nowMonth
     });
@@ -314,6 +319,7 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       label: table.label,
       ...summary,
       previous,
+      budget,
       insights,
       // Cho biểu đồ: tháng đang chạy chỉ cần vẽ tới hôm nay
       isCurrentMonth: month === nowMonth,

@@ -70,6 +70,7 @@
     el('weekEmpty').hidden = false;
     el('insightList').innerHTML = '';
     el('insightEmpty').hidden = false;
+    el('budgetCard').hidden = true;
     hideAi();
     el('payerCard').hidden = true;
     el('chartEmpty').hidden = false;
@@ -118,6 +119,7 @@
     el('chartTitle').textContent = 'Chi theo ngày — ' + data.monthLabel;
     drawChart(data);
     renderDelta(data);
+    renderBudget(data.budget);
     renderWeeks(data);
     renderInsights(data.insights);
     renderNotes(data.topNotes);
@@ -218,6 +220,30 @@
         }
       }
     });
+  }
+
+  function renderBudget(b) {
+    const card = el('budgetCard');
+    if (!b) { card.hidden = true; return; }
+    card.hidden = false;
+
+    el('budgetSpent').textContent = money(b.spent);
+    el('budgetTotal').textContent = '/ ' + money(b.amount);
+
+    const fill = el('budgetFill');
+    fill.style.width = Math.min(100, Math.max(0, b.percent)) + '%';
+    fill.className = b.status === 'over' ? 'over' : b.status === 'warn' ? 'warn' : '';
+
+    const parts = [`Đã dùng ${b.percent}%`];
+    if (b.remaining >= 0) parts.push(`còn ${money(b.remaining)}`);
+    else parts.push(`vượt ${money(Math.abs(b.remaining))}`);
+
+    if (b.remaining >= 0 && b.isCurrent && b.daysLeft > 0) {
+      parts.push(`${b.daysLeft} ngày còn lại (~${money(Math.round(b.remaining / b.daysLeft))}/ngày)`);
+    }
+    if (b.isCurrent) parts.push(`dự kiến ${money(b.projected)}`);
+
+    el('budgetNote').textContent = parts.join(' · ');
   }
 
   function renderDelta(data) {
