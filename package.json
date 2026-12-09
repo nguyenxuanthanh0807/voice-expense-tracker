@@ -12,6 +12,7 @@
     "format-dates": "node scripts/format-dates.js",
     "date-column-text": "node scripts/date-column-to-text.js",
     "fix-black-rows": "node scripts/fix-black-rows.js",
+    "sheet-headers": "node scripts/sheet-headers.js",
     "clean:data": "node scripts/clean-sheet-data.js",
     "audit-formulas": "node scripts/audit-formulas.js",
     "explain": "node scripts/explain.js",

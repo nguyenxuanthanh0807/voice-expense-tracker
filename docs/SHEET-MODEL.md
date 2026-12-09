@@ -31,12 +31,41 @@ Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ
 ### 3. `TIỀN CHI CỦA ANH`
 Cột (tab test): `NGÀY | Chi phí (anh trả) | TIỀN CÒN LẠI | Ghi chú`
 
-- Công thức số dư: `C = C(dòng trên) - B`, dòng đầu `= D51 - B53` (D51 = tiền ban đầu).
+- Công thức số dư: `C = C(dòng trên) - B`, dòng đầu `= D(dòng TIỀN BAN ĐẦU) - B(dòng đầu)`.
+  Hiện tại trên `THÁNG 12` là `= D55 - B58` (D55 = tiền ban đầu, B58 = khoản đầu tiên).
+- ⚠️ Số dòng đổi mỗi khi chèn dòng → **đọc công thức thực tế trong Sheet**, đừng hardcode.
 - ⚠️ Ở tab thật, cột A đang đặt tên `TIỀN CHI CỦA ANH` (không phải `NGÀY`).
   `buildTable` đã có guard: nếu cột tiền trùng cột ngày thì tìm cột tiền khác (`đã chi`).
 
 ### 4. `TỔNG KẾT`
 Bảng tổng hợp tham chiếu các tuần; cột A có protected range (chỉ đọc).
+
+## Dòng tên bảng + style tiêu đề
+
+Mỗi bảng có thêm **1 dòng tên bảng** ngay TRÊN dòng tiêu đề, nằm **ngoài vùng Bảng**:
+
+- Nền xám nhạt, chữ đậm 12pt, cao 24px; nội dung = tên Bảng (bỏ hậu tố `_2` của tab sao chép).
+- Dòng tiêu đề của Bảng được tô nền + chữ trắng đậm **16pt**, dòng cao **44px**, wrap.
+- **Lý do**: app Google Sheets trên Android vẽ tiêu đề của Bảng rất mờ, không hiện tên bảng
+  và không có nút lọc → xem `docs/TROUBLESHOOTING.md`. Tô bằng **format ô thật** thì
+  client nào cũng thấy.
+- Dòng tên bảng **không** bị `detectTables` nhận thành bảng mới (không khớp từ khoá header);
+  đã kiểm chứng bằng `npm run check` (6 Table = 6 bảng nhận diện).
+- Chuẩn hoá / tái lập (idempotent, không bao giờ xoá dòng):
+
+```bash
+npm run sheet-headers -- --sheet="THÁNG 12"          # xem trước
+npm run sheet-headers -- --sheet="THÁNG 12" --yes    # áp dụng
+npm run sheet-headers -- --style-only                # chỉ style tiêu đề
+```
+
+Bố cục hiện tại (snapshot — **đọc vị trí theo metadata `tables`**, đừng hardcode):
+
+| Tab | Dòng tên bảng | Dòng tiêu đề |
+|---|---|---|
+| `THÁNG 12` | 1, 14, 26, 41, 49, 56 | 2, 15, 27, 42, 50, 57 |
+| `Bản sao của THÁNG 12` | 1, 17, 37, 46, 52, 59 | 2, 18, 38, 47, 53, 60 |
+
 
 ## Tab chỉ đọc
 

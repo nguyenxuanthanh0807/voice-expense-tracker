@@ -32,6 +32,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Card “Gợi ý cho bạn” không có nhận xét AI** | `AI_ADVICE_ENABLED` chưa `true` hoặc thiếu `AI_API_KEY` | Xem `docs/AI-ADVICE.md`; gợi ý rule vẫn chạy bình thường |
 | **Không lưu được mục tiêu** | Chưa có tab `MỤC TIÊU` / service account không có quyền ghi | App tự tạo tab lần đầu; kiểm tra quyền Editor của service account |
 | **Mục tiêu không hiện ở tab khác** | Mục tiêu gắn với gid của tab đang đứng | Chọn đúng tab (staging/production) khi đặt mục tiêu; xem `docs/GOALS.md` |
+| **App điện thoại không thấy tiêu đề bảng / tên bảng** | Bản Android vẽ dòng tiêu đề của Bảng rất mờ (chữ trắng cỡ nhỏ trên nền màu) và không hiện nhãn tên bảng, nút lọc ▾ | `npm run sheet-headers -- --sheet="THÁNG 12" --yes` (tô nền + chữ 16pt + dòng 44px, chèn dòng tên bảng). Nhãn tên bảng và nút lọc là tính năng chỉ có trên web — không thêm được |
 
 ## Công cụ chẩn đoán (đều chỉ đọc, trừ khi có `--yes`)
 
@@ -40,6 +41,7 @@ npm run check                              # bảng nhận diện + dòng sẽ g
 npm run explain -- --sheet "THÁNG 12"      # giải thích cột được chọn
 npm run audit-formulas                     # rà công thức, ô lỗi, tham chiếu lạ
 npm run fix-black-rows                     # xem trước dòng bị tô đen
+npm run sheet-headers                      # xem trước tiêu đề bảng / dòng tên bảng
 npm run e2e:write -- --yes                 # E2E ghi/hoàn tác trên tab test
 npm run e2e:formulas -- --yes              # E2E công thức trên tab test
 ```
