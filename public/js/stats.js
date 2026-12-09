@@ -279,7 +279,8 @@
       title.textContent = g.title || 'Mục tiêu';
       const sub = document.createElement('div');
       sub.className = 'goal-sub';
-      sub.textContent = `${g.fromText} – ${g.toText}`;
+      sub.textContent = [g.typeLabel, `${g.fromText} – ${g.toText}`]
+        .filter(Boolean).join(' · ');
       info.appendChild(title);
       info.appendChild(sub);
 

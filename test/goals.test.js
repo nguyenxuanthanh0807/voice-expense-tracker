@@ -8,7 +8,7 @@ require('../test-support/env');
 
 const {
   GOAL_TYPES, monthBounds, validateGoalInput, parseGoalRow,
-  categoryTotal, goalProgress, goalProgressList
+  categoryTotal, goalTypeLabel, goalTitle, goalProgress, goalProgressList
 } = require('../src/goals');
 
 test('monthBounds — đầu/cuối tháng', () => {
@@ -86,6 +86,18 @@ test('categoryTotal — khớp nhóm có dấu/không dấu', () => {
   assert.strictEqual(categoryTotal(notes, 'xăng xe'), 100000);
   assert.strictEqual(categoryTotal(notes, 'Mì'), 50000);
   assert.strictEqual(categoryTotal(notes, 'không có'), 0);
+});
+
+test('goalTitle — tên khách đặt hiện làm tiêu đề, loại hiện riêng', () => {
+  assert.strictEqual(goalTitle({ type: 'tiet_kiem', note: 'Đi du lịch' }), 'Đi du lịch');
+  assert.strictEqual(goalTypeLabel({ type: 'tiet_kiem' }), 'Tiết kiệm');
+
+  assert.strictEqual(goalTitle({ type: 'chi_tieu', note: '' }), 'Chi tiêu tối đa');
+  assert.strictEqual(goalTypeLabel({ type: 'chi_tieu' }), 'Chi tiêu tối đa');
+
+  const group = { type: 'nhom', note: 'Ăn ngoài', category: 'ăn uống' };
+  assert.strictEqual(goalTitle(group), 'Ăn ngoài');
+  assert.strictEqual(goalTypeLabel(group), 'Chi tối đa: ăn uống');
 });
 
 test('goalProgress — tiết kiệm', () => {

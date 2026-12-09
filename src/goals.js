@@ -198,9 +198,15 @@ function categoryTotal(notes, category) {
   return total;
 }
 
-function goalTitle(goal) {
+function goalTypeLabel(goal) {
   if (goal.type === 'nhom') return `Chi tối đa: ${goal.category}`;
   return GOAL_LABELS[goal.type] || 'Mục tiêu';
+}
+
+/** Tên khách đặt (note) hiện làm tiêu đề; không có thì lấy loại mục tiêu */
+function goalTitle(goal) {
+  const note = String(goal.note || '').trim();
+  return note || goalTypeLabel(goal);
 }
 
 /**
@@ -252,6 +258,7 @@ function goalProgress(goal, data) {
   return {
     ...goal,
     title: goalTitle(goal),
+    typeLabel: goalTypeLabel(goal),
     actual,
     target,
     percent,
@@ -274,5 +281,5 @@ module.exports = {
   GOAL_TYPES, GOAL_LABELS, GOAL_HEADERS, CATEGORY_GROUPS,
   foldVN, monthBounds, formatDate, parseGoalDate,
   parseGoalRow, validateGoalInput, categoryKeywords, categoryTotal,
-  goalTitle, goalProgress, goalProgressList
+  goalTypeLabel, goalTitle, goalProgress, goalProgressList
 };
