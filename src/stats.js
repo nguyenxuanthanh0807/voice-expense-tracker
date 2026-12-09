@@ -148,7 +148,77 @@ function summarizeMonth(rows, table, month) {
   };
 }
 
+/** Cột "Thu nhập (thực tế)" của bảng thu nhập (0-based) hoặc -1 */
+function incomeColumn(table) {
+  const names = (table && table.columnNames) || [];
+  let i = names.findIndex(n => n.includes('thu nhập') && n.includes('thực tế'));
+  if (i < 0) i = names.findIndex(n => n.includes('thu nhập'));
+  return i;
+}
+
+function dayKey(p) {
+  return p.y * 10000 + p.m * 100 + p.d;
+}
+
+/**
+ * Tổng hợp 1 khoảng ngày (bao gồm A và B) cho 1 bảng.
+ * @param {Array} rows
+ * @param {object} table
+ * @param {{d,m,y}|string} from "dd/mm/yyyy" hoặc {d,m,y}
+ * @param {{d,m,y}|string} to
+ * @param {number} [amountColOverride] cột tiền (dùng cho bảng thu nhập)
+ */
+function summarizeRange(rows, table, from, to, amountColOverride) {
+  const empty = { total: 0, count: 0, notes: [] };
+  if (!table) return empty;
+
+  const amtCol = amountColOverride != null && amountColOverride >= 0
+    ? amountColOverride
+    : amountColumn(table);
+  const dateCol = table.dateCol || 0;
+  const noteCol = table.noteCol >= 0 ? table.noteCol : -1;
+  const fromParts = typeof from === 'string' ? parseDateParts(from) : from;
+  const toParts = typeof to === 'string' ? parseDateParts(to) : to;
+  const fromKey = fromParts ? dayKey(fromParts) : 0;
+  const toKey = toParts ? dayKey(toParts) : 99999999;
+  const list = Array.isArray(rows) ? rows : [];
+  const noteMap = new Map();
+
+  let total = 0;
+  let count = 0;
+  const first = table.headerRow + 1;
+  const last = Math.min(table.lastDataRow, list.length - 1);
+
+  for (let i = first; i <= last; i++) {
+    const row = list[i] || [];
+    if (isTotalRow(row)) continue;
+
+    const p = parseDateParts(row[dateCol]);
+    if (!p) continue;
+    const key = dayKey(p);
+    if (key < fromKey || key > toKey) continue;
+
+    const amount = amtCol >= 0 ? parseMoneyCell(row[amtCol]) : NaN;
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    total += amount;
+    count++;
+
+    if (noteCol >= 0) {
+      const label = String(row[noteCol] == null ? '' : row[noteCol]).trim();
+      const k = normalizeCell(label);
+      if (k) {
+        const n = noteMap.get(k) || { note: label, total: 0, count: 0 };
+        n.total += amount;
+        n.count++;
+        noteMap.set(k, n);
+      }
+    }
+  }
+
+  return { total, count, notes: [...noteMap.values()] };
+}
+
 module.exports = {
   MONTH_RE, isValidMonth, parseDateParts, currentMonthVN, shiftMonth,
-  amountColumn, payerColumn, summarizeMonth
+  amountColumn, incomeColumn, payerColumn, summarizeMonth, summarizeRange
 };

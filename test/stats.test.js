@@ -9,7 +9,8 @@ require('../test-support/env');
 
 const { detectTables } = require('../src/tables');
 const {
-  isValidMonth, parseDateParts, currentMonthVN, shiftMonth, summarizeMonth
+  isValidMonth, parseDateParts, currentMonthVN, shiftMonth,
+  summarizeMonth, summarizeRange, incomeColumn
 } = require('../src/stats');
 
 const HEADER = [
@@ -118,6 +119,32 @@ test('summarizeMonth — tháng không hợp lệ trả null', () => {
   assert.strictEqual(summarizeMonth(rows, table, '12/2026'), null);
   assert.strictEqual(summarizeMonth(rows, table, ''), null);
   assert.strictEqual(summarizeMonth(rows, null, '2026-12'), null);
+});
+
+test('summarizeRange — tổng theo khoảng ngày A–B', () => {
+  const { rows, table } = fixtureTable();
+  const all = summarizeRange(rows, table, { d: 1, m: 12, y: 2026 }, { d: 2, m: 12, y: 2026 });
+  assert.strictEqual(all.total, 80000);
+  assert.strictEqual(all.count, 2);
+  assert.strictEqual(all.notes.length, 2);
+
+  const one = summarizeRange(rows, table, '8/12/2026', '8/12/2026');
+  assert.strictEqual(one.total, 20000);
+  assert.strictEqual(one.count, 1);
+
+  const none = summarizeRange(rows, table, '20/12/2026', '25/12/2026');
+  assert.strictEqual(none.total, 0);
+  assert.strictEqual(none.count, 0);
+});
+
+test('incomeColumn — tìm cột thu nhập thực tế', () => {
+  assert.strictEqual(incomeColumn({
+    columnNames: ['tháng', 'thu nhập (thực tế)', 'thu nhập (dự kiến)']
+  }), 1);
+  assert.strictEqual(incomeColumn({
+    columnNames: ['tháng', 'thu nhập', 'ghi chú']
+  }), 1);
+  assert.strictEqual(incomeColumn({ columnNames: ['ngày', 'tiền chi'] }), -1);
 });
 
 test('shiftMonth — lùi/tiến qua năm đúng', () => {

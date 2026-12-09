@@ -18,6 +18,7 @@ src/
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
   insights.js             # gợi ý chi tiêu bằng rule (hàm thuần, CHỈ ĐỌC)
   budget.js               # ngân sách tháng từ env MONTHLY_BUDGET (hàm thuần)
+  goals.js  goals-store.js # 4 loại mục tiêu + đọc/ghi tab MỤC TIÊU
   ai-advice.js            # lớp AI tuỳ chọn (tắt mặc định, chỉ diễn giải)
   sheets-client.js        # Service Account, retry, cache metadata
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức
@@ -28,13 +29,13 @@ src/
   stt.js                  # Cloudflare Whisper turbo (language vi) + giới hạn 30 lần/giờ
   retry.js  lock.js  security.js
   rate-limit.js           # giới hạn số lần gọi (in-memory, best-effort)
-  routes/                 # pages, auth, api, stt, advice
+  routes/                 # pages, auth, api, stt, advice, goals
 views/                    # EJS: welcome, dashboard, stats
 public/                   # parser.js, recognition.js, ui.js, sw.js, icons
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
 test-support/             # Sheets giả (in-memory) + fixtures cho test route
-docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADVICE, TROUBLESHOOTING
+docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADVICE, BUDGET, GOALS, TROUBLESHOOTING
 ```
 
 ## Commands
@@ -125,6 +126,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Trang `/stats`, `GET /api/stats`, `GET /api/advice` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
 - Gợi ý chi tiêu: rule trong `src/insights.js` luôn chạy; AI trong `src/ai-advice.js` tắt mặc định (`AI_ADVICE_ENABLED`).
 - Ngân sách tháng: `src/budget.js` đọc env `MONTHLY_BUDGET`; chưa đặt thì ẩn card, không ghi Sheet.
+- Mục tiêu: `src/goals.js` + tab `MỤC TIÊU` (4 loại, nhiều mục tiêu/tháng); **chưa khóa quyền** để test, không ghi vào bảng chi tiêu.
 - Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.
 - Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 

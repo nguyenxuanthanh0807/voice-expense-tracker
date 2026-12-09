@@ -13,10 +13,13 @@ const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo')
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { vnNowMs, getTodayVN } = require('../time');
-const { isValidMonth, currentMonthVN, shiftMonth, summarizeMonth, parseDateParts } = require('../stats');
+const {
+  isValidMonth, currentMonthVN, shiftMonth, summarizeMonth, parseDateParts
+} = require('../stats');
 const { buildInsights } = require('../insights');
 const { monthlyBudget, budgetStatus } = require('../budget');
 const { isAiEnabled } = require('../ai-advice');
+const { goalsForMonth } = require('../goals-store');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
 
@@ -313,6 +316,10 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       todayVN: getTodayVN(),
       nowMonth
     });
+
+    // Mục tiêu của tháng: tính tiến độ theo đúng khoảng ngày của từng mục tiêu.
+    const goals = await goalsForMonth(sheets, rows, table, tables, month, current.sheetId);
+
     res.json({
       sheetTitle: current.title,
       tableKey: table.key,
@@ -321,6 +328,7 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       previous,
       budget,
       insights,
+      goals,
       // Cho biểu đồ: tháng đang chạy chỉ cần vẽ tới hôm nay
       isCurrentMonth: month === nowMonth,
       todayDay: todayParts ? todayParts.d : 0,

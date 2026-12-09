@@ -83,6 +83,61 @@
     .stat .delta.up { color: #c0392b; }
     .stat .delta.down { color: #1e8e5a; }
 
+    .goals-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .goals-head h2 { margin-bottom: 0; }
+    .goal-add {
+      flex: none; border: 1px solid #dfe3ff; background: #f5f6ff; color: #4c5bd4;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .goal-add:hover { background: #eceeff; }
+
+    .goal-item { padding: 12px 0; border-bottom: 1px dashed #e7ebf3; }
+    .goal-item:last-child { border-bottom: none; }
+    .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .goal-title { font-weight: 600; color: #2a2f3c; font-size: 14px; }
+    .goal-sub { font-size: 12px; color: #98a0b3; margin-top: 2px; }
+    .goal-actions { display: flex; gap: 6px; flex: none; }
+    .goal-actions button {
+      background: none; border: 1px solid #e2e6ef; border-radius: 8px;
+      padding: 4px 8px; font-size: 12px; color: #667eea; cursor: pointer;
+    }
+    .goal-actions button:hover { background: #f3f5ff; }
+    .goal-bar {
+      height: 8px; background: #eef1f6; border-radius: 999px;
+      overflow: hidden; margin: 8px 0 6px;
+    }
+    .goal-bar > div {
+      height: 100%; width: 0; background: #22a04a;
+      border-radius: 999px; transition: width .3s;
+    }
+    .goal-bar > div.warn { background: #f0a500; }
+    .goal-bar > div.over { background: #e3342f; }
+    .goal-bar > div.info { background: #667eea; }
+    .goal-meta { font-size: 13px; color: #5b6478; line-height: 1.45; }
+
+    .goal-form { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e7ebf3; }
+    .goal-presets { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 10px; }
+    .goal-presets button {
+      border: 1px solid #dfe3ff; background: #f5f6ff; color: #4c5bd4;
+      border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+    }
+    .goal-presets button:hover { background: #eceeff; }
+    .goal-hint { font-size: 12px; color: #7a8194; margin-top: 4px; }
+    .goal-actions-row { display: flex; gap: 8px; margin-top: 10px; }
+    .goal-save {
+      flex: 1; padding: 12px; background: #22a04a; color: white; border: none;
+      border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .goal-save:disabled { opacity: .55; cursor: not-allowed; }
+    .goal-cancel {
+      padding: 12px 16px; background: #fff; border: 1px solid #d1d5db;
+      border-radius: 10px; color: #6b7280; font-size: 14px; cursor: pointer;
+    }
+
     .budget-top {
       display: flex; justify-content: space-between; align-items: baseline;
       gap: 10px; margin-bottom: 8px;
@@ -204,6 +259,71 @@
       <div class="stat"><span>Lớn nhất</span><strong id="statMax">—</strong></div>
     </div>
 
+    <div class="card" id="goalsCard">
+      <div class="goals-head">
+        <h2>🎯 Mục tiêu của bạn</h2>
+        <button class="goal-add" id="goalAddBtn" type="button" onclick="openGoalForm()">+ Thêm</button>
+      </div>
+      <div id="goalList"></div>
+      <p class="empty" id="goalEmpty">Chưa có mục tiêu cho tháng này.</p>
+
+      <form class="goal-form" id="goalForm" hidden onsubmit="saveGoal(event)">
+        <input type="hidden" id="goalId">
+
+        <label class="field-label" for="goalType">Loại mục tiêu</label>
+        <select class="tab-select" id="goalType" onchange="onGoalTypeChange()">
+          <option value="tiet_kiem">Để dành tiền</option>
+          <option value="chi_tieu">Chi tiêu tối đa</option>
+          <option value="thu_nhap">Thu nhập</option>
+          <option value="nhom">Chi tối đa theo nhóm</option>
+        </select>
+
+        <div id="goalCategoryWrap" hidden>
+          <label class="field-label" for="goalCategory">Nhóm</label>
+          <select class="tab-select" id="goalCategory" onchange="onGoalCategoryChange()">
+            <option value="ăn uống">Ăn uống</option>
+            <option value="xăng xe">Xăng xe</option>
+            <option value="mua sắm">Mua sắm</option>
+            <option value="nhà cửa">Nhà cửa</option>
+            <option value="sức khoẻ">Sức khoẻ</option>
+            <option value="giải trí">Giải trí</option>
+            <option value="__custom">Khác…</option>
+          </select>
+          <input class="tab-select" id="goalCategoryCustom" type="text" maxlength="60" placeholder="Nhập tên nhóm" hidden>
+        </div>
+
+        <label class="field-label" for="goalPeriod">Thời gian</label>
+        <select class="tab-select" id="goalPeriod" onchange="onGoalPeriodChange()">
+          <option value="month">Cả tháng</option>
+          <option value="range">Khoảng ngày</option>
+        </select>
+        <div id="goalRangeWrap" hidden>
+          <label class="field-label" for="goalFrom">Từ ngày</label>
+          <input class="tab-select" id="goalFrom" type="date">
+          <label class="field-label" for="goalTo">Đến ngày</label>
+          <input class="tab-select" id="goalTo" type="date">
+        </div>
+
+        <label class="field-label" for="goalAmount">Số tiền (đ)</label>
+        <input class="tab-select" id="goalAmount" type="number" min="1000" step="1000" inputmode="numeric" placeholder="0">
+        <div class="goal-presets">
+          <button type="button" onclick="setGoalAmount(1000000)">1 triệu</button>
+          <button type="button" onclick="setGoalAmount(2000000)">2 triệu</button>
+          <button type="button" onclick="setGoalAmount(3000000)">3 triệu</button>
+          <button type="button" onclick="setGoalAmount(5000000)">5 triệu</button>
+        </div>
+        <p class="goal-hint" id="goalAmountPreview"></p>
+
+        <label class="field-label" for="goalNote">Ghi chú (tuỳ chọn)</label>
+        <input class="tab-select" id="goalNote" type="text" maxlength="200">
+
+        <div class="goal-actions-row">
+          <button class="goal-save" id="goalSaveBtn" type="submit">Lưu mục tiêu</button>
+          <button class="goal-cancel" type="button" onclick="closeGoalForm()">Huỷ</button>
+        </div>
+      </form>
+    </div>
+
     <div class="card" id="budgetCard" hidden>
       <h2>🎯 Ngân sách tháng</h2>
       <div class="budget-top">
@@ -263,6 +383,6 @@
     }
   </script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=20"></script>
+  <script src="/js/stats.js?v=21"></script>
 </body>
 </html>

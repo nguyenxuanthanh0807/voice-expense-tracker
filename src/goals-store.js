@@ -1,0 +1,168 @@
+// =====================================================
+// GOALS-STORE — đọc/ghi tab "MỤC TIÊU" (Google Sheets)
+//
+// Chỉ dùng cho mục tiêu. Không đụng bảng chi tiêu / THÁNG 12.
+// =====================================================
+
+const { SPREADSHEET_ID, GOALS_SHEET } = require('./config');
+const {
+  getSpreadsheetMeta, invalidateMetaCache,
+  readAllValues, invalidateValuesCache
+} = require('./sheets-client');
+const { normalizeCell } = require('./tables');
+const { getNowVN } = require('./time');
+const { summarizeRange, incomeColumn } = require('./stats');
+const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress } = require('./goals');
+
+/** Tạo tab MỤC TIÊU nếu chưa có (chỉ gọi khi admin lưu lần đầu) */
+async function ensureGoalsSheet(sheets) {
+  const meta = await getSpreadsheetMeta(sheets);
+  const found = meta.find(m => normalizeCell(m.title) === normalizeCell(GOALS_SHEET));
+  if (found) return found.title;
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests: [{ addSheet: { properties: { title: GOALS_SHEET } } }] }
+  });
+  invalidateMetaCache();
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `'${GOALS_SHEET}'!A1:J1`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [GOAL_HEADERS] }
+  });
+  return GOALS_SHEET;
+}
+
+/** Đọc tất cả mục tiêu (đã lọc dòng trống/không hợp lệ) */
+async function readGoals(sheets) {
+  const meta = await getSpreadsheetMeta(sheets);
+  const found = meta.find(m => normalizeCell(m.title) === normalizeCell(GOALS_SHEET));
+  if (!found) return [];
+
+  const rows = await readAllValues(sheets, GOALS_SHEET);
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const goal = parseGoalRow(rows[i]);
+    if (goal) out.push(goal);
+  }
+  return out;
+}
+
+/**
+ * Lưu (thêm mới hoặc cập nhật theo id).
+ * @returns {Promise<string>} id của mục tiêu
+ */
+async function saveGoal(sheets, input, email, gid) {
+  await ensureGoalsSheet(sheets);
+  const rows = await readAllValues(sheets, GOALS_SHEET, { fresh: true });
+
+  // ID có tiền tố gid để mục tiêu của tab staging/production không lẫn nhau.
+  const prefix = gid ? `${gid}:` : '';
+  const id = String(input.id || '').trim() ||
+    `${prefix}g-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const values = [[
+    id,
+    input.type,
+    input.month,
+    formatDate(input.from),
+    formatDate(input.to),
+    input.amount,
+    input.category || '',
+    input.note || '',
+    getNowVN(),
+    email || ''
+  ]];
+
+  let rowIndex = -1;
+  for (let i = 1; i < rows.length; i++) {
+    if (String((rows[i] || [])[0] || '').trim() === id) {
+      rowIndex = i;
+      break;
+    }
+  }
+
+  if (rowIndex >= 0) {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${GOALS_SHEET}'!A${rowIndex + 1}:J${rowIndex + 1}`,
+      valueInputOption: 'RAW',
+      requestBody: { values }
+    });
+  } else {
+    await sheets.spreadsheets.values.append({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${GOALS_SHEET}'!A:J`,
+      valueInputOption: 'RAW',
+      requestBody: { values }
+    });
+  }
+
+  invalidateValuesCache(GOALS_SHEET);
+  return id;
+}
+
+/** Xoá mềm: chỉ xoá giá trị B–J, giữ dòng và ID */
+async function deleteGoal(sheets, id) {
+  const meta = await getSpreadsheetMeta(sheets);
+  const found = meta.find(m => normalizeCell(m.title) === normalizeCell(GOALS_SHEET));
+  if (!found) return false;
+
+  const rows = await readAllValues(sheets, GOALS_SHEET, { fresh: true });
+  let rowIndex = -1;
+  for (let i = 1; i < rows.length; i++) {
+    if (String((rows[i] || [])[0] || '').trim() === id) {
+      rowIndex = i;
+      break;
+    }
+  }
+  if (rowIndex < 0) return false;
+
+  await sheets.spreadsheets.values.batchClear({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { ranges: [`'${GOALS_SHEET}'!B${rowIndex + 1}:J${rowIndex + 1}`] }
+  });
+
+  invalidateValuesCache(GOALS_SHEET);
+  return true;
+}
+
+/**
+ * Mục tiêu của 1 tháng + tiến độ (dùng cho GET /api/stats).
+ * @param {object} sheets
+ * @param {Array} rows dữ liệu tab đang xem
+ * @param {object} table bảng chi phí đang xem
+ * @param {Array} tables tất cả bảng trong tab
+ * @param {string} month "YYYY-MM"
+ */
+async function goalsForMonth(sheets, rows, table, tables, month, gid) {
+  const incomeTable = (tables || []).find(t => t.kind === 'income');
+  const incomeCol = incomeTable ? incomeColumn(incomeTable) : -1;
+  const prefix = gid ? `${gid}:` : '';
+
+  let monthGoals = [];
+  try {
+    monthGoals = (await readGoals(sheets)).filter(g =>
+      g.month === month && (!prefix || g.id.startsWith(prefix)));
+  } catch (e) {
+    // Tab mục tiêu lỗi không được làm hỏng cả trang thống kê.
+    console.warn('Không đọc được mục tiêu:', e.message);
+    return [];
+  }
+
+  return monthGoals.map((goal) => {
+    const exp = summarizeRange(rows, table, goal.from, goal.to);
+    const inc = incomeTable
+      ? summarizeRange(rows, incomeTable, goal.from, goal.to, incomeCol)
+      : { total: 0, count: 0, notes: [] };
+    return goalProgress(goal, {
+      expense: exp.total,
+      income: inc.total,
+      notes: exp.notes,
+      hasIncome: !!incomeTable
+    });
+  });
+}
+
+module.exports = { ensureGoalsSheet, readGoals, saveGoal, deleteGoal, goalsForMonth };

@@ -86,6 +86,18 @@ function submit(over) {
   }, over || {});
 }
 
+function goal(over) {
+  return Object.assign({
+    action: 'save',
+    sheetId: fixtures.TEST_GID,
+    type: 'chi_tieu',
+    month: '2026-12',
+    amount: 50000,
+    from: '01/12/2026',
+    to: '31/12/2026'
+  }, over || {});
+}
+
 function lastLog() {
   const grid = fake.sheet(fixtures.LOG_TITLE).grid;
   return grid[grid.length - 1] || [];
@@ -103,6 +115,7 @@ after(() => new Promise(r => server.close(r)));
 beforeEach(() => {
   fake.load(fixtures.workbook());
   app.invalidateUsersCache();
+  if (app.resetGoalRateLimit) app.resetGoalRateLimit();
 });
 
 // ---------- Đọc tab / bảng ----------
@@ -456,6 +469,7 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   assert.strictEqual(r.json.count, 1);
   assert.strictEqual(r.json.byDay[3].total, 20000);
   assert.ok(Array.isArray(r.json.insights));
+  assert.deepStrictEqual(r.json.goals, []);
   assert.strictEqual(r.json.budget, null);
   assert.strictEqual(r.json.aiEnabled, false);
   // Dữ liệu cho biểu đồ: biết tháng đang chạy để chỉ vẽ tới hôm nay
@@ -557,6 +571,91 @@ test('GET /api/advice — sheetId lạ thì 400', async () => {
   const r = await api('GET', '/api/advice?sheetId=999999');
   assert.strictEqual(r.status, 400);
   assert.match(r.json.error, /Không tìm thấy tab/);
+});
+
+test('POST /api/goals — lưu mục tiêu, stats trả tiến độ, không ghi tab dữ liệu', async () => {
+  const r = await api('POST', '/api/goals', goal());
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.success, true);
+  assert.ok(r.json.id);
+  assert.ok(fake.sheet('MỤC TIÊU'));
+
+  const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(s.status, 200);
+  assert.strictEqual(s.json.goals.length, 1);
+  const g = s.json.goals[0];
+  assert.strictEqual(g.type, 'chi_tieu');
+  assert.strictEqual(g.target, 50000);
+  assert.strictEqual(g.actual, 20000);
+  assert.strictEqual(g.remaining, 30000);
+  assert.strictEqual(g.status, 'good');
+
+  assert.ok(!fake.getState().valueWrites.some(w => String(w.range).includes(fixtures.TEST_TITLE)));
+});
+
+test('POST /api/goals — sửa mục tiêu theo id', async () => {
+  const first = await api('POST', '/api/goals', goal());
+  const id = first.json.id;
+
+  const second = await api('POST', '/api/goals', goal({ id, amount: 10000 }));
+  assert.strictEqual(second.status, 200);
+  assert.strictEqual(second.json.id, id);
+
+  const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(s.json.goals.length, 1);
+  assert.strictEqual(s.json.goals[0].target, 10000);
+  assert.strictEqual(s.json.goals[0].status, 'over');
+});
+
+test('POST /api/goals — xoá mục tiêu (xoá mềm)', async () => {
+  const first = await api('POST', '/api/goals', goal());
+  const del = await api('POST', '/api/goals', { action: 'delete', id: first.json.id });
+  assert.strictEqual(del.status, 200);
+
+  const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.deepStrictEqual(s.json.goals, []);
+});
+
+test('POST /api/goals — mục tiêu theo nhóm khớp nội dung', async () => {
+  const r = await api('POST', '/api/goals', goal({
+    type: 'nhom', category: 'Xăng', amount: 50000
+  }));
+  assert.strictEqual(r.status, 200);
+
+  const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  const g = s.json.goals.find(x => x.type === 'nhom');
+  assert.ok(g);
+  assert.strictEqual(g.actual, 20000);
+  assert.match(g.title, /Xăng/);
+});
+
+test('POST /api/goals — mục tiêu tiết kiệm khi chưa có bảng thu nhập', async () => {
+  const r = await api('POST', '/api/goals', goal({ type: 'tiet_kiem', amount: 100000 }));
+  assert.strictEqual(r.status, 200);
+
+  const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  const g = s.json.goals[0];
+  assert.strictEqual(g.hasIncome, false);
+  assert.strictEqual(g.actual, -20000);
+});
+
+test('POST /api/goals — dữ liệu sai bị từ chối', async () => {
+  const bad = [
+    goal({ amount: 0 }),
+    goal({ month: '2026-13' }),
+    goal({ type: 'sai' }),
+    goal({ from: '30/11/2026' }),
+    goal({ type: 'nhom', category: '' })
+  ];
+  for (const body of bad) {
+    const r = await api('POST', '/api/goals', body);
+    assert.strictEqual(r.status, 400, JSON.stringify(body));
+  }
+});
+
+test('POST /api/goals — chưa đăng nhập thì 401', async () => {
+  const r = await api('POST', '/api/goals', goal(), { cookie: false });
+  assert.strictEqual(r.status, 401);
 });
 
 test('GET /stats — trang thống kê render được', async () => {
