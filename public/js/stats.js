@@ -9,7 +9,10 @@
   const money = (n) => fmt.format(Math.round(Number(n) || 0)) + ' đ';
   const el = (id) => document.getElementById(id);
 
-  const state = { sheets: [], tables: [], chart: null, loadId: 0, aiId: 0 };
+  const state = {
+    sheets: [], tables: [], chart: null, loadId: 0, aiId: 0,
+    goals: [], goalMonth: '', goalDays: 0
+  };
 
   function setStatus(msg, isError) {
     const box = el('statusText');
@@ -21,6 +24,22 @@
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
     let body = null;
     try { body = await res.json(); } catch (e) { /* không phải JSON */ }
+    if (!res.ok) throw new Error((body && body.error) || ('HTTP ' + res.status));
+    return body;
+  }
+
+  async function postJson(url, payload) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    let body = null;
+    try { body = await res.json(); } catch (e) { /* không phải JSON */ }
+    if (res.status === 401) {
+      location.href = '/';
+      throw new Error('Phiên đăng nhập đã hết hạn.');
+    }
     if (!res.ok) throw new Error((body && body.error) || ('HTTP ' + res.status));
     return body;
   }
@@ -60,6 +79,9 @@
   }
 
   function clearSummary() {
+    state.goals = [];
+    state.goalMonth = '';
+    state.goalDays = 0;
     ['statTotal', 'statCount', 'statAverage', 'statMax'].forEach(id => { el(id).textContent = '—'; });
     const delta = el('statDelta');
     delta.textContent = '';
@@ -70,6 +92,9 @@
     el('weekEmpty').hidden = false;
     el('insightList').innerHTML = '';
     el('insightEmpty').hidden = false;
+    el('goalList').innerHTML = '';
+    el('goalEmpty').hidden = false;
+    closeGoalForm();
     el('budgetCard').hidden = true;
     hideAi();
     el('payerCard').hidden = true;
@@ -86,6 +111,7 @@
     const tableKey = el('tableSelect').value;
     const month = el('monthInput').value;
     if (!gid) return;
+    closeGoalForm();
 
     if (state.tables.length === 0) {
       clearSummary();
@@ -116,9 +142,14 @@
     el('statAverage').textContent = money(data.average);
     el('statMax').textContent = money(data.max);
 
+    state.goals = data.goals || [];
+    state.goalMonth = data.month || '';
+    state.goalDays = data.daysInMonth || 0;
+
     el('chartTitle').textContent = 'Chi theo ngày — ' + data.monthLabel;
     drawChart(data);
     renderDelta(data);
+    renderGoals(state.goals);
     renderBudget(data.budget);
     renderWeeks(data);
     renderInsights(data.insights);
@@ -220,6 +251,301 @@
         }
       }
     });
+  }
+
+  function renderGoals(list) {
+    const box = el('goalList');
+    box.innerHTML = '';
+    el('goalEmpty').hidden = !!(list && list.length);
+    if (!list || list.length === 0) return;
+
+    list.forEach((g) => {
+      const item = document.createElement('div');
+      item.className = 'goal-item';
+
+      const top = document.createElement('div');
+      top.className = 'goal-top';
+
+      const info = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'goal-title';
+      title.textContent = g.title || 'Mục tiêu';
+      const sub = document.createElement('div');
+      sub.className = 'goal-sub';
+      sub.textContent = `${g.fromText} – ${g.toText}`;
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      const actions = document.createElement('div');
+      actions.className = 'goal-actions';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.textContent = 'Sửa';
+      edit.onclick = () => openGoalForm(g.id);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = 'Xoá';
+      del.onclick = () => deleteGoal(g.id);
+      actions.appendChild(edit);
+      actions.appendChild(del);
+
+      top.appendChild(info);
+      top.appendChild(actions);
+
+      const bar = document.createElement('div');
+      bar.className = 'goal-bar';
+      const fill = document.createElement('div');
+      fill.style.width = Math.min(100, Math.max(0, Number(g.percent) || 0)) + '%';
+      fill.className = g.status === 'over' ? 'over'
+        : g.status === 'warn' ? 'warn'
+          : g.status === 'info' ? 'info' : '';
+      bar.appendChild(fill);
+
+      const meta = document.createElement('div');
+      meta.className = 'goal-meta';
+      meta.textContent = goalMeta(g);
+
+      item.appendChild(top);
+      item.appendChild(bar);
+      item.appendChild(meta);
+      box.appendChild(item);
+    });
+  }
+
+  function goalMeta(g) {
+    const pct = Number(g.percent) || 0;
+    const target = money(g.target);
+    const actual = money(g.actual);
+    let text;
+
+    if (g.type === 'tiet_kiem') {
+      text = g.remaining > 0
+        ? `Đã để dành ${actual} / ${target} (${pct}%) · còn thiếu ${money(g.remaining)}`
+        : `Đã để dành ${actual} / ${target} (${pct}%) · đã đạt mục tiêu`;
+    } else if (g.type === 'thu_nhap') {
+      text = g.remaining > 0
+        ? `Đã có ${actual} / ${target} (${pct}%) · còn thiếu ${money(g.remaining)}`
+        : `Đã có ${actual} / ${target} (${pct}%) · đã đạt mục tiêu`;
+    } else {
+      text = g.remaining >= 0
+        ? `Đã chi ${actual} / ${target} (${pct}%) · còn ${money(g.remaining)}`
+        : `Đã chi ${actual} / ${target} (${pct}%) · vượt ${money(Math.abs(g.remaining))}`;
+    }
+
+    if (g.hasIncome === false && (g.type === 'tiet_kiem' || g.type === 'thu_nhap')) {
+      text += ' · chưa có dữ liệu thu nhập';
+    }
+    return text;
+  }
+
+  function toISO(p) {
+    if (!p) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return `${p.y}-${pad(p.m)}-${pad(p.d)}`;
+  }
+
+  function isoToVN(s) {
+    const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return '';
+    return `${Number(m[3])}/${Number(m[2])}/${m[1]}`;
+  }
+
+  function monthStartISO() {
+    return state.goalMonth ? state.goalMonth + '-01' : '';
+  }
+
+  function monthEndISO() {
+    if (!state.goalMonth || !state.goalDays) return '';
+    return `${state.goalMonth}-${String(state.goalDays).padStart(2, '0')}`;
+  }
+
+  function openGoalForm(id) {
+    if (!state.goalMonth) {
+      state.goalMonth = el('monthInput').value || '';
+      const m = /^(\d{4})-(\d{2})$/.exec(state.goalMonth);
+      if (m) state.goalDays = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
+    }
+    if (!state.goalMonth) {
+      setStatus('Đang tải dữ liệu, thử lại sau 1 giây.', true);
+      return;
+    }
+
+    const goal = id ? state.goals.find(g => g.id === id) : null;
+    const form = el('goalForm');
+    form.hidden = false;
+    el('goalAddBtn').hidden = true;
+
+    el('goalId').value = goal ? goal.id : '';
+    el('goalType').value = goal ? goal.type : 'tiet_kiem';
+    el('goalAmount').value = goal ? String(goal.amount) : '';
+    el('goalNote').value = goal ? (goal.note || '') : '';
+    el('goalPeriod').value = 'month';
+    el('goalFrom').value = monthStartISO();
+    el('goalTo').value = monthEndISO();
+
+    if (goal && goal.from && goal.to &&
+      (goal.from.d !== 1 || goal.to.d !== state.goalDays)) {
+      el('goalPeriod').value = 'range';
+      el('goalFrom').value = toISO(goal.from);
+      el('goalTo').value = toISO(goal.to);
+    }
+
+    if (goal && goal.type === 'nhom') {
+      const known = ['ăn uống', 'xăng xe', 'mua sắm', 'nhà cửa', 'sức khoẻ', 'giải trí'];
+      if (known.includes(goal.category)) {
+        el('goalCategory').value = goal.category;
+        el('goalCategoryCustom').value = '';
+      } else {
+        el('goalCategory').value = '__custom';
+        el('goalCategoryCustom').value = goal.category || '';
+      }
+    } else {
+      el('goalCategory').value = 'ăn uống';
+      el('goalCategoryCustom').value = '';
+    }
+
+    onGoalTypeChange();
+    onGoalCategoryChange();
+    onGoalPeriodChange();
+    updateGoalAmountPreview();
+    el('goalSaveBtn').disabled = false;
+    el('goalSaveBtn').textContent = 'Lưu mục tiêu';
+    if (form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function closeGoalForm() {
+    const form = el('goalForm');
+    if (!form) return;
+    form.hidden = true;
+    el('goalAddBtn').hidden = false;
+    el('goalId').value = '';
+    el('goalType').value = 'tiet_kiem';
+    el('goalAmount').value = '';
+    el('goalNote').value = '';
+    el('goalPeriod').value = 'month';
+    el('goalFrom').value = '';
+    el('goalTo').value = '';
+    el('goalCategory').value = 'ăn uống';
+    el('goalCategoryCustom').value = '';
+    el('goalAmountPreview').textContent = '';
+    el('goalSaveBtn').disabled = false;
+    el('goalSaveBtn').textContent = 'Lưu mục tiêu';
+    onGoalTypeChange();
+    onGoalCategoryChange();
+    onGoalPeriodChange();
+  }
+
+  function onGoalTypeChange() {
+    el('goalCategoryWrap').hidden = el('goalType').value !== 'nhom';
+  }
+
+  function onGoalCategoryChange() {
+    const custom = el('goalCategory').value === '__custom';
+    el('goalCategoryCustom').hidden = !custom;
+    if (custom) el('goalCategoryCustom').focus();
+  }
+
+  function onGoalPeriodChange() {
+    const range = el('goalPeriod').value === 'range';
+    el('goalRangeWrap').hidden = !range;
+    if (range) {
+      if (!el('goalFrom').value) el('goalFrom').value = monthStartISO();
+      if (!el('goalTo').value) el('goalTo').value = monthEndISO();
+    }
+  }
+
+  function setGoalAmount(n) {
+    el('goalAmount').value = String(n);
+    updateGoalAmountPreview();
+  }
+
+  function updateGoalAmountPreview() {
+    const n = Number(el('goalAmount').value) || 0;
+    el('goalAmountPreview').textContent = n > 0 ? 'Sẽ đặt: ' + money(n) : '';
+  }
+
+  function goalCategoryValue() {
+    const sel = el('goalCategory').value;
+    return sel === '__custom'
+      ? String(el('goalCategoryCustom').value || '').trim()
+      : sel;
+  }
+
+  async function saveGoal(event) {
+    if (event) event.preventDefault();
+
+    const type = el('goalType').value;
+    const amount = Number(el('goalAmount').value) || 0;
+    if (amount <= 0) {
+      setStatus('Nhập số tiền lớn hơn 0.', true);
+      return;
+    }
+
+    const period = el('goalPeriod').value;
+    let from = '';
+    let to = '';
+    if (period === 'range') {
+      const fromIso = el('goalFrom').value;
+      const toIso = el('goalTo').value;
+      if (!fromIso || !toIso) {
+        setStatus('Chọn đủ Từ ngày và Đến ngày.', true);
+        return;
+      }
+      if (fromIso > toIso) {
+        setStatus('Từ ngày phải trước hoặc bằng Đến ngày.', true);
+        return;
+      }
+      if (!fromIso.startsWith(state.goalMonth) || !toIso.startsWith(state.goalMonth)) {
+        setStatus('Khoảng ngày phải nằm trong tháng đã chọn.', true);
+        return;
+      }
+      from = isoToVN(fromIso);
+      to = isoToVN(toIso);
+    }
+
+    const category = type === 'nhom' ? goalCategoryValue() : '';
+    if (type === 'nhom' && !category) {
+      setStatus('Chọn nhóm cho mục tiêu.', true);
+      return;
+    }
+
+    const btn = el('goalSaveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Đang lưu...';
+
+    try {
+      await postJson('/api/goals', {
+        action: 'save',
+        id: el('goalId').value || undefined,
+        sheetId: el('sheetSelect').value,
+        type,
+        month: state.goalMonth,
+        amount,
+        from,
+        to,
+        category,
+        note: String(el('goalNote').value || '').trim()
+      });
+      closeGoalForm();
+      await loadStats();
+      setStatus('Đã lưu mục tiêu.', false);
+    } catch (err) {
+      setStatus(err.message || 'Không lưu được mục tiêu.', true);
+      btn.disabled = false;
+      btn.textContent = 'Lưu mục tiêu';
+    }
+  }
+
+  async function deleteGoal(id) {
+    if (!id) return;
+    if (!window.confirm('Xoá mục tiêu này?')) return;
+    try {
+      await postJson('/api/goals', { action: 'delete', id });
+      await loadStats();
+      setStatus('Đã xoá mục tiêu.', false);
+    } catch (err) {
+      setStatus(err.message || 'Không xoá được mục tiêu.', true);
+    }
   }
 
   function renderBudget(b) {
@@ -415,7 +741,17 @@
     });
     el('tableSelect').addEventListener('change', loadStats);
     el('monthInput').addEventListener('change', loadStats);
+    el('goalAmount').addEventListener('input', updateGoalAmountPreview);
   }
+
+  // Các hàm gọi từ HTML (onclick/onchange/onsubmit)
+  window.openGoalForm = openGoalForm;
+  window.closeGoalForm = closeGoalForm;
+  window.onGoalTypeChange = onGoalTypeChange;
+  window.onGoalCategoryChange = onGoalCategoryChange;
+  window.onGoalPeriodChange = onGoalPeriodChange;
+  window.setGoalAmount = setGoalAmount;
+  window.saveGoal = saveGoal;
 
   init();
 })();

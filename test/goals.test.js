@@ -1,0 +1,145 @@
+// =====================================================
+// TEST GOALS — mục tiêu (hàm thuần)
+// =====================================================
+
+const test = require('node:test');
+const assert = require('node:assert');
+require('../test-support/env');
+
+const {
+  GOAL_TYPES, monthBounds, validateGoalInput, parseGoalRow,
+  categoryTotal, goalProgress, goalProgressList
+} = require('../src/goals');
+
+test('monthBounds — đầu/cuối tháng', () => {
+  assert.deepStrictEqual(monthBounds('2026-12'), {
+    from: { d: 1, m: 12, y: 2026 },
+    to: { d: 31, m: 12, y: 2026 }
+  });
+  assert.deepStrictEqual(monthBounds('2026-02').to, { d: 28, m: 2, y: 2026 });
+  assert.strictEqual(monthBounds('12/2026'), null);
+  assert.strictEqual(monthBounds(''), null);
+});
+
+test('validateGoalInput — hợp lệ, mặc định cả tháng', () => {
+  const r = validateGoalInput({
+    type: 'chi_tieu', month: '2026-12', amount: 3000000
+  });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.value.amount, 3000000);
+  assert.deepStrictEqual(r.value.from, { d: 1, m: 12, y: 2026 });
+  assert.deepStrictEqual(r.value.to, { d: 31, m: 12, y: 2026 });
+});
+
+test('validateGoalInput — chấp nhận khoảng ngày trong tháng', () => {
+  const r = validateGoalInput({
+    type: 'tiet_kiem', month: '2026-12', amount: 1000000,
+    from: '10/12/2026', to: '20/12/2026'
+  });
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(r.value.from, { d: 10, m: 12, y: 2026 });
+  assert.deepStrictEqual(r.value.to, { d: 20, m: 12, y: 2026 });
+});
+
+test('validateGoalInput — từ chối dữ liệu sai', () => {
+  assert.strictEqual(validateGoalInput({ type: 'chi_tieu', month: '2026-13', amount: 1 }).ok, false);
+  assert.strictEqual(validateGoalInput({ type: 'sai', month: '2026-12', amount: 1 }).ok, false);
+  assert.strictEqual(validateGoalInput({ type: 'chi_tieu', month: '2026-12', amount: 0 }).ok, false);
+  assert.strictEqual(validateGoalInput({ type: 'chi_tieu', month: '2026-12', amount: -5 }).ok, false);
+  assert.strictEqual(validateGoalInput({
+    type: 'chi_tieu', month: '2026-12', amount: 1000,
+    from: '30/11/2026', to: '10/12/2026'
+  }).ok, false);
+  assert.strictEqual(validateGoalInput({
+    type: 'chi_tieu', month: '2026-12', amount: 1000,
+    from: '20/12/2026', to: '10/12/2026'
+  }).ok, false);
+  assert.strictEqual(validateGoalInput({
+    type: 'nhom', month: '2026-12', amount: 1000
+  }).ok, false);
+});
+
+test('parseGoalRow — đọc dòng hợp lệ, bỏ dòng xoá/trống', () => {
+  const row = [
+    'g-1', 'chi_tieu', '2026-12', '01/12/2026', '31/12/2026',
+    '3.000.000', '', 'tháng 12', '09/12/2026 20:00', 'a@b.c'
+  ];
+  const g = parseGoalRow(row);
+  assert.strictEqual(g.id, 'g-1');
+  assert.strictEqual(g.type, 'chi_tieu');
+  assert.strictEqual(g.amount, 3000000);
+  assert.deepStrictEqual(g.from, { d: 1, m: 12, y: 2026 });
+
+  assert.strictEqual(parseGoalRow(['', 'chi_tieu', '2026-12']), null);
+  assert.strictEqual(parseGoalRow(['g-2', 'deleted', '2026-12']), null);
+  assert.strictEqual(parseGoalRow(['g-3', 'chi_tieu', '2026-12', '', '', 0]), null);
+  assert.strictEqual(parseGoalRow(['g-4', 'chi_tieu', 'bad-month', '', '', 1000]), null);
+});
+
+test('categoryTotal — khớp nhóm có dấu/không dấu', () => {
+  const notes = [
+    { note: 'Mì cay', total: 50000 },
+    { note: 'Xăng', total: 100000 },
+    { note: 'Cà phê', total: 30000 }
+  ];
+  assert.strictEqual(categoryTotal(notes, 'ăn uống'), 80000);
+  assert.strictEqual(categoryTotal(notes, 'xăng xe'), 100000);
+  assert.strictEqual(categoryTotal(notes, 'Mì'), 50000);
+  assert.strictEqual(categoryTotal(notes, 'không có'), 0);
+});
+
+test('goalProgress — tiết kiệm', () => {
+  const g = goalProgress({
+    id: 'g', type: 'tiet_kiem', amount: 1000000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, { income: 3000000, expense: 2400000, notes: [], hasIncome: true });
+  assert.strictEqual(g.actual, 600000);
+  assert.strictEqual(g.remaining, 400000);
+  assert.strictEqual(g.mode, 'min');
+  assert.strictEqual(g.status, 'info');
+});
+
+test('goalProgress — chi tiêu vượt', () => {
+  const g = goalProgress({
+    id: 'g', type: 'chi_tieu', amount: 1000000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, { income: 0, expense: 1200000, notes: [], hasIncome: false });
+  assert.strictEqual(g.actual, 1200000);
+  assert.strictEqual(g.remaining, -200000);
+  assert.strictEqual(g.mode, 'max');
+  assert.strictEqual(g.status, 'over');
+});
+
+test('goalProgress — thu nhập và theo nhóm', () => {
+  const income = goalProgress({
+    id: 'g1', type: 'thu_nhap', amount: 10000000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, { income: 8500000, expense: 0, notes: [], hasIncome: true });
+  assert.strictEqual(income.actual, 8500000);
+  assert.strictEqual(income.status, 'warn');
+
+  const group = goalProgress({
+    id: 'g2', type: 'nhom', amount: 1000000, category: 'ăn uống',
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, {
+    income: 0, expense: 850000, hasIncome: true,
+    notes: [{ note: 'Mì cay', total: 850000 }]
+  });
+  assert.strictEqual(group.actual, 850000);
+  assert.strictEqual(group.status, 'warn');
+  assert.match(group.title, /ăn uống/);
+});
+
+test('goalProgressList — trả đủ danh sách', () => {
+  const list = goalProgressList([
+    { id: 'a', type: 'chi_tieu', amount: 1000, from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 } },
+    { id: 'b', type: 'thu_nhap', amount: 1000, from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 } }
+  ], { income: 500, expense: 200, notes: [], hasIncome: true });
+  assert.strictEqual(list.length, 2);
+  assert.strictEqual(list[0].actual, 200);
+  assert.strictEqual(list[1].actual, 500);
+});
+
+test('GOAL_TYPES — đúng 4 loại', () => {
+  assert.deepStrictEqual(GOAL_TYPES, ['tiet_kiem', 'chi_tieu', 'thu_nhap', 'nhom']);
+});

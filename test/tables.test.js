@@ -264,6 +264,7 @@ test('isReadOnlySheet — chặn tab tổng hợp / biểu mẫu', () => {
   assert.ok(isReadOnlySheet('Câu trả lời biểu mẫu 12'));
   assert.ok(isReadOnlySheet('Người Dùng'));
   assert.ok(isReadOnlySheet('NHẬT KÝ'));
+  assert.ok(isReadOnlySheet('MỤC TIÊU'));
   assert.ok(!isReadOnlySheet('THÁNG 12'));
   assert.ok(!isReadOnlySheet('Bản sao của THÁNG 12'));
   assert.ok(!isReadOnlySheet(''));

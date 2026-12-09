@@ -43,10 +43,11 @@ const OWNER_EMAILS = OWNER_EMAIL.split(',').map(e => e.trim()).filter(Boolean);
 // Tên các tab hệ thống (không phải bảng chi tiêu)
 const USERS_SHEET = 'Người Dùng';
 const LOG_SHEET = 'NHẬT KÝ';
+const GOALS_SHEET = 'MỤC TIÊU';
 
-// Tab CHỈ ĐỌC: tổng hợp / biểu mẫu — app không ghi chi tiêu vào.
+// Tab CHỈ ĐỌC: tổng hợp / biểu mẫu / cấu hình — app không ghi chi tiêu vào.
 // Thêm tab khác bằng env READONLY_SHEETS (cách nhau dấu phẩy).
-const READONLY_SHEETS = ['TỔNG KẾT', 'Câu trả lời biểu mẫu 1']
+const READONLY_SHEETS = ['TỔNG KẾT', 'Câu trả lời biểu mẫu 1', GOALS_SHEET]
   .concat(String(process.env.READONLY_SHEETS || '').split(','))
   .map(s => s.trim())
   .filter(Boolean);
@@ -78,6 +79,6 @@ function isHighlightColor(bg) {
 module.exports = {
   SPREADSHEET_ID, SHEET_GID, TIME_ZONE,
   IS_PROD, requireEnv,
-  OWNER_EMAIL, OWNER_EMAILS, USERS_SHEET, LOG_SHEET, READONLY_SHEETS,
+  OWNER_EMAIL, OWNER_EMAILS, USERS_SHEET, LOG_SHEET, GOALS_SHEET, READONLY_SHEETS,
   HIGHLIGHT_COLOR, NO_FILL_COLOR, sameColor, isHighlightColor
 };
