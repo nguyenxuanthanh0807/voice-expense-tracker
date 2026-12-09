@@ -83,7 +83,11 @@
     .stat .delta.up { color: #c0392b; }
     .stat .delta.down { color: #1e8e5a; }
 
-    .chart-wrap { position: relative; height: 260px; }
+    .chart-scroll {
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin; padding-bottom: 2px;
+    }
+    .chart-wrap { position: relative; height: 260px; min-width: 100%; }
     .empty { font-size: 14px; color: #98a0b3; text-align: center; padding: 10px 0; }
 
     .notes { list-style: none; }
@@ -195,7 +199,7 @@
 
     <div class="card">
       <h2 id="chartTitle">Chi theo ngày</h2>
-      <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
+      <div class="chart-scroll"><div class="chart-wrap"><canvas id="dailyChart"></canvas></div></div>
       <p class="empty" id="chartEmpty" hidden>Chưa có khoản chi nào trong tháng này.</p>
     </div>
 
@@ -232,6 +236,6 @@
     }
   </script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=16"></script>
+  <script src="/js/stats.js?v=17"></script>
 </body>
 </html>

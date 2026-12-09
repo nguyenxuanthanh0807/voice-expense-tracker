@@ -36,6 +36,7 @@ fake.install();
 const fixtures = require('../test-support/fixtures');
 const app = require('../server.js');
 const { HIGHLIGHT_COLOR, NO_FILL_COLOR } = require('../src/config');
+const { currentMonthVN } = require('../src/stats');
 
 let server;
 let base;
@@ -455,6 +456,9 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   assert.strictEqual(r.json.byDay[3].total, 20000);
   assert.ok(Array.isArray(r.json.insights));
   assert.strictEqual(r.json.aiEnabled, false);
+  // Dữ liệu cho biểu đồ: biết tháng đang chạy để chỉ vẽ tới hôm nay
+  assert.strictEqual(r.json.isCurrentMonth, currentMonthVN() === '2026-12');
+  assert.ok(Number.isInteger(r.json.todayDay) && r.json.todayDay >= 1 && r.json.todayDay <= 31);
 
   // Trang thống kê là READ-ONLY: không ghi value, không batchUpdate
   assert.strictEqual(fake.getState().valueWrites.length, 0);

@@ -13,7 +13,7 @@ const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo')
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { vnNowMs, getTodayVN } = require('../time');
-const { isValidMonth, currentMonthVN, shiftMonth, summarizeMonth } = require('../stats');
+const { isValidMonth, currentMonthVN, shiftMonth, summarizeMonth, parseDateParts } = require('../stats');
 const { buildInsights } = require('../insights');
 const { isAiEnabled } = require('../ai-advice');
 const { createLimiter, rateLimit } = require('../rate-limit');
@@ -302,9 +302,11 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     const previous = prev
       ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
       : null;
+    const nowMonth = currentMonthVN();
+    const todayParts = parseDateParts(getTodayVN());
     const insights = buildInsights({ ...summary, previous }, {
       todayVN: getTodayVN(),
-      nowMonth: currentMonthVN()
+      nowMonth
     });
     res.json({
       sheetTitle: current.title,
@@ -313,6 +315,9 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       ...summary,
       previous,
       insights,
+      // Cho biểu đồ: tháng đang chạy chỉ cần vẽ tới hôm nay
+      isCurrentMonth: month === nowMonth,
+      todayDay: todayParts ? todayParts.d : 0,
       aiEnabled: isAiEnabled()
     });
   } catch (err) {

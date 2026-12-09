@@ -75,6 +75,8 @@
     el('chartEmpty').hidden = false;
     el('chartEmpty').textContent = 'Chưa có khoản chi nào trong tháng này.';
     el('dailyChart').style.display = 'none';
+    const wrap = el('dailyChart').parentElement;
+    if (wrap) wrap.style.width = '';
     if (state.chart) { state.chart.destroy(); state.chart = null; }
   }
 
@@ -127,20 +129,44 @@
     setStatus((data.label || '') + ' · ' + data.monthLabel, false);
   }
 
+  // Bề rộng tối thiểu mỗi ngày trên trục X: đủ chỗ cho nhãn "31" mà không chồng nhau.
+  // Tháng dài hơn bề rộng màn hình thì người dùng vuốt ngang (xem .chart-scroll).
+  const DAY_SLOT_PX = 18;
+
+  /**
+   * Các ngày cần vẽ:
+   * - Tháng đang chạy: chỉ tới hôm nay (ngày tương lai luôn trống) để cột không bị dồn.
+   * - Tháng đã qua: cả tháng.
+   * - Luôn giữ tới ngày xa nhất có dữ liệu (phòng khi Sheet có ngày tương lai).
+   */
+  function visibleDays(data) {
+    const all = Array.isArray(data.byDay) ? data.byDay : [];
+    let lastDataDay = 0;
+    all.forEach(d => { if (d.count > 0) lastDataDay = Math.max(lastDataDay, d.day); });
+    let maxDay = all.length;
+    if (data.isCurrentMonth && data.todayDay > 0) {
+      maxDay = Math.min(all.length, Math.max(data.todayDay, lastDataDay, 1));
+    }
+    return all.slice(0, maxDay);
+  }
+
   function drawChart(data) {
     const canvas = el('dailyChart');
     const empty = el('chartEmpty');
+    const wrap = canvas.parentElement;
 
     if (state.chart) { state.chart.destroy(); state.chart = null; }
 
     if (!data.total) {
       canvas.style.display = 'none';
+      if (wrap) wrap.style.width = '';
       empty.hidden = false;
       empty.textContent = 'Chưa có khoản chi nào trong tháng này.';
       return;
     }
     if (typeof window.Chart !== 'function') {
       canvas.style.display = 'none';
+      if (wrap) wrap.style.width = '';
       empty.hidden = false;
       empty.textContent = 'Không tải được thư viện biểu đồ.';
       return;
@@ -149,13 +175,16 @@
     canvas.style.display = 'block';
     empty.hidden = true;
 
+    const days = visibleDays(data);
+    if (wrap) wrap.style.width = (days.length * DAY_SLOT_PX) + 'px';
+
     state.chart = new window.Chart(canvas, {
       type: 'bar',
       data: {
-        labels: data.byDay.map(d => d.day),
+        labels: days.map(d => d.day),
         datasets: [{
           label: 'Chi (đ)',
-          data: data.byDay.map(d => d.total),
+          data: days.map(d => d.total),
           backgroundColor: '#667eea',
           borderRadius: 4,
           maxBarThickness: 18
@@ -166,10 +195,22 @@
         maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          tooltip: { callbacks: { label: (ctx) => money(ctx.raw) } }
+          tooltip: {
+            callbacks: {
+              title: (items) => 'Ngày ' + items[0].label,
+              label: (ctx) => money(ctx.raw)
+            }
+          }
         },
         scales: {
-          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } },
+          x: {
+            grid: { display: false },
+            ticks: {
+              autoSkip: false,
+              maxRotation: 0,
+              font: { size: days.length <= 16 ? 11 : 10 }
+            }
+          },
           y: {
             beginAtZero: true,
             ticks: { callback: (v) => fmt.format(v) }
