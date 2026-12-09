@@ -21,19 +21,23 @@ test('parseAmount — số bằng chữ tiếng Việt', () => {
 });
 
 test('parseAmount — "chục" (cách nói miền Nam)', () => {
-  assert.strictEqual(Parser.parseAmount('hai chục'), 20);
-  assert.strictEqual(Parser.parseAmount('ba chục'), 30);
-  assert.strictEqual(Parser.parseAmount('chục'), 10);
-  assert.strictEqual(Parser.parseAmount('hai chục lăm'), 25);
+  // Ngữ cảnh tiền: "hai chục" = 20.000 (giống "50" = 50.000)
+  assert.strictEqual(Parser.parseAmount('hai chục'), 20000);
+  assert.strictEqual(Parser.parseAmount('ba chục'), 30000);
+  assert.strictEqual(Parser.parseAmount('chục'), 10000);
+  assert.strictEqual(Parser.parseAmount('hai chục lăm'), 25000);
   assert.strictEqual(Parser.parseAmount('hai chục nghìn'), 20000);
   assert.strictEqual(Parser.parseAmount('ba chục nghìn'), 30000);
   assert.strictEqual(Parser.parseAmount('hai chục triệu'), 20000000);
   // số Ả Rập + chục
-  assert.strictEqual(Parser.parseAmount('2 chục'), 20);
+  assert.strictEqual(Parser.parseAmount('2 chục'), 20000);
   assert.strictEqual(Parser.parseAmount('2 chục nghìn'), 20000);
   // ASR/người dùng gõ sai dấu
-  assert.strictEqual(Parser.parseAmount('hai chúc'), 20);
-  assert.strictEqual(Parser.parseAmount('hai chuc'), 20);
+  assert.strictEqual(Parser.parseAmount('hai chúc'), 20000);
+  assert.strictEqual(Parser.parseAmount('hai chuc'), 20000);
+  // Quy ước chung: số chữ nhỏ cũng coi là nghìn
+  assert.strictEqual(Parser.parseAmount('năm mươi'), 50000);
+  assert.strictEqual(Parser.parseAmount('hai trăm'), 200000);
 });
 
 test('parseAmount — không có số thì trả 0', () => {
@@ -70,7 +74,7 @@ test('parse — chi phí, người trả, danh mục', () => {
 
 test('parse — câu có "chục"', () => {
   const r = Parser.parse('mì cay hai chục em trả');
-  assert.strictEqual(r.amount, 20);
+  assert.strictEqual(r.amount, 20000);
   assert.strictEqual(r.payer, 'em');
   assert.strictEqual(r.category, 'Mì cay');
 });

@@ -86,7 +86,11 @@ const Parser = (function () {
 
     // 5) Chữ tiếng Việt: "năm mươi nghìn", "sáu trăm năm mươi nghìn"
     const wordAmount = parseVietnameseWords(t);
-    if (wordAmount > 0) return wordAmount;
+    if (wordAmount > 0) {
+      // Giống số trần: "hai chục"/"năm mươi" trong ngữ cảnh tiền = 20.000/50.000
+      if (wordAmount < 1000 && wordAmount >= 10) return wordAmount * 1000;
+      return wordAmount;
+    }
 
     return 0;
   }
