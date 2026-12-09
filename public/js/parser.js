@@ -35,11 +35,16 @@ const Parser = (function () {
    * Parse một chuỗi số tiếng Việt (đã chuẩn hóa) thành số.
    * Hỗ trợ: "năm mươi nghìn", "sáu trăm năm mươi nghìn",
    *         "chín lăm k", "hai triệu", "50 nghìn", "95000", "95.000",
+   *         "hai chục", "ba chục nghìn", "2 chục",
    *         số âm: "-50k", "âm 50 nghìn", "trừ 15.000"
    */
   function parseAmount(text) {
     if (!text) return 0;
-    const t = ' ' + text.toLowerCase().replace(/\s+/g, ' ').trim() + ' ';
+    // ASR hay nhầm "chục" thành "chúc"/"chuc" — chuẩn hoá trước khi parse số.
+    const t = ' ' + text.toLowerCase()
+      .replace(/\bchúc\b/g, 'chục')
+      .replace(/\bchuc\b/g, 'chục')
+      .replace(/\s+/g, ' ').trim() + ' ';
     const value = parsePositiveAmount(t);
     return isNegative(t) ? -value : value;
   }
@@ -110,7 +115,19 @@ const Parser = (function () {
     let cd = 0;      // chữ số đang giữ
     let matched = false;
 
-    for (const w of tokens) {
+    for (let idx = 0; idx < tokens.length; idx++) {
+      const w = tokens[idx];
+
+      // "2 chục", "2 chục nghìn": số Ả Rập đứng trước đơn vị chục/trăm/nghìn...
+      if (/^\d+$/.test(w)) {
+        const next = tokens[idx + 1] || '';
+        if (next === 'chục' || next === 'mươi' || next === 'trăm' || next in BIG) {
+          cd = Number(w);
+          matched = true;
+        }
+        continue;
+      }
+
       if (w in UNITS) {
         if ((w === 'lăm' || w === 'nhăm') && cd > 0) {
           cd = cd * 10 + 5;              // "chín lăm" = 95
@@ -120,8 +137,8 @@ const Parser = (function () {
           cd = UNITS[w];
         }
         matched = true;
-      } else if (w === 'mười' || w === 'mươi') {
-        seg += (cd > 0 ? cd : 1) * 10;   // "năm mươi" = 50, "mười" = 10
+      } else if (w === 'mười' || w === 'mươi' || w === 'chục') {
+        seg += (cd > 0 ? cd : 1) * 10;   // "năm mươi"/"năm chục" = 50
         cd = 0;
         matched = true;
       } else if (w === 'trăm') {
