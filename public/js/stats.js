@@ -359,6 +359,11 @@
     return `${state.goalMonth}-${String(state.goalDays).padStart(2, '0')}`;
   }
 
+  function goalMonthLabel() {
+    const m = /^(\d{4})-(\d{2})$/.exec(state.goalMonth || '');
+    return m ? `${m[2]}/${m[1]}` : (state.goalMonth || '');
+  }
+
   function openGoalForm(id) {
     if (!state.goalMonth) {
       state.goalMonth = el('monthInput').value || '';
@@ -376,6 +381,7 @@
     el('goalAddBtn').hidden = true;
 
     el('goalId').value = goal ? goal.id : '';
+    el('goalMonthHint').textContent = 'Áp dụng cho tháng ' + goalMonthLabel();
     el('goalType').value = goal ? goal.type : 'tiet_kiem';
     el('goalAmount').value = goal ? String(goal.amount) : '';
     el('goalNote').value = goal ? (goal.note || '') : '';
@@ -419,6 +425,7 @@
     form.hidden = true;
     el('goalAddBtn').hidden = false;
     el('goalId').value = '';
+    el('goalMonthHint').textContent = '';
     el('goalType').value = 'tiet_kiem';
     el('goalAmount').value = '';
     el('goalNote').value = '';

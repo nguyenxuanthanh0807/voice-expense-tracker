@@ -269,6 +269,7 @@
 
       <form class="goal-form" id="goalForm" hidden onsubmit="saveGoal(event)">
         <input type="hidden" id="goalId">
+        <p class="goal-hint" id="goalMonthHint"></p>
 
         <label class="field-label" for="goalType">Loại mục tiêu</label>
         <select class="tab-select" id="goalType" onchange="onGoalTypeChange()">
@@ -383,6 +384,6 @@
     }
   </script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=21"></script>
+  <script src="/js/stats.js?v=22"></script>
 </body>
 </html>
