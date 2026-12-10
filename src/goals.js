@@ -84,8 +84,35 @@ function parseGoalDate(v) {
   return parseDateParts(s);
 }
 
-function sameMonth(p, bounds) {
-  return !!p && p.y === bounds.from.y && p.m === bounds.from.m;
+// Kỳ mục tiêu được phép vượt tháng (vd 1/12/2026 – 31/1/2027),
+// nhưng chặn nhập nhầm quá dài.
+const MAX_GOAL_MONTHS = 12;
+const MAX_GOAL_DAYS = 370;
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+/** Ngày đủ hợp lệ để tính toán (chặn {d:0}, năm 0000, tháng 13...) */
+function isValidParts(p) {
+  return !!p &&
+    Number.isInteger(p.d) && Number.isInteger(p.m) && Number.isInteger(p.y) &&
+    p.d >= 1 && p.d <= 31 &&
+    p.m >= 1 && p.m <= 12 &&
+    p.y >= 1900 && p.y <= 2200;
+}
+
+/** "2026-12" từ {d,m,y} */
+function monthOf(p) {
+  return isValidParts(p) ? `${p.y}-${pad2(p.m)}` : '';
+}
+
+/** Mục tiêu có kỳ giao với tháng "YYYY-MM" không (để hiện ở mọi tháng trong kỳ) */
+function goalOverlapsMonth(goal, month) {
+  const bounds = monthBounds(month);
+  if (!goal || !bounds) return false;
+  if (!isValidParts(goal.from) || !isValidParts(goal.to)) return false;
+  return dayKey(goal.from) <= dayKey(bounds.to) && dayKey(goal.to) >= dayKey(bounds.from);
 }
 
 /**
@@ -104,7 +131,7 @@ function parseGoalRow(row) {
 
   const from = parseGoalDate(r[3]) || bounds.from;
   const to = parseGoalDate(r[4]) || bounds.to;
-  if (!sameMonth(from, bounds) || !sameMonth(to, bounds)) return null;
+  if (!isValidParts(from) || !isValidParts(to)) return null;
   if (dayKey(from) > dayKey(to)) return null;
 
   const amount = parseMoneyCell(r[5]);
@@ -130,9 +157,7 @@ function parseGoalRow(row) {
  */
 function validateGoalInput(input) {
   const src = input || {};
-  const month = String(src.month == null ? '' : src.month).trim();
-  const bounds = monthBounds(month);
-  if (!bounds) return { ok: false, error: 'Tháng không hợp lệ (cần dạng YYYY-MM).' };
+  const rawMonth = String(src.month == null ? '' : src.month).trim();
 
   const type = String(src.type == null ? '' : src.type).trim();
   if (!GOAL_TYPES.includes(type)) {
@@ -144,13 +169,29 @@ function validateGoalInput(input) {
     return { ok: false, error: 'Số tiền phải lớn hơn 0.' };
   }
 
-  const from = parseGoalDate(src.from) || bounds.from;
-  const to = parseGoalDate(src.to) || bounds.to;
-  if (!sameMonth(from, bounds) || !sameMonth(to, bounds)) {
-    return { ok: false, error: 'Ngày phải nằm trong tháng đã chọn.' };
+  const hasFrom = src.from != null && String(src.from).trim() !== '';
+  const hasTo = src.to != null && String(src.to).trim() !== '';
+  const fromIn = hasFrom ? parseGoalDate(src.from) : null;
+  const toIn = hasTo ? parseGoalDate(src.to) : null;
+  if ((hasFrom && !isValidParts(fromIn)) || (hasTo && !isValidParts(toIn))) {
+    return { ok: false, error: 'Ngày không hợp lệ (cần dạng dd/mm/yyyy).' };
   }
+
+  // Kỳ đi theo Từ ngày: mục tiêu 1/12/2026–31/1/2027 thuộc tháng 12/2026
+  if (rawMonth && !monthBounds(rawMonth)) {
+    return { ok: false, error: 'Tháng không hợp lệ (cần dạng YYYY-MM).' };
+  }
+  const month = isValidParts(fromIn) ? monthOf(fromIn) : rawMonth;
+  const bounds = monthBounds(month);
+  if (!bounds) return { ok: false, error: 'Tháng không hợp lệ (cần dạng YYYY-MM).' };
+
+  const from = isValidParts(fromIn) ? fromIn : bounds.from;
+  const to = isValidParts(toIn) ? toIn : bounds.to;
   if (dayKey(from) > dayKey(to)) {
     return { ok: false, error: 'Từ ngày phải trước hoặc bằng Đến ngày.' };
+  }
+  if (dayDiff(from, to) > MAX_GOAL_DAYS) {
+    return { ok: false, error: `Kỳ mục tiêu tối đa ${MAX_GOAL_MONTHS} tháng.` };
   }
 
   let category = '';
@@ -265,6 +306,10 @@ function goalProgress(goal, data) {
   const today = data.today ? parseGoalDate(data.today) : null;
   const daysLeft = today && goal.to ? dayDiff(today, goal.to) : null;
 
+  // Kỳ vượt quá 1 tháng (vd 1/12–31/1) → client hiện cảnh báo số liệu
+  const crossMonth = isValidParts(goal.from) && isValidParts(goal.to) &&
+    (goal.from.y !== goal.to.y || goal.from.m !== goal.to.m);
+
   return {
     ...goal,
     title: goalTitle(goal),
@@ -274,6 +319,7 @@ function goalProgress(goal, data) {
     percent,
     remaining,
     daysLeft,
+    crossMonth,
     mode,
     status,
     income,
@@ -290,7 +336,9 @@ function goalProgressList(goals, data) {
 
 module.exports = {
   GOAL_TYPES, GOAL_LABELS, GOAL_HEADERS, CATEGORY_GROUPS,
+  MAX_GOAL_MONTHS, MAX_GOAL_DAYS,
   foldVN, monthBounds, formatDate, parseGoalDate,
+  isValidParts, monthOf, goalOverlapsMonth,
   parseGoalRow, validateGoalInput, categoryKeywords, categoryTotal,
   goalTypeLabel, goalTitle, goalProgress, goalProgressList
 };

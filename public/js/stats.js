@@ -27,6 +27,24 @@
     box.classList.toggle('error', !!isError);
   }
 
+  /** Lỗi hiện NGAY DƯỚI form mục tiêu (card phía trên dễ bị bỏ sót trên điện thoại) */
+  function setGoalError(msg) {
+    const box = el('goalFormError');
+    if (!box) { setStatus(msg, true); return; }
+    box.textContent = msg || '';
+    box.hidden = !msg;
+    if (!msg) return;
+    const form = el('goalForm');
+    if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function clearGoalError() {
+    const box = el('goalFormError');
+    if (!box) return;
+    box.textContent = '';
+    box.hidden = true;
+  }
+
   async function getJson(url) {
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
     let body = null;
@@ -301,6 +319,12 @@
         .filter(Boolean).join(' · ');
       info.appendChild(title);
       info.appendChild(sub);
+      if (g.crossMonth) {
+        const warn = document.createElement('div');
+        warn.className = 'goal-sub goal-warn';
+        warn.textContent = '⚠️ Kỳ vượt tháng — chỉ tính dữ liệu trong tab này';
+        info.appendChild(warn);
+      }
 
       top.appendChild(info);
       if (state.canEditGoals) {
@@ -415,6 +439,20 @@
     return m ? `${m[2]}/${m[1]}` : (state.goalMonth || '');
   }
 
+  /** Nhãn dưới form: "Áp dụng cho tháng 12/2026" hoặc "Kỳ: 1/12/2026 – 31/1/2027 (vượt tháng)" */
+  function updateGoalMonthHint() {
+    const box = el('goalMonthHint');
+    if (!box) return;
+    const range = el('goalPeriod').value === 'range';
+    const fromIso = el('goalFrom').value;
+    const toIso = el('goalTo').value;
+    if (range && fromIso && toIso && fromIso.slice(0, 7) !== toIso.slice(0, 7)) {
+      box.textContent = `Kỳ: ${isoToVN(fromIso)} – ${isoToVN(toIso)} (vượt tháng)`;
+      return;
+    }
+    box.textContent = 'Áp dụng cho tháng ' + goalMonthLabel();
+  }
+
   function openGoalForm(id) {
     if (!state.canEditGoals) return;
     if (!state.goalMonth) {
@@ -431,9 +469,9 @@
     const form = el('goalForm');
     form.hidden = false;
     el('goalAddBtn').hidden = true;
+    clearGoalError();
 
     el('goalId').value = goal ? goal.id : '';
-    el('goalMonthHint').textContent = 'Áp dụng cho tháng ' + goalMonthLabel();
     el('goalType').value = goal ? goal.type : 'tiet_kiem';
     el('goalAmount').value = goal ? String(goal.amount) : '';
     el('goalNote').value = goal ? (goal.note || '') : '';
@@ -442,7 +480,7 @@
     el('goalTo').value = monthEndISO();
 
     if (goal && goal.from && goal.to &&
-      (goal.from.d !== 1 || goal.to.d !== state.goalDays)) {
+      (goal.crossMonth || goal.from.d !== 1 || goal.to.d !== state.goalDays)) {
       el('goalPeriod').value = 'range';
       el('goalFrom').value = toISO(goal.from);
       el('goalTo').value = toISO(goal.to);
@@ -465,6 +503,7 @@
     onGoalTypeChange();
     onGoalCategoryChange();
     onGoalPeriodChange();
+    updateGoalMonthHint();
     updateGoalAmountPreview();
     el('goalSaveBtn').disabled = false;
     el('goalSaveBtn').textContent = 'Lưu mục tiêu';
@@ -490,6 +529,7 @@
     el('goalAmountPreview').textContent = '';
     el('goalSaveBtn').disabled = false;
     el('goalSaveBtn').textContent = 'Lưu mục tiêu';
+    clearGoalError();
     onGoalTypeChange();
     onGoalCategoryChange();
     onGoalPeriodChange();
@@ -514,6 +554,8 @@
       if (!el('goalFrom').value) el('goalFrom').value = monthStartISO();
       if (!el('goalTo').value) el('goalTo').value = monthEndISO();
     }
+    updateGoalMonthHint();
+    clearGoalError();
   }
 
   function setGoalAmount(n) {
@@ -535,39 +577,39 @@
 
   async function saveGoal(event) {
     if (event) event.preventDefault();
+    clearGoalError();
 
     const type = el('goalType').value;
     const amount = Number(el('goalAmount').value) || 0;
     if (amount <= 0) {
-      setStatus('Nhập số tiền lớn hơn 0.', true);
+      setGoalError('Nhập số tiền lớn hơn 0.');
       return;
     }
 
     const period = el('goalPeriod').value;
     let from = '';
     let to = '';
+    let month = state.goalMonth;
     if (period === 'range') {
       const fromIso = el('goalFrom').value;
       const toIso = el('goalTo').value;
       if (!fromIso || !toIso) {
-        setStatus('Chọn đủ Từ ngày và Đến ngày.', true);
+        setGoalError('Chọn đủ Từ ngày và Đến ngày.');
         return;
       }
       if (fromIso > toIso) {
-        setStatus('Từ ngày phải trước hoặc bằng Đến ngày.', true);
+        setGoalError('Từ ngày phải trước hoặc bằng Đến ngày.');
         return;
       }
-      if (!fromIso.startsWith(state.goalMonth) || !toIso.startsWith(state.goalMonth)) {
-        setStatus('Khoảng ngày phải nằm trong tháng đã chọn.', true);
-        return;
-      }
+      // Kỳ được phép vượt tháng; Kỳ (tháng) đi theo Từ ngày
+      month = fromIso.slice(0, 7);
       from = isoToVN(fromIso);
       to = isoToVN(toIso);
     }
 
     const category = type === 'nhom' ? goalCategoryValue() : '';
     if (type === 'nhom' && !category) {
-      setStatus('Chọn nhóm cho mục tiêu.', true);
+      setGoalError('Chọn nhóm cho mục tiêu.');
       return;
     }
 
@@ -576,7 +618,6 @@
     const dup = state.goals.find(g =>
       g.id !== editingId &&
       g.type === type &&
-      g.month === state.goalMonth &&
       String(g.note || '').trim().toLowerCase() === note.toLowerCase() &&
       (type !== 'nhom' || String(g.category || '') === category));
     if (dup && !window.confirm(
@@ -593,7 +634,7 @@
         id: el('goalId').value || undefined,
         sheetId: el('sheetSelect').value,
         type,
-        month: state.goalMonth,
+        month,
         amount,
         from,
         to,
@@ -604,7 +645,7 @@
       await loadStats();
       setStatus('Đã lưu mục tiêu.', false);
     } catch (err) {
-      setStatus(err.message || 'Không lưu được mục tiêu.', true);
+      setGoalError(err.message || 'Không lưu được mục tiêu.');
       btn.disabled = false;
       btn.textContent = 'Lưu mục tiêu';
     }
@@ -792,6 +833,8 @@
     el('tableSelect').addEventListener('change', loadStats);
     el('monthInput').addEventListener('change', loadStats);
     el('goalAmount').addEventListener('input', updateGoalAmountPreview);
+    el('goalFrom').addEventListener('change', updateGoalMonthHint);
+    el('goalTo').addEventListener('change', updateGoalMonthHint);
   }
 
   // Các hàm gọi từ HTML (onclick/onchange/onsubmit)

@@ -689,6 +689,30 @@ test('POST /api/goals — lưu mục tiêu, stats trả tiến độ, không ghi
   assert.ok(!fake.getState().valueWrites.some(w => String(w.range).includes(fixtures.TEST_TITLE)));
 });
 
+test('POST /api/goals — chấp nhận kỳ vượt tháng, hiện ở cả 2 tháng', async () => {
+  const r = await api('POST', '/api/goals', goal({
+    type: 'tiet_kiem',
+    amount: 5000000,
+    from: '1/12/2026',
+    to: '31/1/2027',
+    note: 'Testtt'
+  }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.success, true);
+
+  // Mục tiêu hiện ở mọi tháng giao với kỳ (12/2026 và 1/2027)
+  const dec = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  const jan = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2027-01`);
+  assert.strictEqual(dec.json.goals.length, 1);
+  assert.strictEqual(jan.json.goals.length, 1);
+
+  const g = dec.json.goals[0];
+  assert.strictEqual(g.crossMonth, true);
+  assert.strictEqual(g.fromText, '1/12/2026');
+  assert.strictEqual(g.toText, '31/1/2027');
+  assert.strictEqual(g.target, 5000000);
+});
+
 test('POST /api/goals — sửa mục tiêu theo id', async () => {
   const first = await api('POST', '/api/goals', goal());
   const id = first.json.id;
@@ -764,7 +788,8 @@ test('POST /api/goals — dữ liệu sai bị từ chối', async () => {
     goal({ amount: 0 }),
     goal({ month: '2026-13' }),
     goal({ type: 'sai' }),
-    goal({ from: '30/11/2026' }),
+    goal({ from: '20/12/2026', to: '10/12/2026' }),
+    goal({ from: 'không phải ngày' }),
     goal({ type: 'nhom', category: '' })
   ];
   for (const body of bad) {
