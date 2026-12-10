@@ -466,8 +466,13 @@
     }
 
     const goal = id ? state.goals.find(g => g.id === id) : null;
-    const form = el('goalForm');
-    form.hidden = false;
+    const modal = el('goalModal');
+    if (modal) {
+      el('goalModalTitle').textContent = goal ? 'Sửa mục tiêu' : 'Thêm mục tiêu';
+      modal.classList.add('show');
+      modal.scrollTop = 0;
+      document.body.classList.add('modal-open');
+    }
     el('goalAddBtn').hidden = true;
     clearGoalError();
 
@@ -507,13 +512,13 @@
     updateGoalAmountPreview();
     el('goalSaveBtn').disabled = false;
     el('goalSaveBtn').textContent = 'Lưu mục tiêu';
-    if (form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function closeGoalForm() {
-    const form = el('goalForm');
-    if (!form) return;
-    form.hidden = true;
+    const modal = el('goalModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    if (!el('goalConfirm').classList.contains('show')) document.body.classList.remove('modal-open');
     el('goalAddBtn').hidden = !state.canEditGoals;
     el('goalId').value = '';
     el('goalMonthHint').textContent = '';
@@ -620,30 +625,44 @@
       g.type === type &&
       String(g.note || '').trim().toLowerCase() === note.toLowerCase() &&
       (type !== 'nhom' || String(g.category || '') === category));
-    if (dup && !window.confirm(
-      `Đã có mục tiêu "${note || 'cùng loại'}" trong tháng này. Vẫn thêm mục tiêu mới?`
-    )) return;
 
+    const payload = {
+      action: 'save',
+      id: editingId || undefined,
+      sheetId: el('sheetSelect').value,
+      type,
+      month,
+      amount,
+      from,
+      to,
+      category,
+      note
+    };
+
+    if (dup) {
+      openGoalConfirm({
+        title: 'Mục tiêu đã tồn tại',
+        text: `Đã có mục tiêu "${note || 'cùng loại'}" trong tháng này.\nVẫn thêm mục tiêu mới?`,
+        okText: 'Vẫn thêm',
+        onOk: () => postGoalSave(payload)
+      });
+      return;
+    }
+
+    await postGoalSave(payload);
+  }
+
+  async function postGoalSave(payload) {
     const btn = el('goalSaveBtn');
     btn.disabled = true;
     btn.textContent = 'Đang lưu...';
 
     try {
-      await postJson('/api/goals', {
-        action: 'save',
-        id: el('goalId').value || undefined,
-        sheetId: el('sheetSelect').value,
-        type,
-        month,
-        amount,
-        from,
-        to,
-        category,
-        note
-      });
+      await postJson('/api/goals', payload);
       closeGoalForm();
       await loadStats();
       setStatus('Đã lưu mục tiêu.', false);
+      showStatsToast('✅ Đã lưu mục tiêu');
     } catch (err) {
       setGoalError(err.message || 'Không lưu được mục tiêu.');
       btn.disabled = false;
@@ -651,13 +670,62 @@
     }
   }
 
-  async function deleteGoal(id) {
+  // ---------- Popup xác nhận + toast ----------
+  let pendingConfirm = null;
+
+  function openGoalConfirm(opts) {
+    const o = opts || {};
+    pendingConfirm = o;
+    el('goalConfirmTitle').textContent = o.title || 'Xác nhận';
+    el('goalConfirmText').textContent = o.text || '';
+    el('goalConfirmYes').textContent = o.okText || 'Đồng ý';
+    el('goalConfirm').classList.add('show');
+    document.body.classList.add('modal-open');
+    el('goalConfirmYes').focus();
+  }
+
+  function closeGoalConfirm() {
+    pendingConfirm = null;
+    el('goalConfirm').classList.remove('show');
+    if (!el('goalModal').classList.contains('show')) {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
+  function runGoalConfirm() {
+    const fn = pendingConfirm && pendingConfirm.onOk;
+    closeGoalConfirm();
+    if (typeof fn === 'function') fn();
+  }
+
+  let toastTimer = null;
+
+  function showStatsToast(msg) {
+    const box = el('statsToast');
+    if (!box) return;
+    box.textContent = msg;
+    box.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.remove('show'), 2200);
+  }
+
+  function deleteGoal(id) {
     if (!id) return;
-    if (!window.confirm('Xoá mục tiêu này?')) return;
+    const goal = state.goals.find(g => g.id === id);
+    openGoalConfirm({
+      title: 'Xoá mục tiêu?',
+      text: `"${(goal && goal.title) || 'Mục tiêu'}" sẽ bị xoá khỏi danh sách.\nKhông hoàn tác được.`,
+      okText: 'Xoá',
+      onOk: () => doDeleteGoal(id)
+    });
+  }
+
+  async function doDeleteGoal(id) {
     try {
       await postJson('/api/goals', { action: 'delete', id });
       await loadStats();
       setStatus('Đã xoá mục tiêu.', false);
+      showStatsToast('🗑 Đã xoá mục tiêu');
     } catch (err) {
       setStatus(err.message || 'Không xoá được mục tiêu.', true);
     }
@@ -835,11 +903,20 @@
     el('goalAmount').addEventListener('input', updateGoalAmountPreview);
     el('goalFrom').addEventListener('change', updateGoalMonthHint);
     el('goalTo').addEventListener('change', updateGoalMonthHint);
+
+    // Esc: đóng popup xác nhận trước, rồi tới popup form
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (el('goalConfirm').classList.contains('show')) closeGoalConfirm();
+      else if (el('goalModal').classList.contains('show')) closeGoalForm();
+    });
   }
 
   // Các hàm gọi từ HTML (onclick/onchange/onsubmit)
   window.openGoalForm = openGoalForm;
   window.closeGoalForm = closeGoalForm;
+  window.closeGoalConfirm = closeGoalConfirm;
+  window.runGoalConfirm = runGoalConfirm;
   window.onGoalTypeChange = onGoalTypeChange;
   window.onGoalCategoryChange = onGoalCategoryChange;
   window.onGoalPeriodChange = onGoalPeriodChange;
