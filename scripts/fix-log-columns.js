@@ -75,7 +75,8 @@ function isEmpty(v) {
   await sheets.spreadsheets.values.batchClear({
     spreadsheetId: SPREADSHEET_ID,
     requestBody: {
-      ranges: moves.map(m => `'${title}'!K${m.row}:U${m.row}`)
+      // Chỉ xoá L–U: cột K sau khi chuyển đã là "Chi tiết" hợp lệ.
+      ranges: moves.map(m => `'${title}'!L${m.row}:U${m.row}`)
     }
   });
 
