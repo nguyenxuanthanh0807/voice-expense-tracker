@@ -14,7 +14,7 @@ const { getNowVN, getTodayVN } = require('./time');
 const { incomeColumn } = require('./stats');
 const { summarizeTable } = require('./table-totals');
 const { summarizeRangeMany, weeklyExpenseTables } = require('./stats-scope');
-const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress } = require('./goals');
+const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress, goalOverlapsMonth } = require('./goals');
 
 /** Tạo tab MỤC TIÊU nếu chưa có (chỉ gọi khi admin lưu lần đầu) */
 async function ensureGoalsSheet(sheets) {
@@ -165,7 +165,7 @@ async function goalsForMonth(sheets, rows, tables, month, gid) {
   let monthGoals = [];
   try {
     monthGoals = (await readGoals(sheets)).filter(g =>
-      g.month === month && (!prefix || g.id.startsWith(prefix)));
+      goalOverlapsMonth(g, month) && (!prefix || g.id.startsWith(prefix)));
   } catch (e) {
     // Tab mục tiêu lỗi không được làm hỏng cả trang thống kê.
     console.warn('Không đọc được mục tiêu:', e.message);

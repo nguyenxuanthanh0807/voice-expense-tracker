@@ -8,7 +8,8 @@ require('../test-support/env');
 
 const {
   GOAL_TYPES, monthBounds, validateGoalInput, parseGoalRow,
-  categoryTotal, goalTypeLabel, goalTitle, goalProgress, goalProgressList
+  goalOverlapsMonth, categoryTotal, goalTypeLabel, goalTitle,
+  goalProgress, goalProgressList
 } = require('../src/goals');
 
 test('monthBounds — đầu/cuối tháng', () => {
@@ -48,15 +49,40 @@ test('validateGoalInput — từ chối dữ liệu sai', () => {
   assert.strictEqual(validateGoalInput({ type: 'chi_tieu', month: '2026-12', amount: -5 }).ok, false);
   assert.strictEqual(validateGoalInput({
     type: 'chi_tieu', month: '2026-12', amount: 1000,
-    from: '30/11/2026', to: '10/12/2026'
-  }).ok, false);
-  assert.strictEqual(validateGoalInput({
-    type: 'chi_tieu', month: '2026-12', amount: 1000,
     from: '20/12/2026', to: '10/12/2026'
   }).ok, false);
   assert.strictEqual(validateGoalInput({
     type: 'nhom', month: '2026-12', amount: 1000
   }).ok, false);
+  // Kỳ quá dài (hơn 12 tháng) bị chặn
+  assert.strictEqual(validateGoalInput({
+    type: 'tiet_kiem', month: '2026-12', amount: 1000,
+    from: '1/12/2026', to: '31/12/2027'
+  }).ok, false);
+  // Ngày rác
+  assert.strictEqual(validateGoalInput({
+    type: 'tiet_kiem', month: '2026-12', amount: 1000,
+    from: 'không phải ngày', to: '31/12/2026'
+  }).ok, false);
+});
+
+test('validateGoalInput — chấp nhận kỳ vượt tháng, Kỳ theo Từ ngày', () => {
+  const r = validateGoalInput({
+    type: 'tiet_kiem', month: '2026-12', amount: 5000000,
+    from: '1/12/2026', to: '31/1/2027'
+  });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.value.month, '2026-12');
+  assert.deepStrictEqual(r.value.from, { d: 1, m: 12, y: 2026 });
+  assert.deepStrictEqual(r.value.to, { d: 31, m: 1, y: 2027 });
+
+  // Từ ngày ở tháng khác → Kỳ đi theo Từ ngày
+  const prev = validateGoalInput({
+    type: 'chi_tieu', month: '2026-12', amount: 1000,
+    from: '30/11/2026', to: '10/12/2026'
+  });
+  assert.strictEqual(prev.ok, true);
+  assert.strictEqual(prev.value.month, '2026-11');
 });
 
 test('parseGoalRow — đọc dòng hợp lệ, bỏ dòng xoá/trống', () => {
@@ -74,6 +100,40 @@ test('parseGoalRow — đọc dòng hợp lệ, bỏ dòng xoá/trống', () => 
   assert.strictEqual(parseGoalRow(['g-2', 'deleted', '2026-12']), null);
   assert.strictEqual(parseGoalRow(['g-3', 'chi_tieu', '2026-12', '', '', 0]), null);
   assert.strictEqual(parseGoalRow(['g-4', 'chi_tieu', 'bad-month', '', '', 1000]), null);
+});
+
+test('parseGoalRow — đọc được dòng có kỳ vượt tháng', () => {
+  const g = parseGoalRow([
+    'g-x', 'tiet_kiem', '2026-12', '01/12/2026', '31/01/2027',
+    '5.000.000', '', 'Testtt', '09/12/2026 20:00', 'a@b.c'
+  ]);
+  assert.ok(g);
+  assert.deepStrictEqual(g.from, { d: 1, m: 12, y: 2026 });
+  assert.deepStrictEqual(g.to, { d: 31, m: 1, y: 2027 });
+});
+
+test('goalOverlapsMonth — mục tiêu hiện ở mọi tháng trong kỳ', () => {
+  const goal = { from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 1, y: 2027 } };
+  assert.strictEqual(goalOverlapsMonth(goal, '2026-12'), true);
+  assert.strictEqual(goalOverlapsMonth(goal, '2027-01'), true);
+  assert.strictEqual(goalOverlapsMonth(goal, '2026-11'), false);
+  assert.strictEqual(goalOverlapsMonth(goal, '2027-02'), false);
+  assert.strictEqual(goalOverlapsMonth(goal, 'bad-month'), false);
+  assert.strictEqual(goalOverlapsMonth(null, '2026-12'), false);
+});
+
+test('goalProgress — cờ crossMonth khi kỳ vượt tháng', () => {
+  const cross = goalProgress({
+    id: 'g', type: 'tiet_kiem', amount: 1000000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 1, y: 2027 }
+  }, { income: 0, expense: 0, notes: [], hasIncome: true });
+  assert.strictEqual(cross.crossMonth, true);
+
+  const same = goalProgress({
+    id: 'g2', type: 'tiet_kiem', amount: 1000000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, { income: 0, expense: 0, notes: [], hasIncome: true });
+  assert.strictEqual(same.crossMonth, false);
 });
 
 test('categoryTotal — khớp nhóm có dấu/không dấu', () => {
