@@ -65,7 +65,11 @@
       location.href = '/';
       throw new Error('Phiên đăng nhập đã hết hạn.');
     }
-    if (!res.ok) throw new Error((body && body.error) || ('HTTP ' + res.status));
+    if (!res.ok) {
+      const base = (body && body.error) || ('HTTP ' + res.status);
+      const detail = body && body.detail ? ' — ' + body.detail : '';
+      throw new Error(base + detail);
+    }
     return body;
   }
 
@@ -453,6 +457,38 @@
     box.textContent = 'Áp dụng cho tháng ' + goalMonthLabel();
   }
 
+  // ---------- Khoá cuộn nền: iOS/Safari cần position: fixed ----------
+  let lockedScrollY = 0;
+
+  function lockBodyScroll() {
+    if (document.body.classList.contains('modal-open')) return;
+    lockedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.top = `-${lockedScrollY}px`;
+    document.body.classList.add('modal-open');
+  }
+
+  function unlockBodyScroll() {
+    const stillOpen = (el('goalModal') && el('goalModal').classList.contains('show')) ||
+      (el('goalConfirm') && el('goalConfirm').classList.contains('show'));
+    if (stillOpen) return;
+    document.body.classList.remove('modal-open');
+    document.body.style.top = '';
+    if (lockedScrollY) window.scrollTo(0, lockedScrollY);
+    lockedScrollY = 0;
+  }
+
+  /** Đóng CỨNG mọi popup + mở khoá cuộn (dùng sau khi lưu thành công) */
+  function forceCloseGoalModals() {
+    ['goalModal', 'goalConfirm'].forEach(id => {
+      const n = el(id);
+      if (n) n.classList.remove('show');
+    });
+    document.body.classList.remove('modal-open');
+    document.body.style.top = '';
+    if (lockedScrollY) window.scrollTo(0, lockedScrollY);
+    lockedScrollY = 0;
+  }
+
   function openGoalForm(id) {
     if (!state.canEditGoals) return;
     if (!state.goalMonth) {
@@ -471,8 +507,8 @@
       el('goalModalTitle').textContent = goal ? 'Sửa mục tiêu' : 'Thêm mục tiêu';
       modal.classList.add('show');
       modal.scrollTop = 0;
-      document.body.classList.add('modal-open');
     }
+    lockBodyScroll();
     el('goalAddBtn').hidden = true;
     clearGoalError();
 
@@ -516,9 +552,8 @@
 
   function closeGoalForm() {
     const modal = el('goalModal');
-    if (!modal) return;
-    modal.classList.remove('show');
-    if (!el('goalConfirm').classList.contains('show')) document.body.classList.remove('modal-open');
+    if (modal) modal.classList.remove('show');
+    unlockBodyScroll();
     el('goalAddBtn').hidden = !state.canEditGoals;
     el('goalId').value = '';
     el('goalMonthHint').textContent = '';
@@ -660,6 +695,7 @@
     try {
       await postJson('/api/goals', payload);
       closeGoalForm();
+      forceCloseGoalModals();   // đóng cứng, tránh iOS giữ popup
       await loadStats();
       setStatus('Đã lưu mục tiêu.', false);
       showStatsToast('✅ Đã lưu mục tiêu');
@@ -680,16 +716,14 @@
     el('goalConfirmText').textContent = o.text || '';
     el('goalConfirmYes').textContent = o.okText || 'Đồng ý';
     el('goalConfirm').classList.add('show');
-    document.body.classList.add('modal-open');
+    lockBodyScroll();
     el('goalConfirmYes').focus();
   }
 
   function closeGoalConfirm() {
     pendingConfirm = null;
     el('goalConfirm').classList.remove('show');
-    if (!el('goalModal').classList.contains('show')) {
-      document.body.classList.remove('modal-open');
-    }
+    unlockBodyScroll();
   }
 
   function runGoalConfirm() {
