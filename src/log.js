@@ -16,15 +16,15 @@ const LOG_HEADERS = [
   'Ngày ghi', 'Nội dung', 'Số tiền', 'Chi tiết'
 ];
 
-let _logSheetTitle = null;
+let _logSheet = null;   // { title, sheetId }
 
 async function ensureLogSheet(sheets) {
-  if (_logSheetTitle) return _logSheetTitle;
+  if (_logSheet) return _logSheet;
   const meta = await getSpreadsheetMeta(sheets);
   const found = meta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
   if (found) {
-    _logSheetTitle = found.title;
-    return _logSheetTitle;
+    _logSheet = { title: found.title, sheetId: found.sheetId };
+    return _logSheet;
   }
 
   await sheets.spreadsheets.batchUpdate({
@@ -38,8 +38,10 @@ async function ensureLogSheet(sheets) {
     valueInputOption: 'RAW',
     requestBody: { values: [LOG_HEADERS] }
   });
-  _logSheetTitle = LOG_SHEET;
-  return _logSheetTitle;
+  const createdMeta = await getSpreadsheetMeta(sheets);
+  const created = createdMeta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
+  _logSheet = { title: LOG_SHEET, sheetId: created ? created.sheetId : null };
+  return _logSheet;
 }
 
 /**
@@ -59,6 +61,10 @@ async function lastDataRow(sheets, title) {
   return last;
 }
 
+function logCell(v) {
+  return { userEnteredValue: { stringValue: String(v == null ? '' : v) } };
+}
+
 /**
  * Ghi 1 dòng nhật ký. Không bao giờ làm hỏng luồng chính.
  * @param {object} entry { user, action, sheet, table, row, content, amount, detail }
@@ -66,7 +72,8 @@ async function lastDataRow(sheets, title) {
 async function appendLog(entry) {
   try {
     const sheets = getSheetsClient();
-    const title = await ensureLogSheet(sheets);
+    const log = await ensureLogSheet(sheets);
+    const title = log.title;
     const u = entry.user || {};
     const row = [
       getTimestampVN(),
@@ -84,8 +91,25 @@ async function appendLog(entry) {
 
     // KHÔNG dùng values.append: với tab có dòng trống / bảng lệch, Google Sheets
     // ghi lệch sang cột K–U (lỗi đã gặp trên production ngày 9/12/2026).
-    // Ghi đúng dòng kế tiếp bằng values.update A:K.
+    // appendCells ghi đúng dòng kế tiếp sau dữ liệu cuối, chỉ 1 lời gọi API.
     await withLock('log', async () => {
+      if (log.sheetId != null) {
+        await sheets.spreadsheets.batchUpdate({
+          spreadsheetId: SPREADSHEET_ID,
+          requestBody: {
+            requests: [{
+              appendCells: {
+                sheetId: log.sheetId,
+                fields: 'userEnteredValue',
+                rows: [{ values: row.map(logCell) }]
+              }
+            }]
+          }
+        });
+        return;
+      }
+
+      // Fallback khi không lấy được sheetId.
       const last = await lastDataRow(sheets, title);
       const target = Math.max(2, last + 1);
       await sheets.spreadsheets.values.update({

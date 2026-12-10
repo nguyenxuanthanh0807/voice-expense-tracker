@@ -7,21 +7,48 @@ const { colLetter } = require('./tables');
 const { pickDateFormat, DATE_TIME_FORMAT } = require('./time');
 const { invalidateMetaCache } = require('./sheets-client');
 
+// Dòng vừa tô vàng lần trước (theo gid|table) — tránh quét cả bảng mỗi lần ghi.
+const _lastHighlight = new Map();
+
+/** Request tô/xoá màu cho đúng 1 dòng trong bảng */
+function fillRowRequest(gid, table, row0, color) {
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  return {
+    repeatCell: {
+      range: {
+        sheetId: gid,
+        startRowIndex: row0, endRowIndex: row0 + 1,
+        startColumnIndex: startCol, endColumnIndex: startCol + colCount
+      },
+      cell: { userEnteredFormat: { backgroundColor: color } },
+      fields: 'userEnteredFormat.backgroundColor'
+    }
+  };
+}
+
 /**
- * Xoá màu highlight của các dòng trước đó + (tuỳ chọn) tô vàng dòng mới.
- * Gộp trong 1 batchUpdate để giảm số lời gọi API.
+ * Xoá màu highlight của dòng trước + (tuỳ chọn) tô vàng dòng mới.
+ * Gộp trong 1 batchUpdate; dùng cache dòng trước để khỏi quét cả bảng.
  * @param {number|null} highlightRow0 0-based, dòng cần tô vàng
+ * @param {Array} extraRequests request khác gộp chung batch (vd định dạng ngày)
  */
-async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, highlightRow0) {
+async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, highlightRow0, extraRequests) {
   const startCol = table.startCol || 0;
   const colCount = (table.columnNames || []).length;
   if (!colCount) return 0;
 
   const from = table.headerRow + 1;                       // 0-based
   const to = Math.max(lastRow0 == null ? -1 : lastRow0, table.lastDataRow);
-
   const requests = [];
-  if (to >= from) {
+  const cacheKey = `${gid}|${table.key}`;
+  const cached = _lastHighlight.get(cacheKey);
+
+  if (cached != null && cached !== highlightRow0 && cached >= from && cached <= to) {
+    // Biết dòng đã tô lần trước → chỉ clear đúng dòng đó.
+    requests.push(fillRowRequest(gid, table, cached, NO_FILL_COLOR));
+  } else if (to >= from && (cached == null || cached < from || cached > to)) {
+    // Chưa biết / cache cũ (cold start, instance mới) → quét một lần như cũ.
     const range = `'${sheetTitle}'!` +
       `${colLetter(startCol + 1)}${from + 1}:${colLetter(startCol + colCount)}${to + 1}`;
     const res = await sheets.spreadsheets.get({
@@ -37,34 +64,17 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
       const hit = vals.some(c => isHighlightColor(c && c.userEnteredFormat && c.userEnteredFormat.backgroundColor));
       if (!hit) return;
       const row0 = from + i;
-      requests.push({
-        repeatCell: {
-          range: {
-            sheetId: gid,
-            startRowIndex: row0, endRowIndex: row0 + 1,
-            startColumnIndex: startCol, endColumnIndex: startCol + colCount
-          },
-          cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
-          fields: 'userEnteredFormat.backgroundColor'
-        }
-      });
+      requests.push(fillRowRequest(gid, table, row0, NO_FILL_COLOR));
     });
   }
 
   // Tô vàng dòng vừa ghi trong cùng batch
   if (highlightRow0 != null) {
-    requests.push({
-      repeatCell: {
-        range: {
-          sheetId: gid,
-          startRowIndex: highlightRow0, endRowIndex: highlightRow0 + 1,
-          startColumnIndex: startCol, endColumnIndex: startCol + colCount
-        },
-        cell: { userEnteredFormat: { backgroundColor: HIGHLIGHT_COLOR } },
-        fields: 'userEnteredFormat.backgroundColor'
-      }
-    });
+    requests.push(fillRowRequest(gid, table, highlightRow0, HIGHLIGHT_COLOR));
+    _lastHighlight.set(cacheKey, highlightRow0);
   }
+
+  if (Array.isArray(extraRequests)) requests.push(...extraRequests);
 
   if (requests.length === 0) return 0;
 

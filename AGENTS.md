@@ -136,6 +136,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Tổng tháng = chỉ các bảng `TỔNG CHI TUẦN 01..04`; **không** cộng `TIỀN CHI CỦA ANH`.
 - Sửa mục tiêu: mặc định chỉ owner/admin; `GOALS_EDIT_OPEN=true` chỉ khi cần test member.
 - Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.
+- Đo tốc độ ghi: `WRITE_TIMING=1` → log `[write]` và trả `timings` trong response.
 - Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 
 ## Security Notes
