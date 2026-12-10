@@ -230,14 +230,139 @@ function appendHistoryRow(result) {
   const values = result.readBack || result.values || [];
   if (!tbody || cols.length === 0) return false;
 
+  const payerCol = Number(window.PAYER_COL);
+  const amountCol = Number(window.AMOUNT_COL);
+  const amount = amountCol >= 0 ? Number(values[amountCol]) || 0 : 0;
+
   const tr = document.createElement('tr');
+  tr.dataset.row = String(result.insertedRow || '');
+  tr.dataset.amount = String(amount);
+
   cols.forEach(c => {
     const td = document.createElement('td');
-    td.textContent = (values[c.i] === undefined || values[c.i] === '') ? '-' : values[c.i];
+    if (c.i === payerCol) {
+      // Dòng mới chưa tích "Ai Chi" → mặc định Em trả (giống Sheet)
+      td.className = 'payer-cell';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'payer-check';
+      cb.dataset.row = String(result.insertedRow || '');
+      cb.title = 'Tích: Anh trả — Bỏ tích: Em trả';
+      cb.setAttribute('aria-label', 'Anh trả');
+      cb.onchange = function () { togglePayer(this); };
+      td.appendChild(cb);
+    } else {
+      td.textContent = (values[c.i] === undefined || values[c.i] === '') ? '-' : values[c.i];
+    }
     tr.appendChild(td);
   });
+
+  const by = document.createElement('td');
+  by.className = 'by-cell';
+  by.textContent = '—';
+  tr.appendChild(by);
+
   tbody.prepend(tr);
+  bumpTotals(amount);
   return true;
+}
+
+/** "125000" / "125.000" → 125000 */
+function parseNumText(s) {
+  return Number(String(s == null ? '' : s).replace(/[^\d-]/g, '')) || 0;
+}
+
+/** 125000 → "125.000" */
+function formatNumText(n) {
+  return new Intl.NumberFormat('vi-VN').format(Number(n) || 0);
+}
+
+/**
+ * Cập nhật dòng TỔNG dưới bảng lịch sử từ số liệu server trả về.
+ * @param {{sums:Object<string,number>}} totals
+ */
+function applyTotals(totals) {
+  if (!totals || !totals.sums) return;
+  document.querySelectorAll('.history-table tfoot td.total-num').forEach(td => {
+    const col = String(td.dataset.col);
+    if (Object.prototype.hasOwnProperty.call(totals.sums, col)) {
+      td.textContent = formatNumText(totals.sums[col]);
+    }
+  });
+}
+
+/**
+ * Cộng/trừ 1 khoản vào dòng TỔNG (dùng khi thêm / hoàn tác 1 dòng).
+ * Dòng mới mặc định Em trả nên chỉ cộng vào cột "Tiền chi" và "Em trả".
+ */
+function bumpTotals(delta) {
+  const n = Number(delta) || 0;
+  if (!n) return;
+  const cols = window.HISTORY_COLS || [];
+  const amountCol = Number(window.AMOUNT_COL);
+  document.querySelectorAll('.history-table tfoot td.total-num').forEach(td => {
+    const col = Number(td.dataset.col);
+    const label = (cols.find(c => c.i === col) || {}).label || '';
+    if (col === amountCol || /em trả/i.test(label)) {
+      td.textContent = formatNumText(parseNumText(td.textContent) + n);
+    }
+  });
+}
+
+/** Cập nhật ô Chi phí (Anh/Em trả) của 1 dòng khi vừa tích "Ai Chi" */
+function applyPayerToRow(rowNo, payer) {
+  const tr = document.querySelector(`.history-table tr[data-row="${rowNo}"]`);
+  if (!tr) return;
+  const amount = Number(tr.dataset.amount) || 0;
+  const cols = window.HISTORY_COLS || [];
+  cols.forEach((c, idx) => {
+    const td = tr.children[idx];
+    if (!td) return;
+    if (/anh trả/i.test(c.label)) {
+      td.textContent = payer ? String(amount) : '0';
+    } else if (/em trả/i.test(c.label)) {
+      td.textContent = payer ? '0' : String(amount);
+    }
+  });
+}
+
+/**
+ * Tích / bỏ tích "Ai Chi" ngay trên app → ghi thẳng ô checkbox trong Sheet.
+ * Tích = Anh trả, bỏ tích = Em trả.
+ */
+async function togglePayer(checkbox) {
+  const row = Number(checkbox.dataset.row);
+  const payer = !!checkbox.checked;
+  if (!row) return;
+
+  checkbox.disabled = true;
+  try {
+    const res = await fetch('/api/set-payer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sheetId: window.CURRENT_SHEET_ID || '',
+        tableKey: window.CURRENT_TABLE_KEY || '',
+        row,
+        payer
+      })
+    });
+    if (handleUnauthorized(res)) return;
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || data.detail || 'Không lưu được "Ai Chi"');
+    }
+
+    applyPayerToRow(row, payer);
+    applyTotals(data.totals);
+    showToast(payer ? '✅ Dòng ' + row + ': Anh trả' : '✅ Dòng ' + row + ': Em trả', 'ok');
+  } catch (err) {
+    checkbox.checked = !payer;   // trả lại trạng thái cũ
+    showToast('❌ ' + err.message, 'err');
+  } finally {
+    checkbox.disabled = false;
+  }
 }
 
 /** Hiện thanh Hoàn tác (5 phút) */
@@ -287,7 +412,11 @@ async function undoLast() {
     if (!res.ok || !r.success) throw new Error(r.error || r.detail || 'Hoàn tác thất bại');
 
     const tbody = document.querySelector('.history-table tbody');
-    if (tbody && tbody.firstElementChild) tbody.firstElementChild.remove();
+    const first = tbody && tbody.firstElementChild;
+    if (first) {
+      bumpTotals(-(Number(first.dataset.amount) || 0));
+      first.remove();
+    }
 
     bar.classList.remove('show');
     bar.dataset.token = '';

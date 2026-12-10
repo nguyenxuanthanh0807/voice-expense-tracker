@@ -13,6 +13,7 @@ src/
   time.js                 # ngày giờ theo giờ VN (KHÔNG dùng new Date() trực tiếp)
   tables.js               # dò bảng trong Sheet + dựng dòng cần ghi (hàm thuần)
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
+  table-totals.js         # dòng TỔNG + cột "Ai Chi" của bảng lịch sử (hàm thuần)
   sheets-client.js        # Service Account, retry, cache metadata 10s + cache values 10s
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức
   format.js               # tô màu highlight, định dạng ngày
@@ -29,6 +30,7 @@ src/
     pages.js              # GET /, GET /dashboard
     auth.js               # /api/auth/*
     api.js                # /api/sheets, /api/tables, /api/submit-expense, /api/undo, /api/history
+    payer.js              # /api/set-payer (tích "Ai Chi" ngay trên app)
     stt.js                # /api/transcribe, /api/stt-status
 views/                    # EJS (welcome, dashboard, stats)
 public/                   # JS/CSS/PWA (parser, recognition, ui, sw.js)

@@ -13,7 +13,15 @@ const {
 } = require('../time');
 const { readLog } = require('../log');
 const { currentMonthVN } = require('../stats');
+const {
+  summarizeTable, payerColumnOf, payerValue, rowAmount
+} = require('../table-totals');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID } = require('../auth');
+
+/** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
+function formatTotal(n) {
+  return new Intl.NumberFormat('vi-VN').format(Number(n) || 0);
+}
 
 module.exports = function register(app) {
 app.get('/', (req, res) => {
@@ -38,6 +46,10 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let historyCols = [];
   let headerRowValues = [];
   let recentBy = [];
+  let recentMeta = [];
+  let payerCol = -1;
+  let totals = null;
+  let totalText = {};
 
   try {
     const sheets = getSheetsClient();
@@ -107,11 +119,13 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         // không có giờ cũng không sao
       }
 
+      const recentRowNos = [];
       for (let i = table.lastDataRow; i > table.headerRow && recent.length < 15; i--) {
         const row = (rows[i] || []).slice();
         if (row.some(c => String(c).trim() !== '')) {
           if (dateTimes[i]) row[table.dateCol || 0] = dateTimes[i];
           recent.push(row);
+          recentRowNos.push(i + 1);
         }
       }
 
@@ -138,6 +152,25 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       } catch (e) {
         // không ghép được cũng không sao
       }
+
+      // Dòng TỔNG (giống dòng tổng trong Google Sheets) + cột checkbox "Ai Chi"
+      payerCol = payerColumnOf(table);
+
+      // Đưa cột "Ai Chi" lên ngay sau NGÀY để bấm được ngay trên điện thoại
+      // (giữ nguyên thứ tự các cột còn lại)
+      const payerIdx = historyCols.findIndex(c => c.i === payerCol);
+      if (payerIdx > 1) {
+        const [payerColDef] = historyCols.splice(payerIdx, 1);
+        historyCols.splice(1, 0, payerColDef);
+      }
+
+      totals = summarizeTable(rows, table);
+      Object.keys(totals.sums).forEach(k => { totalText[k] = formatTotal(totals.sums[k]); });
+      recentMeta = recent.map((row, k) => ({
+        row: recentRowNos[k],
+        payer: payerValue(payerCol >= 0 ? row[payerCol] : null) === true,
+        amount: rowAmount(row, table)
+      }));
     }
   } catch (err) {
     console.error('Dashboard error:', err.message);
@@ -154,6 +187,10 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     historyCols,
     recent,
     recentBy,
+    recentMeta,
+    payerCol,
+    totals,
+    totalText,
     user: req.user || null,
     authRequired: authRequired(),
     todayVN: getTodayVN(),

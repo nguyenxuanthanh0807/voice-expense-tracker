@@ -66,6 +66,14 @@ async function api(method, path, body, opts = {}) {
   return { status: res.status, headers: res.headers, json };
 }
 
+/** GET trang HTML (không phải JSON) */
+async function page(path, opts = {}) {
+  const headers = {};
+  if (opts.cookie !== false) headers.Cookie = opts.cookie || cookie;
+  const res = await fetch(base + path, { headers });
+  return { status: res.status, text: await res.text(), headers: res.headers };
+}
+
 /** POST body nhị phân (dùng cho test giới hạn dung lượng audio) */
 async function rawPost(path, body, opts = {}) {
   const headers = { 'Content-Type': 'application/octet-stream' };
@@ -412,6 +420,99 @@ test('GET /api/history/:tableKey — trả các dòng gần nhất, 404 nếu sa
 
   const miss = await api('GET', `/api/history/khong-co?sheetId=${fixtures.TEST_GID}`);
   assert.strictEqual(miss.status, 404);
+});
+
+// ---------- Tích "Ai Chi" ngay trên app + dòng TỔNG ----------
+
+test('GET /dashboard — có checkbox "Ai Chi" và dòng TỔNG dưới lịch sử', async () => {
+  const r = await page('/dashboard');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.text, /class="payer-check"/);
+  assert.match(r.text, /data-row="4"/);
+  assert.match(r.text, /TỔNG/);
+  assert.match(r.text, /Tích = Anh trả/);
+  // Cột "Ai Chi" được đưa lên ngay sau NGÀY để bấm được trên điện thoại
+  assert.match(r.text, /<th>NGÀY<\/th>\s*<th>Ai Chi<\/th>/);
+});
+
+test('POST /api/set-payer — tích Anh trả ghi đúng ô H, trả tổng mới', async () => {
+  const r = await api('POST', '/api/set-payer', {
+    sheetId: fixtures.TEST_GID,
+    tableKey: fixtures.TABLE_NAME,
+    row: 4,
+    payer: true
+  });
+
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.success, true);
+  assert.strictEqual(r.json.payer, true);
+  assert.strictEqual(r.json.totals.total, 20000);
+  assert.strictEqual(r.json.totals.sums[1], 20000);   // Anh trả
+  assert.strictEqual(r.json.totals.sums[2], 0);       // Em trả
+
+  // Chỉ ghi đúng 1 ô H4, không ghi gì khác
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 3, 7), true);
+  const writes = fake.getState().valueWrites;
+  assert.strictEqual(writes.length, 1);
+  assert.match(String(writes[0].range), /H4$/);
+
+  // Nhật ký ghi lại ai đổi
+  const log = lastLog();
+  assert.strictEqual(log[1], fixtures.OWNER);
+  assert.strictEqual(log[3], 'đổi ai chi');
+  assert.strictEqual(log[6], '4');
+  assert.strictEqual(log[10], 'Anh trả');
+});
+
+test('POST /api/set-payer — bỏ tích thì ghi FALSE (Em trả)', async () => {
+  await api('POST', '/api/set-payer', {
+    sheetId: fixtures.TEST_GID, tableKey: fixtures.TABLE_NAME, row: 4, payer: true
+  });
+  const r = await api('POST', '/api/set-payer', {
+    sheetId: fixtures.TEST_GID, tableKey: fixtures.TABLE_NAME, row: 4, payer: false
+  });
+
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.payer, false);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 3, 7), false);
+  assert.strictEqual(r.json.totals.sums[1], 0);
+  assert.strictEqual(r.json.totals.sums[2], 20000);
+  assert.strictEqual(lastLog()[10], 'Em trả');
+});
+
+test('POST /api/set-payer — dòng ngoài vùng dữ liệu / dòng tổng bị chặn', async () => {
+  const header = await api('POST', '/api/set-payer', {
+    sheetId: fixtures.TEST_GID, tableKey: fixtures.TABLE_NAME, row: 3, payer: true
+  });
+  assert.strictEqual(header.status, 400);
+  assert.match(header.json.error, /ngoài vùng dữ liệu/);
+
+  const total = await api('POST', '/api/set-payer', {
+    sheetId: fixtures.TEST_GID, tableKey: fixtures.TABLE_NAME, row: 6, payer: true
+  });
+  assert.strictEqual(total.status, 400);
+
+  // Không ghi gì vào Sheet
+  assert.strictEqual(fake.getState().valueWrites.length, 0);
+});
+
+test('POST /api/set-payer — bảng lạ 404, tab chỉ đọc 400, chưa đăng nhập 401', async () => {
+  const miss = await api('POST', '/api/set-payer', {
+    sheetId: fixtures.TEST_GID, tableKey: 'khong-co', row: 4, payer: true
+  });
+  assert.strictEqual(miss.status, 404);
+
+  fake.load(fixtures.workbook({ withSummarySheet: true }));
+  const readOnly = await api('POST', '/api/set-payer', {
+    sheetId: fixtures.SUMMARY_GID, tableKey: fixtures.TABLE_NAME, row: 4, payer: true
+  });
+  assert.strictEqual(readOnly.status, 400);
+  assert.match(readOnly.json.error, /chỉ đọc/);
+
+  const anon = await api('POST', '/api/set-payer', {
+    sheetId: fixtures.TEST_GID, tableKey: fixtures.TABLE_NAME, row: 4, payer: true
+  }, { cookie: false });
+  assert.strictEqual(anon.status, 401);
 });
 
 // ---------- Quyền ----------

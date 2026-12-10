@@ -17,6 +17,7 @@ src/
   tables.js               # dò bảng + dựng dòng cần ghi (hàm thuần)
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
   stats-scope.js          # gộp các bảng TỔNG CHI TUẦN thành tổng tháng
+  table-totals.js         # dòng TỔNG + cột "Ai Chi" của bảng lịch sử (hàm thuần)
   insights.js             # gợi ý chi tiêu bằng rule (hàm thuần, CHỈ ĐỌC)
   goals.js  goals-store.js # 4 loại mục tiêu + đọc/ghi tab MỤC TIÊU
   ai-advice.js            # lớp AI tuỳ chọn (tắt mặc định, chỉ diễn giải)
@@ -29,7 +30,7 @@ src/
   stt.js                  # Cloudflare Whisper turbo (language vi) + giới hạn 30 lần/giờ
   retry.js  lock.js  security.js
   rate-limit.js           # giới hạn số lần gọi (in-memory, best-effort)
-  routes/                 # pages, auth, api, stt, advice, goals
+  routes/                 # pages, auth, api, stt, advice, goals, payer
 views/                    # EJS: welcome, dashboard, stats
 public/                   # parser.js, recognition.js, ui.js, sw.js, icons
 scripts/                  # check, explain, audit, E2E, migrate...
@@ -126,6 +127,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409 (client xác nhận → gửi `force: true`).
 - Hoàn tác (cả mode `insert`) chỉ **xoá giá trị ô**, KHÔNG xoá dòng.
 - Trang `/stats`, `GET /api/stats`, `GET /api/advice` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
+- Lịch sử dashboard có **dòng TỔNG** + **checkbox "Ai Chi"**; tích/bỏ tích gọi
+  `POST /api/set-payer` chỉ ghi **1 ô H** của dòng có sẵn (tích = Anh trả, bỏ tích = Em trả).
+  Không thêm/xoá dòng, không đụng cột khác; dòng mới vẫn mặc định Em trả.
 - Gợi ý chi tiêu: rule trong `src/insights.js` luôn chạy; AI trong `src/ai-advice.js` tắt mặc định (`AI_ADVICE_ENABLED`).
 - Mục tiêu: `src/goals.js` + tab `MỤC TIÊU` (4 loại, nhiều mục tiêu/tháng); không ghi vào bảng chi tiêu.
 - Tổng tháng = chỉ các bảng `TỔNG CHI TUẦN 01..04`; **không** cộng `TIỀN CHI CỦA ANH`.
