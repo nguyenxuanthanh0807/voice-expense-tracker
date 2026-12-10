@@ -1,0 +1,82 @@
+// =====================================================
+// TABLE-OPTIONS — nhãn "Tuần 01" cho select chọn bảng
+// Hàm THUẦN: không gọi Google API, không đụng file/mạng.
+// Chỉ đọc các bảng do detectTables() trả về.
+// =====================================================
+
+const { normalizeCell } = require('./tables');
+const { payerColumnOf } = require('./table-totals');
+
+const WEEK_RE = /tuần\s*0?(\d{1,2})/;
+const MAX_WEEK = 53;
+
+/** Số tuần của bảng (1..53), 0 nếu không phải bảng tuần */
+function weekOf(table) {
+  if (!table) return 0;
+  const hay = normalizeCell(`${table.key || ''} ${table.label || ''}`);
+  const m = hay.match(WEEK_RE);
+  if (!m) return 0;
+  const n = Number(m[1]);
+  return n >= 1 && n <= MAX_WEEK ? n : 0;
+}
+
+/** Tên gốc, bỏ đuôi "(12 dòng)" / "— dòng 5" do detectTables thêm vào */
+function rawName(table) {
+  return String((table && (table.key || table.label)) || '')
+    .replace(/\s*\(\d+\s*dòng\)\s*$/i, '')
+    .replace(/\s*—\s*dòng\s*\d+\s*$/i, '')
+    .trim();
+}
+
+/** Nhãn 1 option: "Tuần 01 · 12 dòng", bảng khác giữ nguyên tên */
+function optionLabel(table) {
+  const week = weekOf(table);
+  if (week > 0) {
+    const rows = Number(table.rows) || 0;
+    return `Tuần ${String(week).padStart(2, '0')} · ${rows} dòng`;
+  }
+  return (table && table.label) || '';
+}
+
+/**
+ * Danh sách option cho select chọn bảng / tuần.
+ * @param {Array}  tables     kết quả detectTables()
+ * @param {string} currentKey bảng đang xem
+ * @returns {Array<{key:string,label:string,week:number,rows:number,hasPayer:boolean,selected:boolean}>}
+ */
+function buildTableOptions(tables, currentKey) {
+  const list = Array.isArray(tables) ? tables : [];
+  const key = currentKey == null ? '' : String(currentKey);
+
+  const opts = list.map(t => ({
+    key: String(t.key),
+    label: optionLabel(t),
+    week: weekOf(t),
+    rows: Number(t.rows) || 0,
+    hasPayer: payerColumnOf(t) >= 0,
+    selected: String(t.key) === key
+  }));
+
+  // Hai bảng cùng tuần (vd TUẦN 04 và TUẦN 04_2) → thêm tên gốc để phân biệt
+  const sameWeek = {};
+  opts.forEach(o => {
+    if (o.week > 0) sameWeek[o.week] = (sameWeek[o.week] || 0) + 1;
+  });
+  opts.forEach((o, i) => {
+    if (o.week > 0 && sameWeek[o.week] > 1) {
+      o.label = `${o.label} · ${rawName(list[i])}`;
+    }
+  });
+
+  // Tuần tăng dần, bảng khác xuống cuối; cùng nhóm thì giữ thứ tự trong sheet
+  return opts
+    .map((o, i) => ({ o, i }))
+    .sort((a, b) => {
+      const aw = a.o.week || MAX_WEEK + 1;
+      const bw = b.o.week || MAX_WEEK + 1;
+      return aw - bw || a.i - b.i;
+    })
+    .map(x => x.o);
+}
+
+module.exports = { WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel, buildTableOptions };

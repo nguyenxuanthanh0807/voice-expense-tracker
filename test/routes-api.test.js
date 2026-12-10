@@ -435,6 +435,21 @@ test('GET /dashboard — có checkbox "Ai Chi" và dòng TỔNG dưới lịch s
   assert.match(r.text, /<th>NGÀY<\/th>\s*<th>Ai Chi<\/th>/);
 });
 
+test('GET /dashboard — có select chọn bảng tuần cho lịch sử', async () => {
+  const r = await page('/dashboard');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.text, /id="historyTableSelect"/);
+  assert.match(r.text, /<optgroup label="Bảng tuần">/);
+  // Option của bảng đang xem: nhãn "Tuần NN · N dòng" và được chọn sẵn
+  assert.match(r.text, /<option value="TỔNG CHI TUẦN 04_2" selected>Tuần 04 · \d+ dòng<\/option>/);
+});
+
+test('GET /dashboard?tableKey=lạ — vẫn 200, chọn bảng chi phí đầu tiên', async () => {
+  const r = await page('/dashboard?tableKey=khong-co');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.text, /<option value="TỔNG CHI TUẦN 04_2" selected>/);
+});
+
 test('POST /api/set-payer — tích Anh trả ghi đúng ô H, trả tổng mới', async () => {
   const r = await api('POST', '/api/set-payer', {
     sheetId: fixtures.TEST_GID,
