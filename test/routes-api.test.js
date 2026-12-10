@@ -258,6 +258,20 @@ test('POST /api/submit-expense — điền dòng trống, không đè công th�
   assert.strictEqual(log[10], 'điền dòng trống');
 });
 
+test('NHẬT KÝ — ghi bằng update A:K, không dùng append (tránh lệch cột K–U)', async () => {
+  const r = await api('POST', '/api/submit-expense', submit());
+  assert.strictEqual(r.status, 200);
+
+  const st = fake.getState();
+  assert.strictEqual(st.appends.length, 0, 'không được dùng values.append');
+
+  const logWrite = st.valueWrites.find(w => String(w.range).includes(fixtures.LOG_TITLE));
+  assert.ok(logWrite, 'phải có lần ghi vào NHẬT KÝ');
+  assert.match(String(logWrite.range), /A\d+:K\d+$/);
+  assert.strictEqual(logWrite.values[0].length, 11);
+  assert.strictEqual(logWrite.values[0][3], 'ghi');
+});
+
 test('POST /api/submit-expense — không truyền sheetId thì dùng SHEET_GID', async () => {
   const body = submit();
   delete body.sheetId;
@@ -465,9 +479,10 @@ test('POST /api/set-payer — tích Anh trả ghi đúng ô H, trả tổng mớ
   assert.strictEqual(r.json.totals.sums[1], 20000);   // Anh trả
   assert.strictEqual(r.json.totals.sums[2], 0);       // Em trả
 
-  // Chỉ ghi đúng 1 ô H4, không ghi gì khác
+  // Chỉ ghi đúng 1 ô H4 của bảng dữ liệu (ngoài dòng nhật ký)
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 3, 7), true);
-  const writes = fake.getState().valueWrites;
+  const writes = fake.getState().valueWrites
+    .filter(w => String(w.range).includes(fixtures.TEST_TITLE));
   assert.strictEqual(writes.length, 1);
   assert.match(String(writes[0].range), /H4$/);
 
