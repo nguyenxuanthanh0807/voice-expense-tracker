@@ -8,6 +8,7 @@ const { getTimestampVN } = require('./time');
 const {
   getSheetsClient, getSpreadsheetMeta, invalidateMetaCache
 } = require('./sheets-client');
+const { withLock } = require('./lock');
 const { normalizeEmail } = require('./users');
 
 const LOG_HEADERS = [
@@ -42,6 +43,23 @@ async function ensureLogSheet(sheets) {
 }
 
 /**
+ * Dòng cuối có dữ liệu trong A:K (1-based; 1 = dòng tiêu đề).
+ * Đọc A1:K nên Google chỉ trả tới dòng cuối có dữ liệu.
+ */
+async function lastDataRow(sheets, title) {
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `'${title}'!A1:K`
+  });
+  const rows = res.data.values || [];
+  let last = 1;
+  for (let i = 0; i < rows.length; i++) {
+    if ((rows[i] || []).some(c => String(c == null ? '' : c).trim() !== '')) last = i + 1;
+  }
+  return last;
+}
+
+/**
  * Ghi 1 dòng nhật ký. Không bao giờ làm hỏng luồng chính.
  * @param {object} entry { user, action, sheet, table, row, content, amount, detail }
  */
@@ -63,12 +81,19 @@ async function appendLog(entry) {
       entry.amount == null ? '' : String(entry.amount),
       entry.detail || ''
     ];
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${title}'!A:K`,
-      valueInputOption: 'RAW',
-      insertDataOption: 'INSERT_ROWS',
-      requestBody: { values: [row] }
+
+    // KHÔNG dùng values.append: với tab có dòng trống / bảng lệch, Google Sheets
+    // ghi lệch sang cột K–U (lỗi đã gặp trên production ngày 9/12/2026).
+    // Ghi đúng dòng kế tiếp bằng values.update A:K.
+    await withLock('log', async () => {
+      const last = await lastDataRow(sheets, title);
+      const target = Math.max(2, last + 1);
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `'${title}'!A${target}:K${target}`,
+        valueInputOption: 'RAW',
+        requestBody: { values: [row] }
+      });
     });
   } catch (e) {
     console.warn('Không ghi được nhật ký:', e.message);
@@ -83,19 +108,17 @@ async function readLog(sheets, limit) {
     const meta = await getSpreadsheetMeta(sheets);
     const sh = meta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
     if (!sh) return [];
-    const title = sh.title;
     const n = Math.max(1, Number(limit) || 300);
 
-    // Chỉ đọc phần đuôi của tab (log tăng vô hạn → đọc hết sẽ chậm dần)
-    let startRow = 2;
-    const rowCount = sh.rowCount || 0;
-    if (rowCount > n + 1) startRow = rowCount - n + 1;
-
+    // Đọc A1:K. KHÔNG cắt theo rowCount của grid: grid thường có hàng nghìn
+    // dòng trống nên đọc phần đuôi sẽ ra rỗng (lỗi "Người nhập" luôn trống).
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
-      range: `'${title}'!A${startRow}:K`
+      range: `'${sh.title}'!A1:K`
     });
-    const rows = res.data.values || [];
+    const rows = (res.data.values || [])
+      .filter(r => (r || []).some(c => String(c == null ? '' : c).trim() !== ''));
+    if (rows.length > 0 && normalizeCell((rows[0] || [])[0]) === 'thời gian') rows.shift();
     return rows.slice(-n).reverse();
   } catch (e) {
     return [];
