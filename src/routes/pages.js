@@ -16,6 +16,7 @@ const { currentMonthVN } = require('../stats');
 const {
   summarizeTable, payerColumnOf, payerValue, rowAmount
 } = require('../table-totals');
+const { buildTableOptions, weekOf } = require('../table-options');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID } = require('../auth');
 
 /** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
@@ -50,6 +51,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let payerCol = -1;
   let totals = null;
   let totalText = {};
+  let tableOptions = [];
+  let currentTableLabel = '';
 
   try {
     const sheets = getSheetsClient();
@@ -78,6 +81,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       let table = tables.find(t => t.key === String(currentTableKey));
       if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
       currentTableKey = table.key;
+      tableOptions = buildTableOptions(tables, currentTableKey);
+      currentTableLabel = (tableOptions.find(o => o.selected) || {}).label || table.label;
       headerRowValues = rows[table.headerRow] || [];
 
       // Cảnh báo nếu cột tiền của Table đang là TEXT (không cộng được)
@@ -120,7 +125,9 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       }
 
       const recentRowNos = [];
-      for (let i = table.lastDataRow; i > table.headerRow && recent.length < 15; i--) {
+      // Bảng tuần: hiện đủ dòng để còn tích "Ai Chi"; bảng khác giới hạn cho nhẹ
+      const historyLimit = weekOf(table) > 0 ? 100 : 30;
+      for (let i = table.lastDataRow; i > table.headerRow && recent.length < historyLimit; i--) {
         const row = (rows[i] || []).slice();
         if (row.some(c => String(c).trim() !== '')) {
           if (dateTimes[i]) row[table.dateCol || 0] = dateTimes[i];
@@ -184,6 +191,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     currentSheetId,
     tables,
     currentTableKey,
+    tableOptions,
+    currentTableLabel,
     historyCols,
     recent,
     recentBy,

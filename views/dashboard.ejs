@@ -292,10 +292,10 @@
       <% } %>
 
       <label class="field-label" for="tableSelect">📋 Bảng dữ liệu trong sheet</label>
-      <% if (tables && tables.length > 0) { %>
+      <% if (tableOptions && tableOptions.length > 0) { %>
         <select class="tab-select" id="tableSelect" onchange="switchTable(this.value)">
-          <% tables.forEach(t => { %>
-            <option value="<%= t.key %>" <%= t.key === currentTableKey ? 'selected' : '' %>><%= t.label %></option>
+          <% tableOptions.forEach(o => { %>
+            <option value="<%= o.key %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
           <% }) %>
         </select>
       <% } else { %>
@@ -344,7 +344,28 @@
     </div>
 
     <div class="card">
-      <h2>📜 Lịch sử gần đây — <%= sheetTitle %></h2>
+      <h2>📜 Lịch sử — <%= currentTableLabel || sheetTitle %></h2>
+      <% if (tableOptions && tableOptions.length > 0) { %>
+        <label class="field-label" for="historyTableSelect">📋 Chọn bảng / tuần để xem và tích "Ai Chi"</label>
+        <select class="tab-select" id="historyTableSelect" onchange="switchTable(this.value)">
+          <% const weekOpts = tableOptions.filter(o => o.week > 0); %>
+          <% const otherOpts = tableOptions.filter(o => o.week === 0); %>
+          <% if (weekOpts.length > 0) { %>
+            <optgroup label="Bảng tuần">
+              <% weekOpts.forEach(o => { %>
+                <option value="<%= o.key %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+              <% }) %>
+            </optgroup>
+          <% } %>
+          <% if (otherOpts.length > 0) { %>
+            <optgroup label="Bảng khác">
+              <% otherOpts.forEach(o => { %>
+                <option value="<%= o.key %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+              <% }) %>
+            </optgroup>
+          <% } %>
+        </select>
+      <% } %>
       <% if (payerCol >= 0) { %>
         <p class="payer-hint">✅ Tích = Anh trả · ☐ Bỏ tích = Em trả — ghi thẳng vào Sheet, không cần mở Google Docs.</p>
       <% } %>
