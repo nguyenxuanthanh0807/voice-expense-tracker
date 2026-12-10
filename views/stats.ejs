@@ -146,6 +146,7 @@
       position: fixed; inset: 0; z-index: 60; display: none;
       background: rgba(20, 24, 38, .55); padding: 16px;
       overflow-y: auto; -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
     }
     .modal-backdrop.show { display: block; }
     .modal {
@@ -170,7 +171,11 @@
       margin: 4px 0 14px; white-space: pre-line;
     }
     .btn-danger { background: #e3342f; }
-    body.modal-open { overflow: hidden; }
+    /* iOS/Safari không tôn trọng overflow:hidden trên body → phải position: fixed */
+    body.modal-open {
+      position: fixed; left: 0; right: 0; width: 100%;
+      overflow: hidden;
+    }
     .toast-stats {
       position: fixed; left: 50%; bottom: 24px; z-index: 70;
       transform: translateX(-50%) translateY(12px);
@@ -430,6 +435,6 @@
     }
   </script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=31"></script>
+  <script src="/js/stats.js?v=32"></script>
 </body>
 </html>
