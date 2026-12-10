@@ -68,6 +68,7 @@ app.post('/api/submit-expense', requireLogin,
     `Bạn ghi quá nhanh (tối đa ${SUBMIT_RATE_LIMIT} lần/phút). Chờ chút rồi thử lại.`),
   async (req, res) => {
   try {
+    const t0 = Date.now(), timings = {};
     // payer: parser đã tách "anh/em trả" nhưng app chưa dùng để chọn cột
     // (dành cho tính năng "chọn ai chi ngay khi nói" — P5)
     const { date, category, amount, payer, note, sheetId, tableKey } = req.body;
@@ -78,9 +79,9 @@ app.post('/api/submit-expense', requireLogin,
     }
 
     const gid = Number(sheetId) > 0 ? Number(sheetId) : SHEET_GID;
-
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
+    timings.meta = Date.now() - t0;
     const current = meta.find(m => m.sheetId === gid);
     if (!current) {
       return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
@@ -92,8 +93,8 @@ app.post('/api/submit-expense', requireLogin,
     }
 
     const rows = await readAllValues(sheets, current.title);
+    timings.read = Date.now() - t0 - timings.meta;
     const tables = detectTables(rows, current.tables || []);
-
     if (tables.length === 0) {
       return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });
     }
@@ -127,11 +128,12 @@ app.post('/api/submit-expense', requireLogin,
     // Hai request cùng lúc vào cùng bảng sẽ chạy tuần tự; bên trong
     // insertRowInTable còn đọc lại dòng đích trước khi ghi (chống ghi trùng).
     const result = await withLock(`${gid}|${table.key}`, () =>
-      insertRowInTable(sheets, current.title, gid, table, rowValues, rows, current.protectedRanges));
+      insertRowInTable(sheets, current.title, gid, table, rowValues, rows, current.protectedRanges, timings));
 
     // Dữ liệu vừa đổi → bỏ cache values để lần đọc sau thấy dòng mới
     invalidateValuesCache(current.title);
 
+    const tLog = Date.now();
     await appendLog({
       user: req.user,
       action: 'ghi',
@@ -144,6 +146,7 @@ app.post('/api/submit-expense', requireLogin,
       detail: (result.mode === 'fill' ? 'điền dòng trống' : 'chèn dòng mới') +
         (force ? ' (xác nhận trùng)' : '')
     });
+    timings.log = Date.now() - tLog;
 
     // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
     let warning = null;
@@ -167,7 +170,10 @@ app.post('/api/submit-expense', requireLogin,
       exp: Date.now() + UNDO_TTL_MS
     });
 
-    res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning });
+    timings.total = Date.now() - t0;
+    console.log('[write]', JSON.stringify(timings));
+    res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning,
+      ...(process.env.WRITE_TIMING === '1' ? { timings } : {}) });
   } catch (err) {
     console.error('Submit error:', err);
     await appendLog({ user: req.user, action: 'lỗi', detail: err.message });

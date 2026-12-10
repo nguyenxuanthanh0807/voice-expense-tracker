@@ -7,9 +7,9 @@
 
 const { SPREADSHEET_ID } = require('./config');
 const { colLetter, normalizeCell, isTotalRow } = require('./tables');
-const { DATE_TIME_FORMAT } = require('./time');
+const { pickDateFormat } = require('./time');
 const {
-  clearPreviousHighlight, formatDateColumn, ensureDateTimeColumn
+  clearPreviousHighlight, ensureDateTimeColumn, isProtectedCell
 } = require('./format');
 
 /**
@@ -157,11 +157,14 @@ async function rowIsFreeForWrite(sheets, sheetTitle, table, row0, writtenCols) {
   return true;
 }
 
-async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows, protections) {
+async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows, protections, timings) {
+  const t = timings || {};
+  const tAll = Date.now();
   const writtenCols = new Set();
   rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
 
   // 1) Tìm dòng trống đầu tiên trong bảng (dòng đã kéo sẵn công thức)
+  const tFind = Date.now();
   let targetRow = -1;                       // 0-based
   if (Array.isArray(rows) && rows.length > 0) {
     // quét hết phạm vi bảng (kể cả các dòng trống phía dưới), trừ dòng tổng
@@ -182,8 +185,10 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
   }
 
   const mode = targetRow >= 0 ? 'fill' : 'insert';
+  t.free = Date.now() - tFind;
 
   // 2) Không có dòng trống → chèn dòng mới ngay trên dòng tổng
+  const tInsert = Date.now();
   if (mode === 'insert') {
     targetRow = table.lastDataRow + 1;
     await sheets.spreadsheets.batchUpdate({
@@ -203,11 +208,13 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
       }
     });
   }
+  t.insertDimension = Date.now() - tInsert;
 
   const rowNumber = targetRow + 1;
 
   // Chèn dòng mới → copy nguyên dòng phía trên (giá trị + công thức) cho các cột
   // app không ghi, để giữ hằng số của bảng (vd "Thu nhập dự kiến" 600.000)
+  const tCopyRow = Date.now();
   if (mode === 'insert') {
     try {
       await copyRowFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
@@ -215,6 +222,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
       console.warn('Không copy được dòng phía trên:', e.message);
     }
   }
+  t.copyRow = Date.now() - tCopyRow;
 
   // CHỈ ghi những ô có giá trị — không ghi ô trống, để công thức của dòng
   // (Chênh lệch, Tiền quỹ, Trạng thái…) vẫn chạy như khi kéo công thức trong Sheet
@@ -227,13 +235,18 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
     });
   });
   if (data.length > 0) {
+    const tWrite = Date.now();
     await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId: SPREADSHEET_ID,
       requestBody: { valueInputOption: 'USER_ENTERED', data }
     });
+    t.write = Date.now() - tWrite;
+  } else {
+    t.write = 0;
   }
 
   // Dòng có sẵn trong bảng: chỉ bù những ô công thức còn trống
+  const tFormulas = Date.now();
   if (mode === 'fill') {
     try {
       await copyFormulasFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
@@ -241,8 +254,10 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
       console.warn('Không copy được công thức cho dòng mới:', e.message);
     }
   }
+  t.formulas = Date.now() - tFormulas;
 
   // Cột ngày kiểu TEXT → ghi ngày dạng chữ để Sheet không đổi thành số serial
+  const tDate = Date.now();
   if (table.dateColType === 'TEXT') {
     const dateIdx = table.dateCol || 0;
     const dc = colLetter(dateIdx + 1);
@@ -261,49 +276,49 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
     console.warn('Không đổi được cột ngày sang ngày+giờ:', e.message);
   }
 
-  // Chỉ đặt định dạng ngày (+ giờ) cho đúng dòng vừa ghi (không quét cả cột)
-  try {
-    await formatDateColumn(sheets, sheetTitle, gid, table, rowNumber, protections, { onlyRow: rowNumber });
-  } catch (e) {
-    // Cột bị khoá (protected) → ít nhất đặt định dạng cho đúng dòng vừa ghi
-    const dateIdx = table.dateCol || 0;
-    try {
-      await sheets.spreadsheets.batchUpdate({
-        spreadsheetId: SPREADSHEET_ID,
-        requestBody: {
-          requests: [{
-            repeatCell: {
-              range: {
-                sheetId: gid,
-                startRowIndex: targetRow,
-                endRowIndex: targetRow + 1,
-                startColumnIndex: dateIdx,
-                endColumnIndex: dateIdx + 1
-              },
-              cell: { userEnteredFormat: { numberFormat: DATE_TIME_FORMAT } },
-              fields: 'userEnteredFormat.numberFormat'
-            }
-          }]
+  // Định dạng ngày cho đúng dòng vừa ghi — gộp vào batch tô màu bên dưới,
+  // dùng giá trị ngày đã biết nên không cần đọc lại ô.
+  let dateFormatRequest = null;
+  const dateIdx = table.dateCol || 0;
+  if (table.dateColType !== 'TEXT' && !isProtectedCell(protections, gid, targetRow, dateIdx)) {
+    const numberFormat = pickDateFormat(rowValues[dateIdx]);
+    if (numberFormat) {
+      dateFormatRequest = {
+        repeatCell: {
+          range: {
+            sheetId: gid,
+            startRowIndex: targetRow, endRowIndex: targetRow + 1,
+            startColumnIndex: dateIdx, endColumnIndex: dateIdx + 1
+          },
+          cell: { userEnteredFormat: { numberFormat } },
+          fields: 'userEnteredFormat.numberFormat'
         }
-      });
-    } catch (e2) {
-      console.warn('Không đặt được định dạng ngày+giờ:', e2.message);
+      };
     }
   }
+  t.date = Date.now() - tDate;
 
-  // Tô vàng dòng vừa ghi + bỏ tô dòng của lần ghi trước (1 batchUpdate)
+  // Tô vàng dòng vừa ghi + bỏ tô dòng trước + định dạng ngày (1 batchUpdate)
+  const tHighlight = Date.now();
   try {
-    await clearPreviousHighlight(sheets, sheetTitle, gid, table, targetRow, targetRow);
+    await clearPreviousHighlight(
+      sheets, sheetTitle, gid, table, targetRow, targetRow,
+      dateFormatRequest ? [dateFormatRequest] : null
+    );
   } catch (e) {
     console.warn('Không tô được dòng mới:', e.message);
   }
+  t.highlight = Date.now() - tHighlight;
 
   // Đọc lại dòng vừa ghi (để lấy đúng giá trị Sheet đã chuẩn hoá)
+  const tReadBack = Date.now();
   const check = await sheets.spreadsheets.values.get({
     spreadsheetId: SPREADSHEET_ID,
     range: `'${sheetTitle}'!A${rowNumber}:J${rowNumber}`
   });
   const readBack = (check.data.values || [[]])[0] || [];
+  t.readBack = Date.now() - tReadBack;
+  t.insertTotal = Date.now() - tAll;
 
   return {
     insertedRow: rowNumber,

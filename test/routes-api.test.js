@@ -258,18 +258,21 @@ test('POST /api/submit-expense — điền dòng trống, không đè công th�
   assert.strictEqual(log[10], 'điền dòng trống');
 });
 
-test('NHẬT KÝ — ghi bằng update A:K, không dùng append (tránh lệch cột K–U)', async () => {
+test('NHẬT KÝ — ghi bằng appendCells, không dùng append (tránh lệch cột K–U)', async () => {
   const r = await api('POST', '/api/submit-expense', submit());
   assert.strictEqual(r.status, 200);
 
   const st = fake.getState();
   assert.strictEqual(st.appends.length, 0, 'không được dùng values.append');
+  assert.ok(
+    st.batchLog.some(q => q.appendCells),
+    'phải ghi nhật ký bằng appendCells'
+  );
 
-  const logWrite = st.valueWrites.find(w => String(w.range).includes(fixtures.LOG_TITLE));
-  assert.ok(logWrite, 'phải có lần ghi vào NHẬT KÝ');
-  assert.match(String(logWrite.range), /A\d+:K\d+$/);
-  assert.strictEqual(logWrite.values[0].length, 11);
-  assert.strictEqual(logWrite.values[0][3], 'ghi');
+  const log = lastLog();
+  assert.strictEqual(log.length, 11);
+  assert.strictEqual(log[3], 'ghi');
+  assert.strictEqual(log[9], '50000');
 });
 
 test('POST /api/submit-expense — không truyền sheetId thì dùng SHEET_GID', async () => {
@@ -295,6 +298,15 @@ test('POST /api/submit-expense — cột ngày bị khoá thì không gửi đ�
   const formatReqs = fake.getState().batchLog.filter(q =>
     q.repeatCell && String(q.repeatCell.fields || '').includes('numberFormat'));
   assert.strictEqual(formatReqs.length, 0);
+});
+
+test('POST /api/submit-expense — đặt numberFormat ngày cho dòng mới', async () => {
+  const r = await api('POST', '/api/submit-expense', submit());
+  assert.strictEqual(r.status, 200);
+
+  const formatReqs = fake.getState().batchLog.filter(q =>
+    q.repeatCell && String(q.repeatCell.fields || '').includes('numberFormat'));
+  assert.ok(formatReqs.length > 0, 'phải đặt định dạng ngày');
 });
 
 // ---------- Ghi (insert: không còn dòng trống) ----------

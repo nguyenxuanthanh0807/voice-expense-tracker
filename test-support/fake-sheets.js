@@ -261,6 +261,24 @@ function applyUpdateTable(sheet, req) {
   if (target && table.columnProperties) target.columnProperties = clone(table.columnProperties);
 }
 
+function applyAppendCells(sheet, req) {
+  const rows = (req.appendCells && req.appendCells.rows) || [];
+  let last = 0;
+  for (let i = 0; i < sheet.grid.length; i++) {
+    if (rowHasValue(sheet.grid[i])) last = i + 1;
+  }
+  rows.forEach((r, i) => {
+    ((r && r.values) || []).forEach((cell, c) => {
+      const v = cell && cell.userEnteredValue;
+      if (!v) return;
+      const val = v.stringValue != null ? v.stringValue
+        : (v.numberValue != null ? v.numberValue
+          : (v.boolValue != null ? v.boolValue : ''));
+      setCell(sheet, last + i + 1, c + 1, val);
+    });
+  });
+}
+
 function applyAddSheet(req) {
   const title = req.addSheet.properties.title;
   const nextId = state.sheets.reduce((m, s) => Math.max(m, s.sheetId), 0) + 1;
@@ -290,6 +308,9 @@ async function spreadsheetsBatchUpdate({ requestBody }) {
     } else if (req.updateTable) {
       const sheet = state.sheets.find(s => (s.tables || []).some(t => t.tableId === req.updateTable.table.tableId));
       if (sheet) applyUpdateTable(sheet, req);
+    } else if (req.appendCells) {
+      const sheet = sheetById(req.appendCells.sheetId);
+      if (sheet) applyAppendCells(sheet, req);
     } else if (req.addSheet) {
       applyAddSheet(req);
     }
