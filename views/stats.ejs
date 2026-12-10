@@ -141,6 +141,46 @@
       border-radius: 10px; color: #6b7280; font-size: 14px; cursor: pointer;
     }
 
+    /* Popup (modal) cho thêm/sửa mục tiêu + xác nhận xoá */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; display: none;
+      background: rgba(20, 24, 38, .55); padding: 16px;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+    }
+    .modal-backdrop.show { display: block; }
+    .modal {
+      background: #fff; border-radius: 14px; max-width: 520px;
+      margin: 32px auto; padding: 16px 18px 18px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .25);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .modal-title { margin: 0; font-size: 16px; font-weight: 600; color: #2a2f3c; }
+    .modal-close {
+      border: none; background: none; color: #98a0b3; font-size: 18px;
+      line-height: 1; padding: 4px 6px; cursor: pointer; border-radius: 8px;
+    }
+    .modal-close:hover { background: #f3f5ff; }
+    .modal .goal-form { margin-top: 0; padding-top: 0; border-top: none; }
+    .confirm-box { max-width: 400px; }
+    .confirm-text {
+      font-size: 14px; color: #5b6478; line-height: 1.5;
+      margin: 4px 0 14px; white-space: pre-line;
+    }
+    .btn-danger { background: #e3342f; }
+    body.modal-open { overflow: hidden; }
+    .toast-stats {
+      position: fixed; left: 50%; bottom: 24px; z-index: 70;
+      transform: translateX(-50%) translateY(12px);
+      background: #1f2533; color: #fff; padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; max-width: 90vw; text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast-stats.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    @media (max-width: 560px) { .modal { margin: 8px auto; } }
+
     .chart-scroll {
       overflow-x: auto; -webkit-overflow-scrolling: touch;
       scrollbar-width: thin; padding-bottom: 2px;
@@ -254,7 +294,14 @@
       <p class="empty" id="goalEmpty">Chưa có mục tiêu cho tháng này.</p>
       <p class="goal-hint">Mục tiêu tháng tính trên tất cả các tuần trong tháng.</p>
 
-      <form class="goal-form" id="goalForm" hidden onsubmit="saveGoal(event)">
+      <div class="modal-backdrop" id="goalModal" onclick="if (event.target === this) closeGoalForm()">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
+          <div class="modal-head">
+            <h3 class="modal-title" id="goalModalTitle">Thêm mục tiêu</h3>
+            <button class="modal-close" type="button" onclick="closeGoalForm()" aria-label="Đóng">✕</button>
+          </div>
+
+      <form class="goal-form" id="goalForm" onsubmit="saveGoal(event)">
         <input type="hidden" id="goalId">
         <p class="goal-hint" id="goalMonthHint"></p>
 
@@ -314,6 +361,24 @@
           <button class="goal-cancel" type="button" onclick="closeGoalForm()">Huỷ</button>
         </div>
       </form>
+        </div>
+      </div>
+
+      <div class="modal-backdrop" id="goalConfirm" onclick="if (event.target === this) closeGoalConfirm()">
+        <div class="modal confirm-box" role="dialog" aria-modal="true" aria-labelledby="goalConfirmTitle">
+          <div class="modal-head">
+            <h3 class="modal-title" id="goalConfirmTitle">Xác nhận</h3>
+            <button class="modal-close" type="button" onclick="closeGoalConfirm()" aria-label="Đóng">✕</button>
+          </div>
+          <p class="confirm-text" id="goalConfirmText"></p>
+          <div class="goal-actions-row">
+            <button class="goal-save btn-danger" id="goalConfirmYes" type="button" onclick="runGoalConfirm()">Đồng ý</button>
+            <button class="goal-cancel" type="button" onclick="closeGoalConfirm()">Huỷ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast-stats" id="statsToast" role="status" aria-live="polite"></div>
     </div>
 
     <div class="card">
@@ -365,6 +430,6 @@
     }
   </script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=30"></script>
+  <script src="/js/stats.js?v=31"></script>
 </body>
 </html>
