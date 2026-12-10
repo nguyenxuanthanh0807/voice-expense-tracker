@@ -1,7 +1,7 @@
 # Mục tiêu chi tiêu (4 loại)
 
 Trang `/stats` có card **“🎯 Mục tiêu của bạn”**. Khách có thể tự thêm/sửa/xoá
-mục tiêu ngay trong app — **chưa khóa quyền** để dễ test.
+mục tiêu ngay trong app. Mặc định **chỉ owner/admin** được sửa; member chỉ xem.
 
 ## 4 loại mục tiêu
 
@@ -21,11 +21,12 @@ mục tiêu ngay trong app — **chưa khóa quyền** để dễ test.
 Tab `MỤC TIÊU` (app tự tạo lần đầu lưu):
 
 ```
-ID | Loại | Kỳ | Từ ngày | Đến ngày | Đích | Nhóm | Ghi chú | Cập nhật lúc | Người cập nhật
+ID | Loại | Kỳ | Từ ngày | Đến ngày | Đích | Nhóm | Tên mục tiêu | Cập nhật lúc | Người cập nhật
 ```
 
 - Tab này là **chỉ đọc** với luồng ghi chi tiêu (không bị nhận diện thành bảng chi).
-- Xoá mục tiêu = **xoá mềm** (xoá giá trị B–J, giữ dòng + ID), không xoá dòng.
+- Xoá mục tiêu = **xoá mềm**: clear giá trị A–J (kể cả ID), **không xoá dòng**.
+  Dòng trống được tái dùng khi lưu mục tiêu mới nên tab không phình.
 - Không đụng `THÁNG 12` hay bất kỳ bảng dữ liệu nào.
 
 ## Nhóm chi tiêu
@@ -53,10 +54,10 @@ vì bảng nằm trong tab tháng và có thể có dòng ghi ngày của tuần
 
 ## Phân quyền
 
-- `GOALS_EDIT_OPEN=true` (mặc định): mọi người đã đăng nhập đều sửa được (để test).
-- `GOALS_EDIT_OPEN=false`: chỉ `owner` hoặc role `admin` được sửa.
-- Khi khách feedback OK: set `GOALS_EDIT_OPEN=false` trong Vercel rồi redeploy.
+- Mặc định (không set env): chỉ `owner` hoặc role `admin` được sửa mục tiêu.
+- `GOALS_EDIT_OPEN=true`: mở cho mọi người đã đăng nhập — **chỉ dùng khi test**.
 - Thành viên khác vẫn xem được mục tiêu, chỉ ẩn nút Sửa/Xoá/Thêm.
+- API trả `403` nếu member gọi thẳng `POST /api/goals`.
 
 ## Sự cố đã gặp
 

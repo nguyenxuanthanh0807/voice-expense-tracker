@@ -134,7 +134,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Mục tiêu: `src/goals.js` + tab `MỤC TIÊU` (4 loại, nhiều mục tiêu/tháng); không ghi vào bảng chi tiêu.
   `tiet_kiem`/`thu_nhap` = **tổng cả bảng thu nhập** (không trừ chi); hiện `còn thiếu` + thời gian còn lại.
 - Tổng tháng = chỉ các bảng `TỔNG CHI TUẦN 01..04`; **không** cộng `TIỀN CHI CỦA ANH`.
-- Sửa mục tiêu: `GOALS_EDIT_OPEN=true` cho test; khi feedback OK đổi `false` (chỉ owner/admin).
+- Sửa mục tiêu: mặc định chỉ owner/admin; `GOALS_EDIT_OPEN=true` chỉ khi cần test member.
 - Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.
 - Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 

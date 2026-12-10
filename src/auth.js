@@ -135,7 +135,7 @@ function requireLogin(req, res, next) {
 
 /** owner/admin được sửa mục tiêu; GOALS_EDIT_OPEN=true để mở cho test */
 function canEditGoals(user) {
-  const open = String(process.env.GOALS_EDIT_OPEN || 'true').toLowerCase() !== 'false';
+  const open = String(process.env.GOALS_EDIT_OPEN || '').toLowerCase() === 'true';
   if (open || !authRequired()) return true;
   return !!user && (user.role === 'owner' || user.role === 'admin');
 }

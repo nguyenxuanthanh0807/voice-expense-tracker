@@ -35,7 +35,7 @@ fake.install();
 
 const fixtures = require('../test-support/fixtures');
 const app = require('../server.js');
-const { HIGHLIGHT_COLOR, NO_FILL_COLOR } = require('../src/config');
+const { HIGHLIGHT_COLOR, NO_FILL_COLOR, GOALS_SHEET } = require('../src/config');
 const { currentMonthVN } = require('../src/stats');
 
 let server;
@@ -852,6 +852,66 @@ test('POST /api/goals — GOALS_EDIT_OPEN=false: member 403, owner 200', async (
     if (old === undefined) delete process.env.GOALS_EDIT_OPEN;
     else process.env.GOALS_EDIT_OPEN = old;
   }
+});
+
+test('POST /api/goals — mặc định chỉ owner/admin được sửa', async () => {
+  const old = process.env.GOALS_EDIT_OPEN;
+  delete process.env.GOALS_EDIT_OPEN;
+  try {
+    const member = await api('POST', '/api/goals', goal(), {
+      cookie: sessionCookie(fixtures.MEMBER)
+    });
+    assert.strictEqual(member.status, 403);
+
+    const owner = await api('POST', '/api/goals', goal(), {
+      cookie: sessionCookie(fixtures.OWNER)
+    });
+    assert.strictEqual(owner.status, 200);
+  } finally {
+    if (old === undefined) delete process.env.GOALS_EDIT_OPEN;
+    else process.env.GOALS_EDIT_OPEN = old;
+  }
+});
+
+test('POST /api/goals — xoá clear A:J và lưu mới tái dùng dòng trống', async () => {
+  const first = await api('POST', '/api/goals', goal());
+  const second = await api('POST', '/api/goals', goal({ amount: 20000 }));
+  assert.strictEqual(first.status, 200);
+  assert.strictEqual(second.status, 200);
+
+  const del = await api('POST', '/api/goals', { action: 'delete', id: first.json.id });
+  assert.strictEqual(del.status, 200);
+
+  // Dòng của mục tiêu đã xoá phải trống hoàn toàn (kể cả ID).
+  assert.strictEqual(fake.cell(GOALS_SHEET, 1, 0), '');
+
+  const third = await api('POST', '/api/goals', goal({ amount: 30000 }));
+  assert.strictEqual(third.status, 200);
+
+  // Mục tiêu mới dùng lại đúng dòng trống, không đẩy xuống dưới.
+  assert.strictEqual(fake.cell(GOALS_SHEET, 1, 0), third.json.id);
+  assert.strictEqual(fake.cell(GOALS_SHEET, 2, 0), second.json.id);
+});
+
+test('POST /api/goals — tab cũ tự đổi header H1 sang "Tên mục tiêu"', async () => {
+  fake.getState().sheets.push({
+    sheetId: 1856893254,
+    title: GOALS_SHEET,
+    index: 10,
+    rowCount: 1000,
+    tables: [],
+    protectedRanges: [],
+    grid: [[
+      'ID', 'Loại', 'Kỳ', 'Từ ngày', 'Đến ngày', 'Đích',
+      'Nhóm', 'Ghi chú', 'Cập nhật lúc', 'Người cập nhật'
+    ]],
+    bg: new Map(),
+    fmt: new Map()
+  });
+
+  const r = await api('POST', '/api/goals', goal());
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(fake.cell(GOALS_SHEET, 0, 7), 'Tên mục tiêu');
 });
 
 test('GET /stats — trang thống kê render được', async () => {
