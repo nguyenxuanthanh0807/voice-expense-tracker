@@ -12,6 +12,7 @@ const { SPREADSHEET_ID, LOG_SHEET, GOALS_SHEET } = require('../src/config');
 const { normalizeCell } = require('../src/tables');
 
 const YES = process.argv.includes('--yes');
+const GOAL_NAME_HEADER = 'Tên mục tiêu';
 
 function isEmpty(v) {
   return String(v == null ? '' : v).trim() === '';
@@ -30,6 +31,7 @@ function rowEmpty(row, from, to) {
   const log = meta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
   const goals = meta.find(m => normalizeCell(m.title) === normalizeCell(GOALS_SHEET));
   const ranges = [];
+  let headerFix = false;
 
   if (log) {
     const res = await sheets.spreadsheets.values.get({
@@ -56,6 +58,11 @@ function rowEmpty(row, from, to) {
     });
     const rows = res.data.values || [];
     console.log(`\nMỤC TIÊU: ${rows.length} dòng`);
+    const header = rows[0] || [];
+    if (header.length > 0 && normalizeCell(header[7]) !== normalizeCell(GOAL_NAME_HEADER)) {
+      console.log(`  header H1: "${header[7] || ''}" -> "${GOAL_NAME_HEADER}"`);
+      headerFix = true;
+    }
     rows.forEach((row, i) => {
       const rowNo = i + 1;
       if (!isEmpty((row || [])[0]) && rowEmpty(row, 1, 9)) {
@@ -67,22 +74,42 @@ function rowEmpty(row, from, to) {
     console.log('\nMỤC TIÊU: không có tab');
   }
 
-  if (ranges.length === 0) {
+  if (ranges.length === 0 && !headerFix) {
     console.log('\n✅ Không có dòng rác.');
     return;
   }
 
   if (!YES) {
-    console.log(`\nDry-run: ${ranges.length} dòng sẽ được clear giá trị.`);
+    if (ranges.length > 0) {
+      console.log(`\nDry-run: ${ranges.length} dòng sẽ được clear giá trị.`);
+    }
+    if (headerFix) {
+      console.log(`Dry-run: header H1 sẽ đổi thành "${GOAL_NAME_HEADER}".`);
+    }
     console.log('Thêm --yes để thực hiện.');
     return;
   }
 
-  await sheets.spreadsheets.values.batchClear({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: { ranges }
-  });
-  console.log(`\n✅ Đã clear ${ranges.length} dòng.`);
+  if (ranges.length > 0) {
+    await sheets.spreadsheets.values.batchClear({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: { ranges }
+    });
+  }
+
+  if (headerFix) {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${goals.title}'!H1`,
+      valueInputOption: 'RAW',
+      requestBody: { values: [[GOAL_NAME_HEADER]] }
+    });
+  }
+
+  console.log(
+    `\n✅ Đã clear ${ranges.length} dòng` +
+    (headerFix ? `, đổi header H1 thành "${GOAL_NAME_HEADER}".` : '.')
+  );
 })().catch(e => {
   console.error('\n❌ Lỗi:', e.message);
   process.exit(1);

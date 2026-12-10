@@ -16,6 +16,8 @@ const { summarizeTable } = require('./table-totals');
 const { summarizeRangeMany, weeklyExpenseTables } = require('./stats-scope');
 const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress, goalOverlapsMonth } = require('./goals');
 
+const GOAL_NAME_HEADER = 'Tên mục tiêu';
+
 /** Tạo tab MỤC TIÊU nếu chưa có (chỉ gọi khi admin lưu lần đầu) */
 async function ensureGoalsSheet(sheets) {
   const meta = await getSpreadsheetMeta(sheets);
@@ -60,6 +62,23 @@ async function saveGoal(sheets, input, email, gid) {
   await ensureGoalsSheet(sheets);
   const rows = await readAllValues(sheets, GOALS_SHEET, { fresh: true });
 
+  // Tab cũ có header H = "Ghi chú": đổi một lần khi lưu (dùng lại dữ liệu vừa đọc).
+  const header = rows[0] || [];
+  if (header.length > 0 && normalizeCell(header[7]) !== normalizeCell(GOAL_NAME_HEADER)) {
+    try {
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `'${GOALS_SHEET}'!H1`,
+        valueInputOption: 'RAW',
+        requestBody: { values: [[GOAL_NAME_HEADER]] }
+      });
+      invalidateValuesCache(GOALS_SHEET);
+    } catch (e) {
+      // Header cũ không được làm hỏng thao tác lưu mục tiêu.
+      console.warn('Không đổi được header mục tiêu:', e.message);
+    }
+  }
+
   // ID có tiền tố gid để mục tiêu của tab staging/production không lẫn nhau.
   const prefix = gid ? `${gid}:` : '';
   const id = String(input.id || '').trim() ||
@@ -95,7 +114,16 @@ async function saveGoal(sheets, input, email, gid) {
   } else {
     // Không dùng values.append: nếu tab có dòng trống giữa header và dữ liệu,
     // Google Sheets có thể ghi lệch sang cột I–R (lỗi đã gặp trên production).
-    const targetRow = Math.max(2, rows.length + 1);
+    // Tái dùng dòng trống đầu tiên (A–J) để tab không phình sau khi xoá mềm.
+    let targetRow = -1;
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      if (r.slice(0, 10).every(v => String(v == null ? '' : v).trim() === '')) {
+        targetRow = i + 1;
+        break;
+      }
+    }
+    if (targetRow < 0) targetRow = Math.max(2, rows.length + 1);
     await sheets.spreadsheets.values.update({
       spreadsheetId: SPREADSHEET_ID,
       range: `'${GOALS_SHEET}'!A${targetRow}:J${targetRow}`,
@@ -108,7 +136,7 @@ async function saveGoal(sheets, input, email, gid) {
   return id;
 }
 
-/** Xoá mềm: chỉ xoá giá trị B–J, giữ dòng và ID */
+/** Xoá mềm: clear A–J (kể cả ID), giữ dòng để có thể tái dùng; không xoá dòng */
 async function deleteGoal(sheets, id) {
   const meta = await getSpreadsheetMeta(sheets);
   const found = meta.find(m => normalizeCell(m.title) === normalizeCell(GOALS_SHEET));
@@ -126,7 +154,7 @@ async function deleteGoal(sheets, id) {
 
   await sheets.spreadsheets.values.batchClear({
     spreadsheetId: SPREADSHEET_ID,
-    requestBody: { ranges: [`'${GOALS_SHEET}'!B${rowIndex + 1}:J${rowIndex + 1}`] }
+    requestBody: { ranges: [`'${GOALS_SHEET}'!A${rowIndex + 1}:J${rowIndex + 1}`] }
   });
 
   invalidateValuesCache(GOALS_SHEET);

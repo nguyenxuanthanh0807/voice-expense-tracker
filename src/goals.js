@@ -15,7 +15,7 @@ const GOAL_LABELS = {
 };
 const GOAL_HEADERS = [
   'ID', 'Loại', 'Kỳ', 'Từ ngày', 'Đến ngày', 'Đích',
-  'Nhóm', 'Ghi chú', 'Cập nhật lúc', 'Người cập nhật'
+  'Nhóm', 'Tên mục tiêu', 'Cập nhật lúc', 'Người cập nhật'
 ];
 
 // Nhóm gợi ý → từ khoá để đối chiếu với cột "Nội dung" trong Sheet.
