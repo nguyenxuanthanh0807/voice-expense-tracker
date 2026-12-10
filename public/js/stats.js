@@ -351,9 +351,7 @@
       bar.className = 'goal-bar';
       const fill = document.createElement('div');
       fill.style.width = Math.min(100, Math.max(0, Number(g.percent) || 0)) + '%';
-      fill.className = g.status === 'over' ? 'over'
-        : g.status === 'warn' ? 'warn'
-          : g.status === 'info' ? 'info' : '';
+      fill.className = barClass(g);
       bar.appendChild(fill);
 
       const meta = document.createElement('div');
@@ -365,6 +363,34 @@
       item.appendChild(meta);
       box.appendChild(item);
     });
+
+    queueGoalPopups(list);
+  }
+
+  /** Mục tiêu đã đạt chưa (tối thiểu: đạt ≥ đích; tối đa: chưa vượt đích) */
+  function goalAchieved(g) {
+    const target = Number(g.target) || 0;
+    const actual = Number(g.actual) || 0;
+    if (!target) return false;
+    return g.mode === 'max' ? actual <= target : actual >= target;
+  }
+
+  /** Màu thanh: xanh = đạt/trong mức, cam = 80–99%, đỏ = chưa đạt/vượt */
+  function barClass(g) {
+    const pct = Number(g.percent) || 0;
+    const actual = Number(g.actual) || 0;
+    const target = Number(g.target) || 0;
+    if (g.mode === 'max') {
+      if (actual > target) return 'over';
+      return pct >= 80 ? 'warn' : 'done';
+    }
+    if (actual >= target) return 'done';
+    return pct >= 80 ? 'warn' : 'over';
+  }
+
+  function goalStateText(g) {
+    if (g.mode === 'max') return goalAchieved(g) ? 'Trong mức' : 'Vượt mức';
+    return goalAchieved(g) ? 'Đã đạt' : 'Chưa đạt';
   }
 
   /** daysLeft → "còn 3 tuần nữa" / "còn 5 ngày nữa" / "" (đã hết kỳ) */
@@ -383,10 +409,10 @@
     const actual = money(g.actual);
     const isIncome = g.type === 'tiet_kiem' || g.type === 'thu_nhap';
 
-    // Dòng 1: đã có / đã chi so với mục tiêu
-    const head = isIncome
+    // Dòng 1: đã có / đã chi so với mục tiêu + trạng thái
+    const head = (isIncome
       ? `Đã có ${actual} / ${target} (${pct}%)`
-      : `Đã chi ${actual} / ${target} (${pct}%)`;
+      : `Đã chi ${actual} / ${target} (${pct}%)`) + ` · ${goalStateText(g)}`;
 
     // Dòng 2: còn thiếu / còn lại + thời gian còn lại
     let tail;
@@ -469,7 +495,8 @@
 
   function unlockBodyScroll() {
     const stillOpen = (el('goalModal') && el('goalModal').classList.contains('show')) ||
-      (el('goalConfirm') && el('goalConfirm').classList.contains('show'));
+      (el('goalConfirm') && el('goalConfirm').classList.contains('show')) ||
+      (el('goalCelebrate') && el('goalCelebrate').classList.contains('show'));
     if (stillOpen) return;
     document.body.classList.remove('modal-open');
     document.body.style.top = '';
@@ -743,6 +770,100 @@
     toastTimer = setTimeout(() => box.classList.remove('show'), 2200);
   }
 
+  // ---------- Popup chúc mừng / cảnh báo mỗi chu kỳ ----------
+  const POPUP_PREFIX = 'vet-goal-popup';
+  const popupSeenMemory = new Set();
+  const popupQueue = [];
+  let popupShowing = false;
+
+  function popupKey(g, kind) {
+    return `${POPUP_PREFIX}:${g.id}:${g.fromText}:${g.toText}:${kind}`;
+  }
+
+  function popupSeen(key) {
+    try { return localStorage.getItem(key) === '1'; } catch (e) { return popupSeenMemory.has(key); }
+  }
+
+  function markPopupSeen(key) {
+    try { localStorage.setItem(key, '1'); } catch (e) { popupSeenMemory.add(key); }
+  }
+
+  /** Popup cần hiện cho mục tiêu này (hoặc null) */
+  function popupFor(g) {
+    const target = Number(g.target) || 0;
+    const actual = Number(g.actual) || 0;
+    const pct = Number(g.percent) || 0;
+    const ended = g.daysLeft != null && Number(g.daysLeft) < 0;
+    const title = g.title || 'Mục tiêu';
+
+    if (g.mode === 'max') {
+      if (actual > target) {
+        return {
+          kind: 'over',
+          title: '⚠️ Vượt mục tiêu',
+          text: `Mục tiêu "${title}" đã vượt: ${money(actual)} / ${money(target)} (${pct}%).`
+        };
+      }
+      if (ended) {
+        return {
+          kind: 'done',
+          title: '🎉 Đã giữ trong mức',
+          text: `Hết kỳ "${title}": đã chi ${money(actual)} / ${money(target)} (${pct}%).`
+        };
+      }
+      return null;
+    }
+
+    if (actual >= target) {
+      return {
+        kind: 'done',
+        title: '🎉 Chúc mừng, đã đạt mục tiêu',
+        text: `"${title}": đã có ${money(actual)} / ${money(target)} (${pct}%).`
+      };
+    }
+    if (ended) {
+      return {
+        kind: 'warn',
+        title: '⚠️ Hết kỳ, chưa đạt mục tiêu',
+        text: `"${title}": đã có ${money(actual)} / ${money(target)} — còn thiếu ${money(Math.abs(Number(g.remaining) || 0))}.`
+      };
+    }
+    return null;
+  }
+
+  function queueGoalPopups(list) {
+    (list || []).forEach(g => {
+      const p = popupFor(g);
+      if (!p) return;
+      const key = popupKey(g, p.kind);
+      if (popupSeen(key)) return;
+      popupQueue.push({ p, key });
+    });
+    showNextGoalPopup();
+  }
+
+  function showNextGoalPopup() {
+    if (popupShowing) return;
+    const item = popupQueue.shift();
+    if (!item) return;
+    const box = el('goalCelebrate');
+    if (!box) return;
+    popupShowing = true;
+    markPopupSeen(item.key);
+    el('goalCelebrateTitle').textContent = item.p.title;
+    el('goalCelebrateText').textContent = item.p.text;
+    box.classList.add('show');
+    lockBodyScroll();
+  }
+
+  function closeGoalCelebrate() {
+    const box = el('goalCelebrate');
+    if (box) box.classList.remove('show');
+    popupShowing = false;
+    unlockBodyScroll();
+    setTimeout(showNextGoalPopup, 150);
+  }
+
   function deleteGoal(id) {
     if (!id) return;
     const goal = state.goals.find(g => g.id === id);
@@ -942,6 +1063,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (el('goalConfirm').classList.contains('show')) closeGoalConfirm();
+      else if (el('goalCelebrate').classList.contains('show')) closeGoalCelebrate();
       else if (el('goalModal').classList.contains('show')) closeGoalForm();
     });
   }
@@ -951,6 +1073,7 @@
   window.closeGoalForm = closeGoalForm;
   window.closeGoalConfirm = closeGoalConfirm;
   window.runGoalConfirm = runGoalConfirm;
+  window.closeGoalCelebrate = closeGoalCelebrate;
   window.onGoalTypeChange = onGoalTypeChange;
   window.onGoalCategoryChange = onGoalCategoryChange;
   window.onGoalPeriodChange = onGoalPeriodChange;

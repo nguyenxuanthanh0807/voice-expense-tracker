@@ -32,6 +32,39 @@
     }
     .nav-btn:hover { background: rgba(255,255,255,.3); }
 
+    /* Menu ☰ cho điện thoại */
+    .menu-btn {
+      display: none; background: rgba(255,255,255,.16); color: #fff;
+      border: 1px solid rgba(255,255,255,.45); border-radius: 8px;
+      font-size: 18px; line-height: 1; padding: 6px 10px; cursor: pointer;
+    }
+    .menu-btn:hover { background: rgba(255,255,255,.3); }
+    .nav-menu { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    @media (max-width: 640px) {
+      .header { position: relative; }
+      .menu-btn { display: inline-flex; }
+      .nav-menu {
+        display: none; position: absolute; top: 100%; left: 12px; right: 12px;
+        background: #fff; border-radius: 12px; padding: 10px; gap: 8px;
+        flex-direction: column; align-items: stretch; z-index: 45;
+        box-shadow: 0 14px 34px rgba(20, 30, 60, .22);
+      }
+      .nav-menu.open { display: flex; }
+      .nav-menu .nav-btn {
+        color: #4c5bd4; background: #f3f5ff; border-color: #dfe3ff;
+        text-align: left; font-size: 13px; padding: 10px 12px;
+      }
+      .nav-menu .nav-btn:hover { background: #eceeff; }
+      .nav-menu .user-chip {
+        color: #2a2f3c; justify-content: flex-start; flex-wrap: wrap;
+        border-top: 1px solid #eef1f6; padding-top: 8px;
+      }
+      .nav-menu .user-name { color: #5b6478; max-width: 100%; }
+      .nav-menu .avatar { border-color: #dfe3ff; }
+      .nav-menu .avatar-text { background: #eef1f6; color: #4c5bd4; }
+      .nav-menu .logout-btn { color: #c0392b; background: #fff; border-color: #f3c9c5; }
+    }
+
     .user-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
     .avatar {
       width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
@@ -61,7 +94,9 @@
       margin-bottom: 6px; text-transform: uppercase; letter-spacing: .3px;
     }
     .tab-select, .month-input {
-      width: 100%; padding: 11px; border-radius: 10px;
+      box-sizing: border-box; display: block;
+      width: 100%; max-width: 100%; min-width: 0;
+      height: 44px; padding: 0 12px; border-radius: 10px;
       border: 2px solid #e2e6ef; font-size: 14px; margin-bottom: 14px;
       background: #fafbff; color: #333;
     }
@@ -112,12 +147,12 @@
       overflow: hidden; margin: 8px 0 6px;
     }
     .goal-bar > div {
-      height: 100%; width: 0; background: #22a04a;
+      height: 100%; width: 0; background: #e3342f;
       border-radius: 999px; transition: width .3s;
     }
+    .goal-bar > div.done { background: #22a04a; }
     .goal-bar > div.warn { background: #f0a500; }
     .goal-bar > div.over { background: #e3342f; }
-    .goal-bar > div.info { background: #667eea; }
     .goal-meta { font-size: 13px; color: #5b6478; line-height: 1.45; white-space: pre-line; }
 
     .goal-form { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e7ebf3; }
@@ -252,18 +287,22 @@
   <div class="header">
     <h1>📊 Thống kê chi tiêu</h1>
     <div class="header-actions">
-      <a class="nav-btn" href="/dashboard">🎤 Ghi chi tiêu</a>
-      <% if (user) { %>
-        <div class="user-chip">
-          <% if (user.picture) { %>
-            <img class="avatar" src="<%= user.picture %>" alt="">
-          <% } else { %>
-            <span class="avatar avatar-text"><%= String(user.name || user.email || '?').slice(0, 1).toUpperCase() %></span>
-          <% } %>
-          <span class="user-name" title="<%= user.email %>"><%= user.name || user.email %></span>
-          <button class="logout-btn" onclick="logout()">Đăng xuất</button>
-        </div>
-      <% } %>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Mở menu"
+              aria-expanded="false" aria-controls="navMenu" onclick="toggleNavMenu(event)">☰</button>
+      <div class="nav-menu" id="navMenu">
+        <a class="nav-btn" href="/dashboard">🎤 Ghi chi tiêu</a>
+        <% if (user) { %>
+          <div class="user-chip">
+            <% if (user.picture) { %>
+              <img class="avatar" src="<%= user.picture %>" alt="">
+            <% } else { %>
+              <span class="avatar avatar-text"><%= String(user.name || user.email || '?').slice(0, 1).toUpperCase() %></span>
+            <% } %>
+            <span class="user-name" title="<%= user.email %>"><%= user.name || user.email %></span>
+            <button class="logout-btn" onclick="logout()">Đăng xuất</button>
+          </div>
+        <% } %>
+      </div>
     </div>
   </div>
 
@@ -383,6 +422,19 @@
         </div>
       </div>
 
+      <div class="modal-backdrop" id="goalCelebrate" onclick="if (event.target === this) closeGoalCelebrate()">
+        <div class="modal confirm-box" role="dialog" aria-modal="true" aria-labelledby="goalCelebrateTitle">
+          <div class="modal-head">
+            <h3 class="modal-title" id="goalCelebrateTitle">Mục tiêu</h3>
+            <button class="modal-close" type="button" onclick="closeGoalCelebrate()" aria-label="Đóng">✕</button>
+          </div>
+          <p class="confirm-text" id="goalCelebrateText"></p>
+          <div class="goal-actions-row">
+            <button class="goal-save" type="button" onclick="closeGoalCelebrate()">Đóng</button>
+          </div>
+        </div>
+      </div>
+
       <div class="toast-stats" id="statsToast" role="status" aria-live="polite"></div>
     </div>
 
@@ -434,7 +486,8 @@
       location.href = '/';
     }
   </script>
+  <script src="/js/nav.js?v=1"></script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=32"></script>
+  <script src="/js/stats.js?v=33"></script>
 </body>
 </html>

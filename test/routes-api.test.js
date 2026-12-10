@@ -447,6 +447,10 @@ test('GET /dashboard — có checkbox "Ai Chi" và dòng TỔNG dưới lịch s
   assert.match(r.text, /Tích = Anh trả/);
   // Cột "Ai Chi" được đưa lên ngay sau NGÀY để bấm được trên điện thoại
   assert.match(r.text, /<th>NGÀY<\/th>\s*<th>Ai Chi<\/th>/);
+  // Menu ☰ cho điện thoại
+  assert.match(r.text, /id="menuBtn"/);
+  assert.match(r.text, /id="navMenu"/);
+  assert.match(r.text, /\/js\/nav\.js\?v=1/);
 });
 
 test('GET /dashboard — có select chọn bảng tuần cho lịch sử', async () => {
@@ -728,14 +732,17 @@ test('POST /api/goals — chấp nhận kỳ vượt tháng, hiện ở cả 2 t
   assert.strictEqual(g.target, 5000000);
 });
 
-test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, nạp stats.js v32', async () => {
+test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v33', async () => {
   const r = await page('/stats');
   assert.strictEqual(r.status, 200);
   assert.match(r.text, /id="goalModal"/);
   assert.match(r.text, /id="goalConfirm"/);
+  assert.match(r.text, /id="goalCelebrate"/);
   assert.match(r.text, /id="goalFormError"/);
   assert.match(r.text, /id="statsToast"/);
-  assert.match(r.text, /\/js\/stats\.js\?v=32/);
+  assert.match(r.text, /id="menuBtn"/);
+  assert.match(r.text, /\/js\/nav\.js\?v=1/);
+  assert.match(r.text, /\/js\/stats\.js\?v=33/);
 });
 
 test('POST /api/goals — sửa mục tiêu theo id', async () => {
