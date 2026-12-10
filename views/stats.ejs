@@ -97,8 +97,21 @@
       box-sizing: border-box; display: block;
       width: 100%; max-width: 100%; min-width: 0;
       height: 44px; padding: 0 12px; border-radius: 10px;
-      border: 2px solid #e2e6ef; font-size: 14px; margin-bottom: 14px;
-      background: #fafbff; color: #333;
+      border: 2px solid #e2e6ef; font-family: inherit;
+      font-size: 14px; line-height: normal; margin-bottom: 14px;
+      background: #fafbff; color: #333; text-align: left;
+    }
+    /* iOS/Safari: ô ngày & tháng là control native → tự cao/rộng hơn.
+       Trên mobile tắt giao diện native để chúng bằng đúng các ô còn lại. */
+    @media (max-width: 640px) {
+      input.month-input,
+      input.tab-select[type="date"] {
+        -webkit-appearance: none;
+        appearance: none;
+        height: 44px;
+        padding: 0 12px;
+        text-align: left;
+      }
     }
     .tab-select:focus, .month-input:focus { outline: none; border-color: #667eea; }
 
