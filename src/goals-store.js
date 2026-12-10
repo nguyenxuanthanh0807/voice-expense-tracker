@@ -14,7 +14,7 @@ const { getNowVN, getTodayVN } = require('./time');
 const { incomeColumn } = require('./stats');
 const { summarizeTable } = require('./table-totals');
 const { summarizeRangeMany, weeklyExpenseTables } = require('./stats-scope');
-const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress, goalOverlapsMonth } = require('./goals');
+const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress, goalOverlapsMonth, shiftMonthParts, monthOf } = require('./goals');
 
 const GOAL_NAME_HEADER = 'Tên mục tiêu';
 
@@ -40,12 +40,12 @@ async function ensureGoalsSheet(sheets) {
 }
 
 /** Đọc tất cả mục tiêu (đã lọc dòng trống/không hợp lệ) */
-async function readGoals(sheets) {
+async function readGoals(sheets, opts = {}) {
   const meta = await getSpreadsheetMeta(sheets);
   const found = meta.find(m => normalizeCell(m.title) === normalizeCell(GOALS_SHEET));
   if (!found) return [];
 
-  const rows = await readAllValues(sheets, GOALS_SHEET);
+  const rows = await readAllValues(sheets, GOALS_SHEET, opts);
   const out = [];
   for (let i = 1; i < rows.length; i++) {
     const goal = parseGoalRow(rows[i]);
@@ -161,6 +161,70 @@ async function deleteGoal(sheets, id) {
   return true;
 }
 
+/** "YYYY-MM" → số tháng tuyệt đối (để tính chênh lệch) */
+function monthIndex(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || '').trim());
+  return m ? Number(m[1]) * 12 + (Number(m[2]) - 1) : null;
+}
+
+/** Khoá so trùng: loại + kỳ + số tiền + nhóm + tên */
+function goalCopyKey(g) {
+  return [
+    g.type,
+    formatDate(g.from),
+    formatDate(g.to),
+    String(Number(g.amount) || 0),
+    normalizeCell(g.category),
+    normalizeCell(g.note)
+  ].join('|');
+}
+
+/**
+ * Copy mục tiêu từ tháng `fromMonth` sang `month`.
+ * - Giữ loại, số tiền, nhóm, tên.
+ * - Dời kỳ theo số tháng chênh lệch, kẹp ngày theo cuối tháng.
+ * - Bỏ qua mục tiêu đã có kỳ/số tiền/tên y hệt.
+ */
+async function copyGoalsFromMonth(sheets, { month, fromMonth, email, gid }) {
+  const prefix = gid ? `${gid}:` : '';
+  const all = await readGoals(sheets, { fresh: true });
+  const inScope = g => !prefix || g.id.startsWith(prefix);
+  const source = all.filter(g => inScope(g) && goalOverlapsMonth(g, fromMonth));
+  if (source.length === 0) return { copied: 0, skipped: 0 };
+
+  const target = all.filter(g => inScope(g) && goalOverlapsMonth(g, month));
+  const seen = new Set(target.map(goalCopyKey));
+  const targetIdx = monthIndex(month);
+  let copied = 0;
+  let skipped = 0;
+
+  for (const g of source) {
+    const baseIdx = monthIndex(g.month) != null ? monthIndex(g.month) : monthIndex(fromMonth);
+    const delta = targetIdx != null && baseIdx != null ? targetIdx - baseIdx : 0;
+    const from = shiftMonthParts(g.from, delta);
+    const to = shiftMonthParts(g.to, delta);
+    if (!from || !to) { skipped++; continue; }
+
+    const copy = { ...g, from, to, month: monthOf(from) };
+    const key = goalCopyKey(copy);
+    if (seen.has(key)) { skipped++; continue; }
+
+    await saveGoal(sheets, {
+      type: g.type,
+      month: copy.month,
+      from,
+      to,
+      amount: g.amount,
+      category: g.category,
+      note: g.note
+    }, email, gid);
+    seen.add(key);
+    copied++;
+  }
+
+  return { copied, skipped };
+}
+
 /**
  * Tổng thu nhập của CẢ bảng (cột "Thu nhập (thực tế)").
  * Không lọc theo ngày: bảng thu nhập nằm trong tab tháng, các dòng có thể
@@ -216,4 +280,4 @@ async function goalsForMonth(sheets, rows, tables, month, gid) {
   });
 }
 
-module.exports = { ensureGoalsSheet, readGoals, saveGoal, deleteGoal, goalsForMonth };
+module.exports = { ensureGoalsSheet, readGoals, saveGoal, deleteGoal, copyGoalsFromMonth, goalsForMonth };

@@ -142,6 +142,12 @@
       cursor: pointer;
     }
     .goal-add:hover { background: #eceeff; }
+    .goal-copy {
+      margin-top: 10px; border: 1px solid #e2e6ef; background: #fff; color: #4b5563;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .goal-copy:hover { background: #f6f7fb; }
 
     .goal-item { padding: 12px 0; border-bottom: 1px dashed #e7ebf3; }
     .goal-item:last-child { border-bottom: none; }
@@ -350,6 +356,9 @@
       <div id="goalList"></div>
       <p class="empty" id="goalEmpty">Chưa có mục tiêu cho tháng này.</p>
       <p class="goal-hint">Mục tiêu tháng tính trên tất cả các tuần trong tháng.</p>
+      <button class="goal-copy" id="goalCopyBtn" type="button" onclick="copyGoalsFromPrevMonth()" hidden>
+        Copy mục tiêu tháng trước
+      </button>
 
       <div class="modal-backdrop" id="goalModal" onclick="if (event.target === this) closeGoalForm()">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
@@ -501,6 +510,6 @@
   </script>
   <script src="/js/nav.js?v=1"></script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=33"></script>
+  <script src="/js/stats.js?v=34"></script>
 </body>
 </html>

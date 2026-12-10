@@ -16,6 +16,14 @@ mục tiêu ngay trong app. Mặc định **chỉ owner/admin** được sửa; 
 - Mỗi mục tiêu chọn **cả tháng** hoặc **khoảng ngày A–B** trong tháng.
 - Tháng chưa có mục tiêu → hiện “Chưa có mục tiêu cho tháng này.”
 
+## Copy mục tiêu tháng trước
+
+- Nút **“Copy mục tiêu tháng trước”** nằm dưới danh sách mục tiêu.
+- Copy loại, số tiền, nhóm, tên; dời kỳ sang tháng đang xem
+  (ngày được kẹp theo cuối tháng, vd 31/1 → 28/2).
+- Mục tiêu đã có **y hệt** (loại + kỳ + số tiền + nhóm + tên) sẽ được bỏ qua.
+- Chỉ owner/admin thấy nút này.
+
 ## Lưu ở đâu?
 
 Tab `MỤC TIÊU` (app tự tạo lần đầu lưu):

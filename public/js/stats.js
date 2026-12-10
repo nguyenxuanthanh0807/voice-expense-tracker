@@ -290,6 +290,7 @@
     box.innerHTML = '';
     el('goalEmpty').hidden = !!(list && list.length);
     el('goalAddBtn').hidden = !state.canEditGoals;
+    el('goalCopyBtn').hidden = !state.canEditGoals;
     if (!list || list.length === 0) return;
 
     // Nếu nhiều mục tiêu trùng tên, đánh số để phân biệt
@@ -714,6 +715,61 @@
     await postGoalSave(payload);
   }
 
+  /** "2026-12" + delta → "2026-11" (tháng trước) */
+  function shiftMonthKey(month, delta) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+    if (!m) return '';
+    const total = Number(m[1]) * 12 + (Number(m[2]) - 1) + delta;
+    const y = Math.floor(total / 12);
+    const mo = ((total % 12) + 12) % 12 + 1;
+    return `${y}-${String(mo).padStart(2, '0')}`;
+  }
+
+  function monthLabel(month) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+    return m ? `${m[2]}/${m[1]}` : String(month || '');
+  }
+
+  /** Copy mục tiêu từ tháng trước sang tháng đang xem (bỏ qua mục tiêu trùng) */
+  function copyGoalsFromPrevMonth() {
+    if (!state.canEditGoals) return;
+    const month = state.goalMonth || el('monthInput').value || '';
+    if (!month) {
+      setStatus('Đang tải dữ liệu, thử lại sau 1 giây.', true);
+      return;
+    }
+    const fromMonth = shiftMonthKey(month, -1);
+    if (!fromMonth) return;
+
+    openGoalConfirm({
+      title: 'Copy mục tiêu tháng trước',
+      text: `Copy mục tiêu từ tháng ${monthLabel(fromMonth)} sang ${monthLabel(month)}?\n` +
+        'Mục tiêu đã có y hệt sẽ được bỏ qua.',
+      okText: 'Copy',
+      onOk: async () => {
+        try {
+          const data = await postJson('/api/goals', {
+            action: 'copy',
+            sheetId: el('sheetSelect').value,
+            month,
+            fromMonth
+          });
+          await loadStats();
+          if (data.copied > 0) {
+            showStatsToast(`✅ Đã copy ${data.copied} mục tiêu` +
+              (data.skipped ? `, bỏ qua ${data.skipped}` : ''));
+          } else if (data.skipped > 0) {
+            showStatsToast('Mục tiêu đã có đủ, không cần copy');
+          } else {
+            showStatsToast('Tháng trước không có mục tiêu');
+          }
+        } catch (err) {
+          setStatus(err.message || 'Không copy được mục tiêu.', true);
+        }
+      }
+    });
+  }
+
   async function postGoalSave(payload) {
     const btn = el('goalSaveBtn');
     btn.disabled = true;
@@ -1079,6 +1135,7 @@
   window.onGoalPeriodChange = onGoalPeriodChange;
   window.setGoalAmount = setGoalAmount;
   window.saveGoal = saveGoal;
+  window.copyGoalsFromPrevMonth = copyGoalsFromPrevMonth;
 
   init();
 })();

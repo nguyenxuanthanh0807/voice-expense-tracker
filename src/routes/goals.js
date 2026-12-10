@@ -9,7 +9,8 @@ const { SHEET_GID } = require('../config');
 const { requireLogin, canEditGoals } = require('../auth');
 const { getSheetsClient } = require('../sheets-client');
 const { validateGoalInput } = require('../goals');
-const { saveGoal, deleteGoal } = require('../goals-store');
+const { saveGoal, deleteGoal, copyGoalsFromMonth } = require('../goals-store');
+const { isValidMonth, shiftMonth } = require('../stats');
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
 const { createLimiter, rateLimit } = require('../rate-limit');
@@ -47,6 +48,28 @@ module.exports = function register(app) {
 
           await appendLog({ user: req.user, action: 'xoá mục tiêu', detail: id });
           return res.json({ success: true });
+        }
+
+        if (action === 'copy') {
+          const month = String(body.month || '').trim();
+          const fromMonth = String(body.fromMonth || '').trim() || shiftMonth(month, -1);
+          if (!isValidMonth(month) || !isValidMonth(fromMonth)) {
+            return res.status(400).json({ error: 'Tháng không hợp lệ (cần dạng YYYY-MM).' });
+          }
+
+          const gid = Number(body.sheetId) > 0 ? Number(body.sheetId) : SHEET_GID;
+          const result = await withLock('goals', () => copyGoalsFromMonth(sheets, {
+            month, fromMonth, email, gid
+          }));
+
+          if (result.copied > 0) {
+            await appendLog({
+              user: req.user,
+              action: 'copy mục tiêu',
+              detail: `${fromMonth} -> ${month}: ${result.copied}`
+            });
+          }
+          return res.json({ success: true, ...result });
         }
 
         if (action !== 'save') {
