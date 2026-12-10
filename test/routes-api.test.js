@@ -713,6 +713,13 @@ test('POST /api/goals — chấp nhận kỳ vượt tháng, hiện ở cả 2 t
   assert.strictEqual(g.target, 5000000);
 });
 
+test('GET /stats — có ô báo lỗi dưới form mục tiêu, nạp stats.js v30', async () => {
+  const r = await page('/stats');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.text, /id="goalFormError"/);
+  assert.match(r.text, /\/js\/stats\.js\?v=30/);
+});
+
 test('POST /api/goals — sửa mục tiêu theo id', async () => {
   const first = await api('POST', '/api/goals', goal());
   const id = first.json.id;
