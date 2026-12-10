@@ -732,7 +732,7 @@ test('POST /api/goals — chấp nhận kỳ vượt tháng, hiện ở cả 2 t
   assert.strictEqual(g.target, 5000000);
 });
 
-test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v33', async () => {
+test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v34', async () => {
   const r = await page('/stats');
   assert.strictEqual(r.status, 200);
   assert.match(r.text, /id="goalModal"/);
@@ -740,9 +740,10 @@ test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc 
   assert.match(r.text, /id="goalCelebrate"/);
   assert.match(r.text, /id="goalFormError"/);
   assert.match(r.text, /id="statsToast"/);
+  assert.match(r.text, /id="goalCopyBtn"/);
   assert.match(r.text, /id="menuBtn"/);
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
-  assert.match(r.text, /\/js\/stats\.js\?v=33/);
+  assert.match(r.text, /\/js\/stats\.js\?v=34/);
 });
 
 test('POST /api/goals — sửa mục tiêu theo id', async () => {
@@ -766,6 +767,48 @@ test('POST /api/goals — xoá mục tiêu (xoá mềm)', async () => {
 
   const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
   assert.deepStrictEqual(s.json.goals, []);
+});
+
+test('POST /api/goals — copy mục tiêu từ tháng trước, bỏ qua trùng', async () => {
+  const nov = await api('POST', '/api/goals', goal({
+    month: '2026-11', from: '01/11/2026', to: '30/11/2026'
+  }));
+  assert.strictEqual(nov.status, 200);
+
+  const copy = await api('POST', '/api/goals', {
+    action: 'copy',
+    sheetId: fixtures.TEST_GID,
+    month: '2026-12',
+    fromMonth: '2026-11'
+  });
+  assert.strictEqual(copy.status, 200);
+  assert.strictEqual(copy.json.copied, 1);
+  assert.strictEqual(copy.json.skipped, 0);
+
+  const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(s.status, 200);
+  assert.strictEqual(s.json.goals.length, 1);
+  assert.strictEqual(s.json.goals[0].fromText, '1/12/2026');
+  assert.strictEqual(s.json.goals[0].toText, '30/12/2026');
+
+  const again = await api('POST', '/api/goals', {
+    action: 'copy',
+    sheetId: fixtures.TEST_GID,
+    month: '2026-12',
+    fromMonth: '2026-11'
+  });
+  assert.strictEqual(again.status, 200);
+  assert.strictEqual(again.json.copied, 0);
+  assert.strictEqual(again.json.skipped, 1);
+});
+
+test('POST /api/goals — copy tháng không hợp lệ thì 400', async () => {
+  const r = await api('POST', '/api/goals', {
+    action: 'copy',
+    sheetId: fixtures.TEST_GID,
+    month: '2026-13'
+  });
+  assert.strictEqual(r.status, 400);
 });
 
 test('POST /api/goals — mục tiêu theo nhóm khớp nội dung', async () => {

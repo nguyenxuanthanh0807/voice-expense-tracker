@@ -107,6 +107,14 @@ function monthOf(p) {
   return isValidParts(p) ? `${p.y}-${pad2(p.m)}` : '';
 }
 
+/** Cộng `delta` tháng, giữ ngày và kẹp theo cuối tháng. */
+function shiftMonthParts(p, delta) {
+  if (!isValidParts(p) || !Number.isInteger(delta)) return null;
+  const total = p.y * 12 + p.m - 1 + delta;
+  const y = Math.floor(total / 12), m = ((total % 12) + 12) % 12 + 1;
+  return { d: Math.min(p.d, new Date(Date.UTC(y, m, 0)).getUTCDate()), m, y };
+}
+
 /** Mục tiêu có kỳ giao với tháng "YYYY-MM" không (để hiện ở mọi tháng trong kỳ) */
 function goalOverlapsMonth(goal, month) {
   const bounds = monthBounds(month);
@@ -333,12 +341,9 @@ function goalProgress(goal, data) {
 function goalProgressList(goals, data) {
   return (goals || []).map(g => goalProgress(g, data));
 }
-
 module.exports = {
-  GOAL_TYPES, GOAL_LABELS, GOAL_HEADERS, CATEGORY_GROUPS,
-  MAX_GOAL_MONTHS, MAX_GOAL_DAYS,
-  foldVN, monthBounds, formatDate, parseGoalDate,
-  isValidParts, monthOf, goalOverlapsMonth,
+  GOAL_TYPES, GOAL_LABELS, GOAL_HEADERS, CATEGORY_GROUPS, MAX_GOAL_MONTHS, MAX_GOAL_DAYS,
+  foldVN, monthBounds, formatDate, parseGoalDate, isValidParts, monthOf, shiftMonthParts, goalOverlapsMonth,
   parseGoalRow, validateGoalInput, categoryKeywords, categoryTotal,
   goalTypeLabel, goalTitle, goalProgress, goalProgressList
 };

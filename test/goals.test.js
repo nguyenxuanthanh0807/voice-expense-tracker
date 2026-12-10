@@ -9,7 +9,7 @@ require('../test-support/env');
 const {
   GOAL_TYPES, monthBounds, validateGoalInput, parseGoalRow,
   goalOverlapsMonth, categoryTotal, goalTypeLabel, goalTitle,
-  goalProgress, goalProgressList
+  goalProgress, goalProgressList, shiftMonthParts
 } = require('../src/goals');
 
 test('monthBounds — đầu/cuối tháng', () => {
@@ -20,6 +20,22 @@ test('monthBounds — đầu/cuối tháng', () => {
   assert.deepStrictEqual(monthBounds('2026-02').to, { d: 28, m: 2, y: 2026 });
   assert.strictEqual(monthBounds('12/2026'), null);
   assert.strictEqual(monthBounds(''), null);
+});
+
+test('shiftMonthParts — giữ ngày, kẹp theo cuối tháng', () => {
+  assert.deepStrictEqual(
+    shiftMonthParts({ d: 31, m: 1, y: 2026 }, 1),
+    { d: 28, m: 2, y: 2026 }
+  );
+  assert.deepStrictEqual(
+    shiftMonthParts({ d: 15, m: 12, y: 2026 }, 1),
+    { d: 15, m: 1, y: 2027 }
+  );
+  assert.deepStrictEqual(
+    shiftMonthParts({ d: 31, m: 12, y: 2026 }, -11),
+    { d: 31, m: 1, y: 2026 }
+  );
+  assert.strictEqual(shiftMonthParts({ d: 0, m: 1, y: 2026 }, 1), null);
 });
 
 test('validateGoalInput — hợp lệ, mặc định cả tháng', () => {
