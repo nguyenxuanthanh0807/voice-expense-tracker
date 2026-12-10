@@ -7,9 +7,9 @@ mục tiêu ngay trong app — **chưa khóa quyền** để dễ test.
 
 | Loại | Câu hỏi | Cách tính |
 |---|---|---|
-| `tiet_kiem` | Tháng này để dành bao nhiêu? | Thu nhập − Chi tiêu |
+| `tiet_kiem` | Tháng này để dành bao nhiêu? | Tổng thu nhập (cả bảng, không trừ chi) |
 | `chi_tieu` | Tháng này chi tối đa bao nhiêu? | Chi tiêu |
-| `thu_nhap` | Tháng này kiếm bao nhiêu? | Thu nhập |
+| `thu_nhap` | Tháng này kiếm bao nhiêu? | Tổng thu nhập (cả bảng) |
 | `nhom` | Nhóm này chi tối đa bao nhiêu? | Chi tiêu khớp nhóm |
 
 - Mỗi tháng có thể có **nhiều mục tiêu**.
@@ -39,13 +39,17 @@ Cách khớp: bỏ dấu, so khớp **theo từ** với cột `Nội dung` (trá
 
 ## Thu nhập
 
-Mục tiêu `tiet_kiem` và `thu_nhap` cần bảng thu nhập trong tab
-(`TỔNG THU CHẠY SHIP`). Nếu tab chưa có bảng thu nhập, app ghi chú
-“chưa có dữ liệu thu nhập”.
+Mục tiêu `tiet_kiem` và `thu_nhap` lấy **tổng cả bảng thu nhập** trong tab
+(`TỔNG THU CHẠY SHIP`, cột `Thu nhập (thực tế)`) — **không lọc theo ngày**,
+vì bảng nằm trong tab tháng và có thể có dòng ghi ngày của tuần trước
+(vd `21-22/11` vẫn là thu của kỳ này).
 
-Nếu **chi > thu**, mục tiêu tiết kiệm sẽ **âm**: app hiển thị
-“Tháng này đang âm … (thu … − chi …)” và số tiền cần thêm để đạt mục tiêu.
-Thanh tiến độ đứng ở 0 vì chưa để dành được đồng nào.
+- `tiet_kiem` **không trừ chi tiêu** — chỉ so tổng thu với mục tiêu.
+- Hiển thị 2 dòng: `Đã có X / Y (Z%)` và
+  `Còn thiếu N · còn M tuần/ngày nữa (đến dd/mm/yyyy)`.
+- `daysLeft` tính theo giờ VN từ ngày kết thúc của mục tiêu; đã qua ngày
+  kết thúc thì không hiện thời gian.
+- Nếu tab chưa có bảng thu nhập, app ghi chú “chưa có dữ liệu thu nhập”.
 
 ## Phân quyền
 

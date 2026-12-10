@@ -100,29 +100,53 @@ test('goalTitle — tên khách đặt hiện làm tiêu đề, loại hiện ri
   assert.strictEqual(goalTypeLabel(group), 'Chi tối đa: ăn uống');
 });
 
-test('goalProgress — tiết kiệm', () => {
+test('goalProgress — tiết kiệm tính trên tổng thu, KHÔNG trừ chi', () => {
   const g = goalProgress({
     id: 'g', type: 'tiet_kiem', amount: 1000000,
     from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
-  }, { income: 3000000, expense: 2400000, notes: [], hasIncome: true });
-  assert.strictEqual(g.actual, 600000);
-  assert.strictEqual(g.remaining, 400000);
+  }, {
+    income: 3000000, expense: 2400000, notes: [], hasIncome: true,
+    today: '20/12/2026'
+  });
+  assert.strictEqual(g.actual, 3000000);          // = thu, không phải thu − chi
+  assert.strictEqual(g.remaining, -2000000);
   assert.strictEqual(g.income, 3000000);
-  assert.strictEqual(g.expense, 2400000);
+  assert.strictEqual(g.expense, 2400000);         // vẫn trả về để tham khảo
   assert.strictEqual(g.mode, 'min');
-  assert.strictEqual(g.status, 'info');
+  assert.strictEqual(g.status, 'good');
+  assert.strictEqual(g.daysLeft, 11);
 });
 
-test('goalProgress — tiết kiệm đang âm', () => {
+test('goalProgress — tiết kiệm chưa đạt: còn thiếu + số ngày còn lại', () => {
   const g = goalProgress({
     id: 'g', type: 'tiet_kiem', amount: 1000000,
     from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
-  }, { income: 415000, expense: 852000, notes: [], hasIncome: true });
-  assert.strictEqual(g.actual, -437000);
+  }, {
+    income: 415000, expense: 852000, notes: [], hasIncome: true,
+    today: '24/12/2026'
+  });
+  assert.strictEqual(g.actual, 415000);
   assert.strictEqual(g.income, 415000);
   assert.strictEqual(g.expense, 852000);
-  assert.strictEqual(g.remaining, 1437000);
-  assert.strictEqual(g.status, 'over');
+  assert.strictEqual(g.remaining, 585000);
+  assert.strictEqual(g.status, 'info');
+  assert.strictEqual(g.daysLeft, 7);
+});
+
+test('goalProgress — daysLeft âm khi đã qua ngày kết thúc', () => {
+  const g = goalProgress({
+    id: 'g', type: 'thu_nhap', amount: 1000000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, { income: 0, expense: 0, notes: [], hasIncome: true, today: '1/1/2027' });
+  assert.strictEqual(g.daysLeft, -1);
+});
+
+test('goalProgress — không truyền today thì daysLeft = null', () => {
+  const g = goalProgress({
+    id: 'g', type: 'tiet_kiem', amount: 1000,
+    from: { d: 1, m: 12, y: 2026 }, to: { d: 31, m: 12, y: 2026 }
+  }, { income: 0, expense: 0, notes: [], hasIncome: true });
+  assert.strictEqual(g.daysLeft, null);
 });
 
 test('goalProgress — chi tiêu vượt', () => {

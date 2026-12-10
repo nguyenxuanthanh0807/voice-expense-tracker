@@ -15,9 +15,9 @@
   };
 
   const GOAL_TYPE_HINTS = {
-    tiet_kiem: 'Dựa trên: Thu nhập − Chi tiêu. Ví dụ: thu 3 triệu, chi 2 triệu → để dành 1 triệu.',
+    tiet_kiem: 'Dựa trên: tổng thu nhập của bảng thu nhập. Ví dụ: mục tiêu 3 triệu, đã thu 2 triệu → còn thiếu 1 triệu.',
     chi_tieu: 'Dựa trên: Tổng chi tiêu. Ví dụ: đặt 2 triệu, đã chi 1,5 triệu → còn 500k.',
-    thu_nhap: 'Dựa trên: Thu nhập. Ví dụ: đặt 10 triệu, đã có 8,5 triệu → còn thiếu 1,5 triệu.',
+    thu_nhap: 'Dựa trên: tổng thu nhập của bảng thu nhập. Ví dụ: đặt 10 triệu, đã có 8,5 triệu → còn thiếu 1,5 triệu.',
     nhom: 'Dựa trên: các khoản chi có Nội dung khớp nhóm. Ví dụ: Ăn uống tối đa 1 triệu.'
   };
 
@@ -339,33 +339,51 @@
     });
   }
 
+  /** daysLeft → "còn 3 tuần nữa" / "còn 5 ngày nữa" / "" (đã hết kỳ) */
+  function timeLeftText(daysLeft) {
+    if (daysLeft == null) return '';
+    const n = Number(daysLeft);
+    if (!Number.isFinite(n) || n < 0) return '';
+    if (n === 0) return 'hết hạn hôm nay';
+    if (n % 7 === 0) return `còn ${n / 7} tuần nữa`;
+    return `còn ${n} ngày nữa`;
+  }
+
   function goalMeta(g) {
     const pct = Number(g.percent) || 0;
     const target = money(g.target);
     const actual = money(g.actual);
-    let text;
+    const isIncome = g.type === 'tiet_kiem' || g.type === 'thu_nhap';
 
-    if (g.type === 'tiet_kiem') {
-      if (g.actual < 0) {
-        text = `Tháng này đang âm ${money(Math.abs(g.actual))} ` +
-          `(thu ${money(g.income)} − chi ${money(g.expense)}). ` +
-          `Cần thêm ${money(g.target + Math.abs(g.actual))} để đạt mục tiêu.`;
+    // Dòng 1: đã có / đã chi so với mục tiêu
+    const head = isIncome
+      ? `Đã có ${actual} / ${target} (${pct}%)`
+      : `Đã chi ${actual} / ${target} (${pct}%)`;
+
+    // Dòng 2: còn thiếu / còn lại + thời gian còn lại
+    let tail;
+    let showTime = true;
+    if (isIncome) {
+      if (g.remaining > 0) {
+        tail = `Còn thiếu ${money(g.remaining)}`;
       } else {
-        text = `Đã để dành ${actual} / ${target} (${pct}%) ` +
-          `(thu ${money(g.income)} − chi ${money(g.expense)}) · ` +
-          (g.remaining > 0 ? `còn thiếu ${money(g.remaining)}` : 'đã đạt mục tiêu');
+        tail = 'Đã đạt mục tiêu';
+        showTime = false;
       }
-    } else if (g.type === 'thu_nhap') {
-      text = g.remaining > 0
-        ? `Đã có ${actual} / ${target} (${pct}%) · còn thiếu ${money(g.remaining)}`
-        : `Đã có ${actual} / ${target} (${pct}%) · đã đạt mục tiêu`;
+    } else if (g.remaining >= 0) {
+      tail = `Còn ${money(g.remaining)}`;
     } else {
-      text = g.remaining >= 0
-        ? `Đã chi ${actual} / ${target} (${pct}%) · còn ${money(g.remaining)}`
-        : `Đã chi ${actual} / ${target} (${pct}%) · vượt ${money(Math.abs(g.remaining))}`;
+      tail = `Vượt ${money(Math.abs(g.remaining))}`;
+      showTime = false;
     }
 
-    if (g.hasIncome === false && (g.type === 'tiet_kiem' || g.type === 'thu_nhap')) {
+    const time = showTime ? timeLeftText(g.daysLeft) : '';
+    const until = g.toText ? `đến ${g.toText}` : '';
+    const when = time ? ` · ${time}${until ? ' (' + until + ')' : ''}` : '';
+
+    let text = `${head}\n${tail}${when}`;
+
+    if (g.hasIncome === false && isIncome) {
       text += ' · chưa có dữ liệu thu nhập';
     }
     return text;

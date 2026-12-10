@@ -10,8 +10,9 @@ const {
   readAllValues, invalidateValuesCache
 } = require('./sheets-client');
 const { normalizeCell } = require('./tables');
-const { getNowVN } = require('./time');
-const { summarizeRange, incomeColumn } = require('./stats');
+const { getNowVN, getTodayVN } = require('./time');
+const { incomeColumn } = require('./stats');
+const { summarizeTable } = require('./table-totals');
 const { summarizeRangeMany, weeklyExpenseTables } = require('./stats-scope');
 const { GOAL_HEADERS, parseGoalRow, formatDate, goalProgress } = require('./goals');
 
@@ -133,6 +134,19 @@ async function deleteGoal(sheets, id) {
 }
 
 /**
+ * Tổng thu nhập của CẢ bảng (cột "Thu nhập (thực tế)").
+ * Không lọc theo ngày: bảng thu nhập nằm trong tab tháng, các dòng có thể
+ * ghi ngày của tuần trước (vd 21-22/11) nhưng vẫn là thu của kỳ này.
+ */
+function incomeTotal(rows, incomeTable) {
+  if (!incomeTable) return 0;
+  const col = incomeColumn(incomeTable);
+  if (col < 0) return 0;
+  const sums = summarizeTable(rows, incomeTable).sums;
+  return Number(sums[col]) || 0;
+}
+
+/**
  * Mục tiêu của 1 tháng + tiến độ (dùng cho GET /api/stats).
  * @param {object} sheets
  * @param {Array} rows dữ liệu tab đang xem
@@ -142,7 +156,6 @@ async function deleteGoal(sheets, id) {
  */
 async function goalsForMonth(sheets, rows, tables, month, gid) {
   const incomeTable = (tables || []).find(t => t.kind === 'income');
-  const incomeCol = incomeTable ? incomeColumn(incomeTable) : -1;
   const weekly = weeklyExpenseTables(tables);
   const expenseTables = weekly.length > 0
     ? weekly
@@ -159,16 +172,18 @@ async function goalsForMonth(sheets, rows, tables, month, gid) {
     return [];
   }
 
+  // Thu nhập tính 1 lần cho cả tháng: tổng CẢ bảng thu nhập
+  const income = incomeTotal(rows, incomeTable);
+  const today = getTodayVN();
+
   return monthGoals.map((goal) => {
     const exp = summarizeRangeMany(rows, expenseTables, goal.from, goal.to);
-    const inc = incomeTable
-      ? summarizeRange(rows, incomeTable, goal.from, goal.to, incomeCol)
-      : { total: 0, count: 0, notes: [] };
     return goalProgress(goal, {
       expense: exp.total,
-      income: inc.total,
+      income,
       notes: exp.notes,
-      hasIncome: !!incomeTable
+      hasIncome: !!incomeTable,
+      today
     });
   });
 }

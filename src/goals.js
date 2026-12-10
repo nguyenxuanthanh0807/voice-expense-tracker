@@ -63,6 +63,12 @@ function dayKey(p) {
   return p.y * 10000 + p.m * 100 + p.d;
 }
 
+/** Số ngày giữa 2 mốc (b - a); dùng Date.UTC để qua tháng/năm vẫn đúng */
+function dayDiff(a, b) {
+  const ms = Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d);
+  return Math.round(ms / 86400000);
+}
+
 function formatDate(p) {
   return p ? `${p.d}/${p.m}/${p.y}` : '';
 }
@@ -212,7 +218,8 @@ function goalTitle(goal) {
 /**
  * Tính tiến độ 1 mục tiêu.
  * @param {object} goal
- * @param {object} data { expense, income, notes, hasIncome }
+ * @param {object} data { expense, income, notes, hasIncome, today }
+ *   `today` = "dd/mm/yyyy" theo giờ VN (để tính số ngày còn lại)
  */
 function goalProgress(goal, data) {
   const expense = Number(data.expense) || 0;
@@ -223,7 +230,8 @@ function goalProgress(goal, data) {
   let mode = 'min';                 // min = đạt tối thiểu, max = không vượt
   switch (goal.type) {
     case 'tiet_kiem':
-      actual = income - expense;
+      // "Để dành" tính trên TỔNG THU NHẬP (không trừ chi tiêu)
+      actual = income;
       mode = 'min';
       break;
     case 'chi_tieu':
@@ -252,8 +260,10 @@ function goalProgress(goal, data) {
   } else {
     status = actual > target ? 'over' : percent >= 80 ? 'warn' : 'good';
   }
-  // Tiết kiệm đang âm: tô đỏ để dễ thấy là đang chi vượt thu.
-  if (goal.type === 'tiet_kiem' && actual < 0) status = 'over';
+
+  // Còn bao nhiêu ngày tới ngày kết thúc (âm = đã hết kỳ)
+  const today = data.today ? parseGoalDate(data.today) : null;
+  const daysLeft = today && goal.to ? dayDiff(today, goal.to) : null;
 
   return {
     ...goal,
@@ -263,6 +273,7 @@ function goalProgress(goal, data) {
     target,
     percent,
     remaining,
+    daysLeft,
     mode,
     status,
     income,

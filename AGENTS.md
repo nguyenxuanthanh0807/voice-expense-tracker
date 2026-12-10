@@ -132,6 +132,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   Không thêm/xoá dòng, không đụng cột khác; dòng mới vẫn mặc định Em trả.
 - Gợi ý chi tiêu: rule trong `src/insights.js` luôn chạy; AI trong `src/ai-advice.js` tắt mặc định (`AI_ADVICE_ENABLED`).
 - Mục tiêu: `src/goals.js` + tab `MỤC TIÊU` (4 loại, nhiều mục tiêu/tháng); không ghi vào bảng chi tiêu.
+  `tiet_kiem`/`thu_nhap` = **tổng cả bảng thu nhập** (không trừ chi); hiện `còn thiếu` + thời gian còn lại.
 - Tổng tháng = chỉ các bảng `TỔNG CHI TUẦN 01..04`; **không** cộng `TIỀN CHI CỦA ANH`.
 - Sửa mục tiêu: `GOALS_EDIT_OPEN=true` cho test; khi feedback OK đổi `false` (chỉ owner/admin).
 - Cache values 10 giây (`invalidateValuesCache`) — phải xoá ngay sau khi ghi/hoàn tác.

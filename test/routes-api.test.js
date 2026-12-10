@@ -717,7 +717,31 @@ test('POST /api/goals — mục tiêu tiết kiệm khi chưa có bảng thu nh�
   const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
   const g = s.json.goals[0];
   assert.strictEqual(g.hasIncome, false);
-  assert.strictEqual(g.actual, -20000);
+  assert.strictEqual(g.actual, 0);              // không có bảng thu → thu = 0
+  assert.strictEqual(g.remaining, 100000);
+  assert.strictEqual(g.status, 'info');
+});
+
+test('POST /api/goals — "Để dành" lấy tổng CẢ bảng thu nhập, không trừ chi', async () => {
+  fake.load(fixtures.workbookWithIncome());
+  app.invalidateUsersCache();
+
+  const r = await api('POST', '/api/goals', goal({ type: 'tiet_kiem', amount: 3000000 }));
+  assert.strictEqual(r.status, 200);
+
+  const s = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(s.status, 200);
+  const g = s.json.goals[0];
+
+  assert.strictEqual(g.hasIncome, true);
+  // 654.321 (dòng 21-22/11) + 750.000 (dòng 6/12) — không lọc theo ngày
+  assert.strictEqual(g.income, 1404321);
+  assert.strictEqual(g.actual, 1404321);
+  // Chi vẫn được tính nhưng KHÔNG trừ vào "Để dành"
+  assert.strictEqual(g.expense, 20000);
+  assert.strictEqual(g.remaining, 1595679);
+  assert.strictEqual(g.percent, 47);
+  assert.strictEqual(typeof g.daysLeft, 'number');
 });
 
 test('POST /api/goals — dữ liệu sai bị từ chối', async () => {
