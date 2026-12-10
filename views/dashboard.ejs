@@ -177,6 +177,17 @@
     .history-table td { padding: 9px 8px; border-bottom: 1px solid #eef1f6; vertical-align: top; white-space: nowrap; }
     .history-table tr:last-child td { border-bottom: none; }
     .by-cell { color: #6b7488; font-size: 11px; white-space: nowrap; }
+    .payer-cell { text-align: center; }
+    .payer-check {
+      width: 22px; height: 22px; accent-color: #22a04a;
+      cursor: pointer; vertical-align: middle;
+    }
+    .payer-check:disabled { opacity: .45; cursor: wait; }
+    .payer-hint { font-size: 12px; color: #6b7280; margin: -6px 0 12px; line-height: 1.45; }
+    .history-table tfoot td {
+      background: #f6f8fc; font-weight: 700; color: #2a2f3c;
+      border-top: 2px solid #dde3ee; border-bottom: none;
+    }
     .table-scroll {
       overflow-x: auto; -webkit-overflow-scrolling: touch;
       margin: 0 -6px; padding: 0 6px 6px;
@@ -334,6 +345,9 @@
 
     <div class="card">
       <h2>📜 Lịch sử gần đây — <%= sheetTitle %></h2>
+      <% if (payerCol >= 0) { %>
+        <p class="payer-hint">✅ Tích = Anh trả · ☐ Bỏ tích = Em trả — ghi thẳng vào Sheet, không cần mở Google Docs.</p>
+      <% } %>
       <% if (recent && recent.length > 0 && historyCols && historyCols.length > 0) { %>
         <div class="table-scroll">
         <table class="history-table">
@@ -345,12 +359,39 @@
           </thead>
           <tbody>
             <% recent.forEach((row, ri) => { %>
-              <tr>
-                <% historyCols.forEach(c => { %><td><%= (row[c.i] || '-') %></td><% }) %>
+              <% const meta = (recentMeta && recentMeta[ri]) || {}; %>
+              <tr data-row="<%= meta.row || '' %>" data-amount="<%= meta.amount || 0 %>">
+                <% historyCols.forEach(c => { %>
+                  <% if (c.i === payerCol) { %>
+                    <td class="payer-cell">
+                      <input type="checkbox" class="payer-check" data-row="<%= meta.row %>"
+                             onchange="togglePayer(this)" title="Tích: Anh trả — Bỏ tích: Em trả"
+                             aria-label="Anh trả" <%= meta.payer ? 'checked' : '' %>>
+                    </td>
+                  <% } else { %>
+                    <td><%= (row[c.i] || '-') %></td>
+                  <% } %>
+                <% }) %>
                 <td class="by-cell"><%= (recentBy[ri] || '—') %></td>
               </tr>
             <% }) %>
           </tbody>
+          <% if (totals && totals.cols && totals.cols.length > 0) { %>
+            <tfoot>
+              <tr class="total-row">
+                <% historyCols.forEach((c, ci) => { %>
+                  <% if (ci === 0) { %>
+                    <td>TỔNG</td>
+                  <% } else if (totals.cols.indexOf(c.i) >= 0) { %>
+                    <td class="total-num" data-col="<%= c.i %>"><%= totalText[c.i] || '0' %></td>
+                  <% } else { %>
+                    <td></td>
+                  <% } %>
+                <% }) %>
+                <td></td>
+              </tr>
+            </tfoot>
+          <% } %>
         </table>
         </div>
       <% } else { %>
@@ -381,6 +422,8 @@
     window.CURRENT_SHEET_ID = '<%= currentSheetId %>';
     window.CURRENT_TABLE_KEY = '<%= currentTableKey || "" %>';
     window.HISTORY_COLS = <%- JSON.stringify(historyCols || []).replace(/</g, '\\u003c') %>;
+    window.PAYER_COL = <%= (payerCol == null ? -1 : payerCol) %>;
+    window.AMOUNT_COL = <%= (totals && totals.amountCol != null ? totals.amountCol : -1) %>;
     // Ngày "hôm nay / hôm qua" theo giờ VN do server tính (máy khác múi giờ vẫn đúng)
     window.SERVER_DATES = {
       today: '<%= todayVN %>',
@@ -408,6 +451,6 @@
   </script>
   <script src="/js/parser.js?v=27"></script>
   <script src="/js/recognition.js?v=27"></script>
-  <script src="/js/ui.js?v=27"></script>
+  <script src="/js/ui.js?v=28"></script>
 </body>
 </html>

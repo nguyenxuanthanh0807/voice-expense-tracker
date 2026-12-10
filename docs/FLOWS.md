@@ -113,3 +113,31 @@ views/stats.ejs + public/js/stats.js + Chart.js tự host (/vendor/chart.umd.min
 
 **Không ghi gì vào Sheet.** Test route khẳng định `valueWrites` và `batchUpdate`
 đều rỗng sau khi gọi `/api/stats`.
+
+## 6. Dòng TỔNG + tích "Ai Chi" trên dashboard
+
+```
+Dashboard (/dashboard) — server render bảng "Lịch sử gần đây"
+   ├─ src/table-totals.js summarizeTable(rows, table)   ← hàm THUẦN, chỉ đọc
+   │    ├─ cộng các cột tiền: Chi phí (Anh/Em trả), Tiền chi, Thu nhập (thực tế)…
+   │    │     (bỏ dự kiến / chênh lệch / tiền ứng / còn lại / cột ngày)
+   │    └─ tách Anh/Em theo checkbox "Ai Chi" (H): TRUE = Anh, FALSE/trống = Em
+   └─ cột "Ai Chi" render thành checkbox ngay trong bảng
+
+Người dùng tích / bỏ tích 1 dòng
+   │ POST /api/set-payer { sheetId, tableKey, row, payer }
+   ▼
+src/routes/payer.js
+   ├─ chặn tab chỉ đọc / bảng lạ / dòng ngoài vùng dữ liệu / dòng tổng
+   ├─ withLock(`gid|tableKey`) — chạy tuần tự với lần ghi chi tiêu
+   ├─ đọc lại đúng ô H trước khi ghi (chỉ ghi khi ô là TRUE/FALSE/trống)
+   ├─ values.update 1 ô H = TRUE/FALSE  → công thức B/C/E của Sheet tự tính lại
+   ├─ invalidateValuesCache() + ghi NHẬT KÝ ("đổi ai chi")
+   └─ trả totals mới → client cập nhật dòng TỔNG, không cần tải lại trang
+```
+
+**Điểm dễ sai:**
+- Chỉ ghi **1 ô checkbox** của dòng có sẵn — không thêm/xoá dòng, không đụng cột khác.
+- Không copy checkbox "Ai Chi" khi chèn dòng mới (dòng mới mặc định Em trả).
+- Dòng TỔNG phải khớp dòng tổng của Sheet: bỏ dòng tổng, bỏ cột ngày
+  (tab thật đặt tên cột ngày là `TIỀN CHI CỦA ANH`).

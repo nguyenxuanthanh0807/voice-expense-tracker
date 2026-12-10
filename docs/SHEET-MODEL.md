@@ -27,6 +27,9 @@ Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ
 - **Công thức mỗi dòng**: `B = IF(H=TRUE; G; "0")`, `C = IF(H=FALSE; G; "0")`, `E = IF(H=TRUE;"Anh";"Em")`.
 - **Dòng tổng** dùng structured reference: `=SUM(TỔNG_CHI_TUẦN_01[Chi phí (Anh trả)])` → tự mở rộng khi thêm dòng.
 - `Ai Chi` (H) là **checkbox**: TRUE = Anh trả, FALSE = Em trả. App **không copy** cột này khi chèn dòng.
+- Dashboard hiện **dòng TỔNG** dưới bảng lịch sử (tính bằng `src/table-totals.js`) và cho
+  **tích `Ai Chi` ngay trên app** (`POST /api/set-payer`): chỉ ghi 1 ô H của dòng có sẵn,
+  không thêm/xoá dòng. Tích = Anh trả, bỏ tích = Em trả.
 
 ### 3. `TIỀN CHI CỦA ANH`
 Cột (tab test): `NGÀY | Chi phí (anh trả) | TIỀN CÒN LẠI | Ghi chú`
