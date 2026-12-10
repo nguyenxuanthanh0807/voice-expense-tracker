@@ -54,6 +54,14 @@ Thanh tiến độ đứng ở 0 vì chưa để dành được đồng nào.
 - Khi khách feedback OK: set `GOALS_EDIT_OPEN=false` trong Vercel rồi redeploy.
 - Thành viên khác vẫn xem được mục tiêu, chỉ ẩn nút Sửa/Xoá/Thêm.
 
+## Sự cố đã gặp
+
+- Google Sheets `values.append` có thể ghi lệch sang cột **I–R** nếu tab có
+  dòng trống giữa header và dữ liệu. `saveGoal` đã chuyển sang `values.update`
+  đúng dòng A–J để tránh lỗi này.
+- Nếu dữ liệu cũ bị lệch: `npm run fix:goals` (xem trước) rồi
+  `npm run fix:goals -- --yes` để chuẩn hoá về A–J.
+
 ## Kiểm tra
 
 ```bash

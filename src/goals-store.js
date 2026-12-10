@@ -92,9 +92,12 @@ async function saveGoal(sheets, input, email, gid) {
       requestBody: { values }
     });
   } else {
-    await sheets.spreadsheets.values.append({
+    // Không dùng values.append: nếu tab có dòng trống giữa header và dữ liệu,
+    // Google Sheets có thể ghi lệch sang cột I–R (lỗi đã gặp trên production).
+    const targetRow = Math.max(2, rows.length + 1);
+    await sheets.spreadsheets.values.update({
       spreadsheetId: SPREADSHEET_ID,
-      range: `'${GOALS_SHEET}'!A:J`,
+      range: `'${GOALS_SHEET}'!A${targetRow}:J${targetRow}`,
       valueInputOption: 'RAW',
       requestBody: { values }
     });

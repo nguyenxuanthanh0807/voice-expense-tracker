@@ -50,6 +50,7 @@ npm run check:size         # mỗi file <= 350 dòng
 npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
 npm run fix-black-rows     # xem trước dòng bị tô đen
 npm run clean:data         # xem trước dòng rác NHẬT KÝ / MỤC TIÊU
+npm run fix:goals          # chuẩn hoá tab MỤC TIÊU về cột A–J
 ```
 
 ## Workflow

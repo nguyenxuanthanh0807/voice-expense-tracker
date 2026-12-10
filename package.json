@@ -14,6 +14,7 @@
     "fix-black-rows": "node scripts/fix-black-rows.js",
     "sheet-headers": "node scripts/sheet-headers.js",
     "clean:data": "node scripts/clean-sheet-data.js",
+    "fix:goals": "node scripts/fix-goals-layout.js",
     "audit-formulas": "node scripts/audit-formulas.js",
     "explain": "node scripts/explain.js",
     "check:size": "node scripts/check-file-size.js",
