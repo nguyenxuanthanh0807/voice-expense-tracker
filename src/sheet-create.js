@@ -17,6 +17,7 @@ const VND_FORMAT = { type: 'CURRENCY', pattern: '#,##0 "đ"' };
 const PERCENT_FORMAT = { type: 'PERCENT', pattern: '0%' };
 const HEADER_BG = { red: 0.26, green: 0.35, blue: 0.65 };
 const SECTION_BG = { red: 0.93, green: 0.95, blue: 1 };
+const TOTAL_BG = { red: 0.94, green: 0.98, blue: 0.94 };
 const INPUT_BG = { red: 1, green: 0.97, blue: 0.86 };
 const WHITE = { red: 1, green: 1, blue: 1 };
 
@@ -137,7 +138,7 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
   const s = tpl.summary;
   await sheets.spreadsheets.values.update({
     spreadsheetId: SPREADSHEET_ID,
-    range: `'${tpl.summaryTitle}'!A1:B${s.rows.length}`,
+    range: `'${tpl.summaryTitle}'!A1:C${s.rows.length}`,
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: s.rows }
   });
@@ -151,16 +152,17 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
     },
     columnWidth(sheetId, 0, 220),
     columnWidth(sheetId, 1, 260),
+    columnWidth(sheetId, 2, 190),
     {
       mergeCells: {
         range: {
           sheetId, startRowIndex: 0, endRowIndex: 1,
-          startColumnIndex: 0, endColumnIndex: 2
+          startColumnIndex: 0, endColumnIndex: 3
         },
         mergeType: 'MERGE_ALL'
       }
     },
-    repeatCell(sheetId, 0, 1, 0, 2, {
+    repeatCell(sheetId, 0, 1, 0, 3, {
       userEnteredFormat: {
         backgroundColor: HEADER_BG,
         textFormat: { bold: true, fontSize: 14, foregroundColor: WHITE },
@@ -172,7 +174,7 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
 
   s.sectionRows.forEach(row1 => {
     const r = row1 - 1;
-    requests.push(repeatCell(sheetId, r, r + 1, 0, 2, {
+    requests.push(repeatCell(sheetId, r, r + 1, 0, 3, {
       userEnteredFormat: { backgroundColor: SECTION_BG, textFormat: { bold: true } }
     }, 'userEnteredFormat(backgroundColor,textFormat)'));
   });
@@ -188,7 +190,7 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
     }, 'userEnteredFormat(backgroundColor,numberFormat)'));
   });
 
-  const currencyRanges = [[8, 10], [13, 16], [20, 26], [29, 30]];
+  const currencyRanges = [[8, 10], [13, 16], [20, 27], [29, 31]];
   currencyRanges.forEach(([a, b]) => {
     requests.push(repeatCell(sheetId, a - 1, b, 1, 2, {
       userEnteredFormat: { numberFormat: VND_FORMAT }
@@ -199,7 +201,14 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
     userEnteredFormat: { numberFormat: PERCENT_FORMAT }
   }, 'userEnteredFormat.numberFormat'));
 
-  requests.push(repeatCell(sheetId, s.noteRow - 1, s.noteRow, 0, 2, {
+  (s.totalRows || []).forEach(row1 => {
+    const r = row1 - 1;
+    requests.push(repeatCell(sheetId, r, r + 1, 0, 3, {
+      userEnteredFormat: { backgroundColor: TOTAL_BG, textFormat: { bold: true } }
+    }, 'userEnteredFormat(backgroundColor,textFormat)'));
+  });
+
+  requests.push(repeatCell(sheetId, s.noteRow - 1, s.noteRow, 0, 3, {
     userEnteredFormat: { wrapStrategy: 'WRAP' }
   }, 'userEnteredFormat.wrapStrategy'));
 

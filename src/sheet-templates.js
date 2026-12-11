@@ -59,11 +59,14 @@ function quoteTitle(title) {
   return `'${String(title).replace(/'/g, "''")}'`;
 }
 
-/** Dựng tab tổng kết du lịch (A:B), công thức trỏ về tab dữ liệu */
+/** Dựng tab tổng kết du lịch (A:C), công thức trỏ về tab dữ liệu */
 function travelSummary(name, dataTitle) {
   const q = quoteTitle(dataTitle);
   const rows = [];
-  const push = (a, b) => { rows.push([a, b]); return rows.length; };
+  const push = (a, b, c) => {
+    rows.push(c === undefined ? [a, b] : [a, b, c]);
+    return rows.length;
+  };
 
   push('TỔNG KẾT CHUYẾN ĐI', '');
   push('', '');
@@ -84,15 +87,26 @@ function travelSummary(name, dataTitle) {
   push('% đã dùng', '=IF(B10>0;B14/B10;IF(B13>0;B14/B13;0))');
   push('', '');
   push('THEO NHÓM', '');
+  const catStart = rows.length + 1;
   for (const cat of TRAVEL_CATEGORIES) {
     const rowNo = rows.length + 1;
     push(cat, `=SUMIF(${q}!E:E;A${rowNo};${q}!C:C)`);
   }
-  push('', '');
+  const catEnd = rows.length;
+  const catTotal = rows.length + 1;
+  push('Tổng cộng', `=SUM(B${catStart}:B${catEnd})`,
+    `=IF(B${catTotal}=B13;"✓ Khớp ngân sách";IF(B${catTotal}>B13;"⚠ Vượt "&TEXT(B${catTotal}-B13;"#,##0");"⚠ Còn "&TEXT(B13-B${catTotal};"#,##0")))`);
+
+  const payerSection = rows.length + 1;
   push('THEO NGƯỜI', '');
+  const payerStart = rows.length + 1;
   push('Anh', `=SUMIF(${q}!D:D;TRUE;${q}!C:C)`);
   push('Em', `=SUMIF(${q}!D:D;FALSE;${q}!C:C)`);
-  push('', '');
+  const payerEnd = rows.length;
+  const payerTotal = rows.length + 1;
+  push('Tổng Anh + Em', `=SUM(B${payerStart}:B${payerEnd})`,
+    `=IF(B${payerTotal}=B14;"✓ Khớp";"⚠ Lệch "&TEXT(B14-B${payerTotal};"#,##0"))`);
+
   push('Ghi chú', 'Tích "Ai chi" nếu Anh trả; bỏ trống = Em trả.');
 
   return {
@@ -103,10 +117,15 @@ function travelSummary(name, dataTitle) {
     toRow: 5,
     fundStartRow: 7,
     inputRows: [4, 5, 8, 9, 13],
-    currencyRows: [8, 9, 10, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26, 29, 30],
+    currencyRows: [
+      8, 9, 10, 13, 14, 15, 16,
+      catStart, catEnd, catTotal,
+      payerStart, payerEnd, payerTotal
+    ],
     percentRow: 17,
-    sectionRows: [7, 12, 19, 28],
-    noteRow: 32
+    sectionRows: [7, 12, 19, payerSection],
+    totalRows: [catTotal, payerTotal],
+    noteRow: rows.length
   };
 }
 

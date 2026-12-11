@@ -20,6 +20,8 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 - Quỹ chuyến đi: Anh góp, Em góp, Tổng quỹ.
 - Ngân sách dự kiến, Đã chi, Còn lại, % đã dùng.
 - Tổng theo nhóm và theo người.
+- Dòng **Tổng cộng** (theo nhóm) so với **Ngân sách dự kiến**; dòng **Tổng Anh + Em** so với **Đã chi**.
+  Cột C báo `✓ Khớp` / `⚠ Vượt` / `⚠ Còn` / `⚠ Lệch`.
 - App **không ghi** vào tab này.
 
 ## Cách dùng

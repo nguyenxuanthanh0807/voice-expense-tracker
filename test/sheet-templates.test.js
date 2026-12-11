@@ -31,7 +31,10 @@ test('travelTemplate — đúng tên tab, header và tab tổng kết', () => {
     'Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết'
   ]);
   assert.ok(tpl.categories.includes('Ăn uống'));
-  assert.ok(tpl.summary.rows.length >= 30);
+  assert.strictEqual(tpl.summary.rows.length, 32);
+  assert.deepStrictEqual(tpl.summary.totalRows, [27, 31]);
+  assert.strictEqual(tpl.summary.rows[26][0], 'Tổng cộng');
+  assert.strictEqual(tpl.summary.rows[30][0], 'Tổng Anh + Em');
 });
 
 test('travelTemplate — công thức tổng kết trỏ đúng tab dữ liệu', () => {
@@ -40,6 +43,10 @@ test('travelTemplate — công thức tổng kết trỏ đúng tab dữ liệu'
   assert.match(flat, /'DU LỊCH ĐÀ LẠT'!C2:C/);
   assert.match(flat, /SUMIF\('DU LỊCH ĐÀ LẠT'!E:E;A20;/);
   assert.match(flat, /SUMIF\('DU LỊCH ĐÀ LẠT'!D:D;TRUE;/);
+  assert.match(flat, /=SUM\(B20:B26\)/);
+  assert.match(flat, /=SUM\(B29:B30\)/);
+  assert.match(flat, /IF\(B27=B13/);
+  assert.match(flat, /IF\(B31=B14/);
 });
 
 test('blankTemplate — chỉ có tab dữ liệu', () => {
