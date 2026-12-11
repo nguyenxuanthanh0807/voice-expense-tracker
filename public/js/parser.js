@@ -31,6 +31,99 @@ const Parser = (function () {
     return /(^|\s)[-−–]\s*\d/.test(t) || /(^|\s)(âm|trừ)(?=\s|$|\d)/.test(t);
   }
 
+  // ---- Tiền lóng / vùng miền ----
+  // Quy ước: xị = 100k, củ/trẹo = 1 triệu, lít = 100k.
+  // 'tỏi' cố tình bỏ qua vì dễ nhầm với củ tỏi.
+  const NUM_WORD = '(?:một|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|tám|chín|\\d+|nửa)';
+  const LITERAL_FOOD = '(?:cà rốt|khoai|sắn|hành|tỏi|gừng|chuối|mía|dứa|sen|năng|ấu|dền|cải|bí|mướp|đậu)';
+  const LITERAL_LIQUID = '(?:xăng|dầu|nhớt|nước|sữa|bia|rượu|gas)';
+
+  /** Thay 1 cụm từ nguyên vẹn (tránh đụng giữa từ) */
+  function replaceWord(t, from, to) {
+    return t.replace(new RegExp(`(^|\\s)${from}(?=\\s|$|[.,!?])`, 'g'), `$1${to}`);
+  }
+
+  /** Chuẩn hoá tiền lóng; giữ nghĩa đen của "lít xăng" / "củ cà rốt" */
+  function normalizeMoneySlang(t) {
+    t = t.replace(/(^|\s)xị(?=\s|$|[.,!?])/g, '$1trăm nghìn');
+    t = t.replace(
+      new RegExp(`(^|\\s)(${NUM_WORD}\\s+)(củ|trẹo)(?!\\s+${LITERAL_FOOD})(?=\\s|$|[.,!?])`, 'g'),
+      '$1$2triệu'
+    );
+    t = t.replace(/(^|\s)(củ|trẹo)(?=\s+rưỡi\b)/g, '$1triệu');
+    t = t.replace(
+      new RegExp(`(^|\\s)lít(?!\\s+${LITERAL_LIQUID})(?=\\s|$|[.,!?])`, 'g'),
+      '$1trăm nghìn'
+    );
+    return t;
+  }
+
+  /** "nửa triệu" = 500k, "nửa xị" = 50k... */
+  function applyNua(t) {
+    const pairs = [
+      ['nửa trăm nghìn', 'năm mươi nghìn'],
+      ['nửa triệu', 'năm trăm nghìn'],
+      ['nửa trăm', 'năm mươi'],
+      ['nửa nghìn', 'năm trăm'],
+      ['nửa ngàn', 'năm trăm'],
+      ['nửa tỷ', 'năm trăm triệu'],
+      ['nửa tỉ', 'năm trăm triệu']
+    ];
+    for (const [from, to] of pairs) t = replaceWord(t, from, to);
+    return t;
+  }
+
+  /** "một triệu rưỡi" = 1.5M, "một trăm rưỡi" = 150k... */
+  function applyRuoi(t) {
+    const pairs = [
+      ['trăm nghìn', 'năm mươi nghìn'],
+      ['triệu', 'năm trăm nghìn'],
+      ['nghìn', 'năm trăm'],
+      ['ngàn', 'năm trăm'],
+      ['tỷ', 'năm trăm triệu'],
+      ['tỉ', 'năm trăm triệu'],
+      ['trăm', 'năm mươi'],
+      ['chục', 'năm']
+    ];
+    for (const [scale, add] of pairs) {
+      t = t.replace(
+        new RegExp(`(^|\\s)${scale}\\s+rưỡi(?=\\s|$|[.,!?])`, 'g'),
+        `$1${scale} ${add}`
+      );
+    }
+    return t;
+  }
+
+  /** Số rút gọn kiểu nói: "một trăm hai" = 120k, "một triệu hai" = 1.2M... */
+  function applyShorthand(t) {
+    const D = '(?:một|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|tám|chín|\\d)';
+    // Miền Nam: "một trăm mốt/tư/lăm" = 110/140/150
+    t = t.replace(/(^|\s)trăm\s+mốt(?=\s|$|[.,!?])/g, '$1trăm mười');
+    t = t.replace(/(^|\s)trăm\s+tư(?=\s|$|[.,!?])/g, '$1trăm bốn mươi');
+    t = t.replace(/(^|\s)trăm\s+(lăm|nhăm)(?=\s|$|[.,!?])/g, '$1trăm năm mươi');
+    // "trăm hai" → "trăm hai mươi" (không đụng "hai mươi", "lẻ/linh")
+    t = t.replace(
+      new RegExp(`(^|\\s)trăm\\s+(${D})(?!\\s*(mươi|lẻ|linh|mốt|tư|nhăm|lăm))`, 'g'),
+      '$1trăm $2 mươi'
+    );
+    // "triệu hai" → "triệu hai trăm nghìn"
+    t = t.replace(
+      new RegExp(`(^|\\s)triệu\\s+(${D})(?!\\s*(trăm|mươi|nghìn|ngàn|lẻ|linh|mốt|tư|nhăm|lăm))`, 'g'),
+      '$1triệu $2 trăm nghìn'
+    );
+    // "triệu hai trăm" → "triệu hai trăm nghìn" (trừ khi đã có nghìn/lẻ/linh)
+    t = t.replace(
+      new RegExp(`(^|\\s)triệu\\s+(${D})\\s+trăm(?!\\s*(nghìn|ngàn|lẻ|linh))`, 'g'),
+      '$1triệu $2 trăm nghìn'
+    );
+    // "nghìn hai" → "nghìn hai trăm"
+    t = t.replace(
+      new RegExp(`(^|\\s)(nghìn|ngàn)\\s+(${D})(?!\\s*(trăm|mươi|nghìn|ngàn|lẻ|linh|mốt|tư|nhăm|lăm))`, 'g'),
+      '$1$2 $3 trăm'
+    );
+    return t;
+  }
+
   /**
    * Parse một chuỗi số tiếng Việt (đã chuẩn hóa) thành số.
    * Hỗ trợ: "năm mươi nghìn", "sáu trăm năm mươi nghìn",
@@ -51,6 +144,11 @@ const Parser = (function () {
 
   /** Phần parse số dương (không xét dấu) */
   function parsePositiveAmount(t) {
+    t = normalizeMoneySlang(t);
+    t = applyNua(t);
+    t = applyRuoi(t);
+    t = applyShorthand(t);
+
     // 1) "1tr2", "1tr5" → 1.2tr, 1.5tr
     const trShort = t.match(/(\d+)\s*tr\s*(\d)/);
     if (trShort) {
@@ -193,15 +291,32 @@ const Parser = (function () {
     return { today: pick(s.today, 0), yesterday: pick(s.yesterday, -1) };
   }
 
+  function partsToDate(p) {
+    return `${p.d}/${p.mo}/${p.y}`;
+  }
+
+  /** Cộng/trừ ngày trên {d,m,y} (dùng UTC để qua tháng/năm vẫn đúng) */
+  function shiftDateParts(p, days) {
+    const d = new Date(Date.UTC(p.y, p.mo - 1, p.d + days));
+    return { d: d.getUTCDate(), mo: d.getUTCMonth() + 1, y: d.getUTCFullYear() };
+  }
+
   function extractDate(text) {
     const t = text.toLowerCase();
     const { today, yesterday } = serverDates();
 
-    if (/\bhôm qua\b/.test(t)) {
-      return `${yesterday.d}/${yesterday.mo}/${yesterday.y}`;
+    // Ngày kiểu nói vùng miền
+    if (/\bhôm kia\b/.test(t)) {
+      return partsToDate(shiftDateParts(today, -2));
     }
-    if (/\bhôm nay\b|\bngày hôm nay\b|\bbây giờ\b|\bhôm ni\b/.test(t)) {
-      return `${today.d}/${today.mo}/${today.y}`;
+    if (/\b(hôm qua|bữa qua|tối qua|chiều qua|sáng qua|đêm qua)\b/.test(t)) {
+      return partsToDate(yesterday);
+    }
+    if (/\b(hôm nay|ngày hôm nay|bây giờ|hôm ni|bữa nay|sáng nay|trưa nay|chiều nay|tối nay|đêm nay)\b/.test(t)) {
+      return partsToDate(today);
+    }
+    if (/\bngày mốt\b/.test(t)) {
+      return partsToDate(shiftDateParts(today, 2));
     }
 
     // dd/mm/yyyy hoặc dd/mm
@@ -215,7 +330,7 @@ const Parser = (function () {
         return `${d}/${mo}/${y}`;
       }
     }
-    return `${today.d}/${today.mo}/${today.y}`;
+    return partsToDate(today);
   }
 
   // ---- Danh mục ----

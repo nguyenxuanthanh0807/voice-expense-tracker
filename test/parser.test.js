@@ -40,6 +40,60 @@ test('parseAmount — "chục" (cách nói miền Nam)', () => {
   assert.strictEqual(Parser.parseAmount('hai trăm'), 200000);
 });
 
+test('parseAmount — tiền lóng: xị, củ, trẹo, lít', () => {
+  assert.strictEqual(Parser.parseAmount('một xị'), 100000);
+  assert.strictEqual(Parser.parseAmount('hai xị'), 200000);
+  assert.strictEqual(Parser.parseAmount('xị rưỡi'), 150000);
+  assert.strictEqual(Parser.parseAmount('nửa xị'), 50000);
+  assert.strictEqual(Parser.parseAmount('một củ'), 1000000);
+  assert.strictEqual(Parser.parseAmount('hai củ'), 2000000);
+  assert.strictEqual(Parser.parseAmount('một củ hai'), 1200000);
+  assert.strictEqual(Parser.parseAmount('một trẹo'), 1000000);
+  assert.strictEqual(Parser.parseAmount('hai trẹo'), 2000000);
+  assert.strictEqual(Parser.parseAmount('một lít'), 100000);
+  assert.strictEqual(Parser.parseAmount('hai lít'), 200000);
+  assert.strictEqual(Parser.parseAmount('một lít rưỡi'), 150000);
+  // nghĩa đen: không map thành tiền
+  assert.notStrictEqual(Parser.parseAmount('một lít xăng'), 100000);
+  assert.notStrictEqual(Parser.parseAmount('một củ cà rốt'), 1000000);
+  assert.notStrictEqual(Parser.parseAmount('trẹo chân'), 1000000);
+});
+
+test('parseAmount — rưỡi / nửa', () => {
+  assert.strictEqual(Parser.parseAmount('một triệu rưỡi'), 1500000);
+  assert.strictEqual(Parser.parseAmount('hai trăm rưỡi'), 250000);
+  assert.strictEqual(Parser.parseAmount('một trăm rưỡi'), 150000);
+  assert.strictEqual(Parser.parseAmount('một nghìn rưỡi'), 1500);
+  assert.strictEqual(Parser.parseAmount('một chục rưỡi'), 15000);
+  assert.strictEqual(Parser.parseAmount('nửa triệu'), 500000);
+  assert.strictEqual(Parser.parseAmount('nửa trăm'), 50000);
+  assert.strictEqual(Parser.parseAmount('nửa tỷ'), 500000000);
+});
+
+test('parseAmount — số rút gọn kiểu nói', () => {
+  assert.strictEqual(Parser.parseAmount('một trăm hai'), 120000);
+  assert.strictEqual(Parser.parseAmount('hai trăm năm'), 250000);
+  assert.strictEqual(Parser.parseAmount('một trăm hai nghìn'), 120000);
+  assert.strictEqual(Parser.parseAmount('một triệu hai'), 1200000);
+  assert.strictEqual(Parser.parseAmount('ba triệu năm'), 3500000);
+  assert.strictEqual(Parser.parseAmount('một triệu hai trăm'), 1200000);
+  assert.strictEqual(Parser.parseAmount('một nghìn hai'), 1200);
+  // không phá số rõ ràng
+  assert.strictEqual(Parser.parseAmount('một trăm lẻ hai'), 102000);
+  assert.strictEqual(Parser.parseAmount('một trăm linh hai'), 102000);
+  assert.strictEqual(Parser.parseAmount('một trăm hai mươi'), 120000);
+});
+
+test('parseAmount — miền Nam: trăm mốt / tư / lăm', () => {
+  assert.strictEqual(Parser.parseAmount('một trăm mốt'), 110000);
+  assert.strictEqual(Parser.parseAmount('một trăm tư'), 140000);
+  assert.strictEqual(Parser.parseAmount('một trăm lăm'), 150000);
+  // miền Bắc vẫn đọc đúng
+  assert.strictEqual(Parser.parseAmount('một trăm linh một'), 101000);
+  assert.strictEqual(Parser.parseAmount('một trăm linh tư'), 104000);
+  assert.strictEqual(Parser.parseAmount('một trăm linh năm'), 105000);
+});
+
 test('parseAmount — không có số thì trả 0', () => {
   assert.strictEqual(Parser.parseAmount('mì cay'), 0);
   assert.strictEqual(Parser.parseAmount(''), 0);
@@ -101,6 +155,25 @@ test('parse — ngày hôm qua', () => {
 test('parse — mặc định hôm nay', () => {
   const r = Parser.parse('đổ xăng hai trăm nghìn anh trả');
   assert.strictEqual(r.date, fmt(new Date()));
+});
+
+test('parse — ngày vùng miền', () => {
+  global.window = { SERVER_DATES: { today: '31/12/2026', yesterday: '30/12/2026' } };
+  try {
+    assert.strictEqual(Parser.parse('mì cay 50k bữa qua').date, '30/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k hôm kia').date, '29/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k bữa nay').date, '31/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k sáng nay').date, '31/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k ngày mốt').date, '2/1/2027');
+  } finally {
+    delete global.window;
+  }
+});
+
+test('parse — câu tiền lóng miền Nam', () => {
+  const r = Parser.parse('cà phê hai xị');
+  assert.strictEqual(r.amount, 200000);
+  assert.strictEqual(r.category, 'Cà phê');
 });
 
 test('parse — danh mục không nhận ra thì để trống', () => {
