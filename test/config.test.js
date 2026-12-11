@@ -48,7 +48,7 @@ test('config — SHEET_GID hợp lệ thì nạp được', () => {
   assert.match(r.stdout, /gid=470002712/);
 });
 
-test('getAppVersionLabel — ghép version, commit SHA Vercel và nhãn staging', () => {
+test('getAppVersionLabel — production chỉ hiện vX.Y.Z, staging hiện thêm nhãn staging', () => {
   const r = spawnSync(process.execPath, [
     '-e',
     "const { getAppVersionLabel } = require('./src/config');" +
@@ -67,8 +67,8 @@ test('getAppVersionLabel — ghép version, commit SHA Vercel và nhãn staging'
   const pkgVer = require('../package.json').version;
   assert.deepStrictEqual(JSON.parse(r.stdout.trim()), [
     `v${pkgVer}`,
-    `v${pkgVer} · 5800330`,
-    `v${pkgVer} · 5800330 · staging`,
+    `v${pkgVer}`,
+    `v${pkgVer} · staging`,
     'v2.0.0'
   ]);
 });

@@ -4,7 +4,7 @@
 // =====================================================
 
 // Khi sửa JS/CSS: tăng số này VÀ `?v=` trong views/*.ejs để tránh cache cũ.
-const CACHE = 'vet-v42';
+const CACHE = 'vet-v43';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',

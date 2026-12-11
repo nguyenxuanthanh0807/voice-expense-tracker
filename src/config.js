@@ -7,13 +7,11 @@ const SPREADSHEET_ID = process.env.SPREADSHEET_ID;
 const TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
 const PKG_VERSION = String(require('../package.json').version || '1.0.0').trim();
 
-/** Chuỗi phiên bản hiển thị ở footer (vd "v1.22.0" hoặc "v1.22.0 · abc1234 · staging") */
+/** Chuỗi phiên bản hiển thị ở footer (vd "v1.22.0" hoặc "v1.22.0 · staging") */
 function getAppVersionLabel(env = process.env) {
   const ver = String((env && env.APP_VERSION) || PKG_VERSION).replace(/^v/i, '').trim();
-  const sha = String((env && env.VERCEL_GIT_COMMIT_SHA) || '').trim().slice(0, 7);
   const vEnv = String((env && env.VERCEL_ENV) || '').trim().toLowerCase();
   const parts = [`v${ver}`];
-  if (sha) parts.push(sha);
   if (vEnv === 'preview') parts.push('staging');
   return parts.join(' · ');
 }
