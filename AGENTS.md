@@ -51,6 +51,8 @@ npm run check:size         # mỗi file <= 350 dòng
 npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
 npm run fix-black-rows     # xem trước dòng bị tô đen
 npm run clean:data         # xem trước dòng rác NHẬT KÝ / MỤC TIÊU
+npm run create:trip -- --name "ĐÀ LẠT"   # xem trước tab du lịch
+npm run create:trip -- --name "ĐÀ LẠT" --yes   # tạo tab du lịch + tổng kết
 npm run fix:goals          # chuẩn hoá tab MỤC TIÊU về cột A–J
 ```
 
@@ -121,6 +123,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 ## Key Behaviours (dễ làm hỏng)
 
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
+- Bảng có `Ai chi` + `Tiền chi` cũng là bảng chi (dùng cho tab du lịch).
+- Tab bắt đầu bằng `TỔNG KẾT` là **chỉ đọc** (app không ghi vào).
+- Tab du lịch: `DU LỊCH <tên>` + `TỔNG KẾT <tên>`; tạo bằng `npm run create:trip`.
 - Cột tiền trùng cột ngày (bảng "TIỀN CHI CỦA ANH") → `buildTable` tự tìm cột tiền khác.
 - Không copy cột checkbox "Ai Chi" khi chèn dòng (tránh tự phân loại Anh/Em sai).
 - Đọc lại dòng đích trước khi ghi (chống 2 request ghi trùng + không đè công thức).

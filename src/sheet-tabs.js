@@ -23,6 +23,7 @@ function isReadOnlySheet(title) {
   if (isSystemSheet(title)) return true;
   const t = normalizeTab(title);
   return !!t && (t.startsWith('câu trả lời biểu mẫu') ||
+    t.startsWith('tổng kết') ||
     READONLY_SHEETS.some(name => normalizeTab(name) === t));
 }
 

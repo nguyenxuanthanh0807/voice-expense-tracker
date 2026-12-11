@@ -12,6 +12,9 @@ const {
   clearPreviousHighlight, ensureDateTimeColumn, isProtectedCell
 } = require('./format');
 
+// Cột nhập tay: không copy từ dòng trên khi chèn dòng mới
+const MANUAL_COLS = new Set(['nhóm', 'chi tiết']);
+
 /**
  * Copy công thức của dòng phía trên vào các cột app KHÔNG ghi,
  * để các cột tính toán (Chênh lệch, Tiền quỹ, Trạng thái…) tự chạy.
@@ -106,6 +109,8 @@ async function copyRowFromAbove(sheets, sheetTitle, gid, table, rowIndex, writte
     // Không copy checkbox "Ai Chi" / ô TRUE-FALSE: dòng mới sẽ bị tự phân loại Anh/Em
     if (typeof v === 'boolean' || /^(true|false)$/i.test(String(v == null ? '' : v).trim())) return;
     if (normalizeCell(table.columnNames[c]) === 'ai chi') return;
+    // Cột nhập tay (Nhóm/Chi tiết) không copy sang dòng mới
+    if (MANUAL_COLS.has(normalizeCell(table.columnNames[c]))) return;
     if (String(v == null ? '' : v).trim() === '') return;
     requests.push({
       copyPaste: {
