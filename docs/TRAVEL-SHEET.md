@@ -23,8 +23,10 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
   - Cột **Dự kiến**: chị tự nhập.
   - Cột **Thực tế**: tự tính từ tab dữ liệu.
   - Dòng **Tổng cộng**: tổng dự kiến, tổng thực tế (= Đã chi), chênh lệch.
-  - Cột **Kiểm tra** báo `✓ Khớp` / `⚠ Có X chưa phân nhóm` / `⚠ Dự kiến còn/vượt`.
+  - Cột **Kiểm tra** báo `✓ Khớp` / `⚠ N khoản chưa phân nhóm (số tiền)` / `⚠ Dự kiến còn/vượt`.
+- **CHƯA PHÂN NHÓM**: bảng nhỏ liệt kê `Ngày | Nội dung | Số tiền` các khoản chưa chọn Nhóm.
 - **THEO NGƯỜI**: Anh/Em theo **Thực tế**; dòng tổng check với **Đã chi**.
+- Trên app, dòng chưa chọn Nhóm được tô cam.
 - App **không ghi** vào tab này.
 
 ## Cách dùng

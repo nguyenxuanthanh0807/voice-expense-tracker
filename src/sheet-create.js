@@ -144,6 +144,15 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
     requestBody: { values: s.rows }
   });
 
+  if (s.unassignedFormula && s.unassignedStartRow) {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${tpl.summaryTitle}'!A${s.unassignedStartRow}`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [[s.unassignedFormula]] }
+    });
+  }
+
   const requests = [
     {
       updateSheetProperties: {
@@ -191,6 +200,27 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
         horizontalAlignment: 'CENTER'
       }
     }, 'userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)'));
+  }
+
+  if (s.unassignedHeaderRow) {
+    const r = s.unassignedHeaderRow - 1;
+    requests.push(repeatCell(sheetId, r, r + 1, 0, 3, {
+      userEnteredFormat: {
+        backgroundColor: HEADER_ROW_BG,
+        textFormat: { bold: true },
+        horizontalAlignment: 'CENTER'
+      }
+    }, 'userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)'));
+  }
+
+  if (s.unassignedStartRow) {
+    const r = s.unassignedStartRow - 1;
+    requests.push(repeatCell(sheetId, r, r + 30, 0, 1, {
+      userEnteredFormat: { numberFormat: DATE_ONLY_FORMAT }
+    }, 'userEnteredFormat.numberFormat'));
+    requests.push(repeatCell(sheetId, r, r + 30, 2, 3, {
+      userEnteredFormat: { numberFormat: VND_FORMAT }
+    }, 'userEnteredFormat.numberFormat'));
   }
 
   s.inputRows.forEach(row1 => {

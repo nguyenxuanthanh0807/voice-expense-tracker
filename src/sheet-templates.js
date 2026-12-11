@@ -100,18 +100,26 @@ function travelSummary(name, dataTitle) {
     `=SUM(B${catStart}:B${catEnd})`,
     '=B14',
     `=C${catTotal}-B${catTotal}`,
-    `=IF(SUM(C${catStart}:C${catEnd})<>B14;"⚠ Có "&TEXT(B14-SUM(C${catStart}:C${catEnd});"#,##0")&" chưa phân nhóm";IF(B${catTotal}<>B13;IF(B${catTotal}>B13;"⚠ Dự kiến vượt "&TEXT(B${catTotal}-B13;"#,##0");"⚠ Dự kiến còn "&TEXT(B13-B${catTotal};"#,##0"));"✓ Khớp"))`);
+    `=IF(SUM(C${catStart}:C${catEnd})<>B14;"⚠ "&COUNTIFS(${q}!E2:E;"";${q}!C2:C;">0")&" khoản chưa phân nhóm ("&TEXT(B14-SUM(C${catStart}:C${catEnd});"#,##0")&")";IF(B${catTotal}<>B13;IF(B${catTotal}>B13;"⚠ Dự kiến vượt "&TEXT(B${catTotal}-B13;"#,##0");"⚠ Dự kiến còn "&TEXT(B13-B${catTotal};"#,##0"));"✓ Khớp"))`);
 
   push('THEO NGƯỜI');
   const payerStart = rows.length + 1;
   push('Anh', '', `=SUMIF(${q}!D:D;TRUE;${q}!C:C)`);
-  push('Em', '', `=SUMIF(${q}!D:D;FALSE;${q}!C:C)`);
+  push('Em', '', `=SUMPRODUCT((${q}!D2:D<>TRUE)*${q}!C2:C)`);
   const payerEnd = rows.length;
   const payerTotal = rows.length + 1;
   push('Tổng Anh + Em', '', `=SUM(C${payerStart}:C${payerEnd})`, '',
     `=IF(C${payerTotal}=B14;"✓ Khớp";"⚠ Lệch "&TEXT(B14-C${payerTotal};"#,##0"))`);
 
   push('Ghi chú', 'Tích "Ai chi" nếu Anh trả; bỏ trống = Em trả.');
+
+  const unassignedTitle = rows.length + 2;
+  push('');
+  push('CHƯA PHÂN NHÓM');
+  const unassignedHeader = rows.length + 1;
+  push('Ngày', 'Nội dung', 'Số tiền');
+  const unassignedStart = rows.length + 1;
+  const unassignedFormula = `=IFERROR(QUERY(${q}!A2:F; "select A, B, C where E is null and C > 0"; 0);"")`;
 
   return {
     rows,
@@ -122,14 +130,18 @@ function travelSummary(name, dataTitle) {
     fundStartRow: 7,
     inputRows: [4, 5, 8, 9, 13, ...range(catStart, catEnd)],
     percentRow: 17,
-    sectionRows: [7, 12, 18, 28],
+    sectionRows: [7, 12, 18, 28, unassignedTitle],
     headerRow: 19,
     totalRows: [catTotal, payerTotal],
     categoryStart: catStart,
     categoryEnd: catEnd,
     payerStart,
     payerEnd,
-    noteRow: rows.length
+    noteRow: 32,
+    unassignedTitleRow: unassignedTitle,
+    unassignedHeaderRow: unassignedHeader,
+    unassignedStartRow: unassignedStart,
+    unassignedFormula
   };
 }
 
