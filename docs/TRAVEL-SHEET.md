@@ -40,7 +40,14 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 
 ## Tạo chuyến mới
 
-Tạm thời dùng script (owner/admin):
+**Trong app (owner/admin):**
+
+1. Mở dashboard.
+2. Bấm **“+ Tạo sổ”** cạnh ô chọn Sheet.
+3. Chọn mẫu **Du lịch**, nhập tên chuyến (vd `ĐÀ NẴNG`).
+4. App tạo 2 tab và tự chuyển sang tab mới.
+
+Hoặc dùng script:
 
 ```bash
 npm run create:trip -- --name "ĐÀ NẴNG"
@@ -48,5 +55,3 @@ npm run create:trip -- --name "ĐÀ NẴNG" --yes
 ```
 
 Script in ra gid + link để gửi khách.
-
-> Sau này sẽ có nút **“Tạo sổ mới”** ngay trong app (giai đoạn B).

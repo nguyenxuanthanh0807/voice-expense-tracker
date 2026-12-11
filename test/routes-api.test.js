@@ -123,6 +123,7 @@ beforeEach(() => {
   fake.load(fixtures.workbook());
   app.invalidateUsersCache();
   if (app.resetGoalRateLimit) app.resetGoalRateLimit();
+  if (app.resetSheetRateLimit) app.resetSheetRateLimit();
 });
 
 // ---------- Đọc tab / bảng ----------
@@ -972,6 +973,67 @@ test('POST /api/goals — tab cũ tự đổi header H1 sang "Tên mục tiêu"'
 test('GET /stats — trang thống kê render được', async () => {
   const r = await api('GET', '/stats');
   assert.strictEqual(r.status, 200);
+});
+
+// ---------- Tạo sổ mới (owner/admin) ----------
+
+test('POST /api/sheets — member 403, owner tạo mẫu du lịch 2 tab', async () => {
+  const member = await api('POST', '/api/sheets', {
+    template: 'travel', name: 'TEST TRIP'
+  }, { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(member.status, 403);
+
+  const owner = await api('POST', '/api/sheets', {
+    template: 'travel', name: 'TEST TRIP'
+  });
+  assert.strictEqual(owner.status, 200);
+  assert.strictEqual(owner.json.dataTitle, 'DU LỊCH TEST TRIP');
+  assert.strictEqual(owner.json.summaryTitle, 'TỔNG KẾT TEST TRIP');
+
+  const titles = fake.getState().sheets.map(s => s.title);
+  assert.ok(titles.includes('DU LỊCH TEST TRIP'));
+  assert.ok(titles.includes('TỔNG KẾT TEST TRIP'));
+});
+
+test('POST /api/sheets — mẫu trống chỉ tạo 1 tab', async () => {
+  const r = await api('POST', '/api/sheets', {
+    template: 'blank', name: 'SỔ MỚI'
+  });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.dataTitle, 'SỔ MỚI');
+  assert.strictEqual(r.json.summaryTitle, null);
+  const titles = fake.getState().sheets.map(s => s.title);
+  assert.ok(titles.includes('SỔ MỚI'));
+  assert.ok(!titles.includes('TỔNG KẾT SỔ MỚI'));
+});
+
+test('POST /api/sheets — trùng tên 409, tên sai 400', async () => {
+  const first = await api('POST', '/api/sheets', {
+    template: 'travel', name: 'TRÙNG TÊN'
+  });
+  assert.strictEqual(first.status, 200);
+
+  const dup = await api('POST', '/api/sheets', {
+    template: 'travel', name: 'TRÙNG TÊN'
+  });
+  assert.strictEqual(dup.status, 409);
+
+  const bad = await api('POST', '/api/sheets', {
+    template: 'travel', name: 'A/B'
+  });
+  assert.strictEqual(bad.status, 400);
+});
+
+test('GET /dashboard — owner thấy nút Tạo sổ, member không thấy', async () => {
+  const owner = await page('/dashboard');
+  assert.strictEqual(owner.status, 200);
+  assert.match(owner.text, /id="newSheetBtn"/);
+  assert.match(owner.text, /id="newSheetModal"/);
+  assert.match(owner.text, /\/js\/sheets\.js\?v=1/);
+
+  const member = await page('/dashboard', { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(member.status, 200);
+  assert.doesNotMatch(member.text, /id="newSheetBtn"/);
 });
 
 // ---------- Giới hạn dung lượng ----------

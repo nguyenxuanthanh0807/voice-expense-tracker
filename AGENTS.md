@@ -126,6 +126,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Bảng có `Ai chi` + `Tiền chi` cũng là bảng chi (dùng cho tab du lịch).
 - Tab bắt đầu bằng `TỔNG KẾT` là **chỉ đọc** (app không ghi vào).
 - Tab du lịch: `DU LỊCH <tên>` + `TỔNG KẾT <tên>`; tạo bằng `npm run create:trip`.
+- Tạo sổ trong app: `POST /api/sheets` (owner/admin), mẫu `travel` / `blank`.
 - Cột tiền trùng cột ngày (bảng "TIỀN CHI CỦA ANH") → `buildTable` tự tìm cột tiền khác.
 - Không copy cột checkbox "Ai Chi" khi chèn dòng (tránh tự phân loại Anh/Em sai).
 - Đọc lại dòng đích trước khi ghi (chống 2 request ghi trùng + không đè công thức).
