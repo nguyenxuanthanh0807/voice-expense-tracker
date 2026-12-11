@@ -282,11 +282,12 @@ function appendHistoryRow(result) {
       cb.onchange = function () { togglePayer(this); };
       td.appendChild(cb);
     } else if (c.i === categoryCol) {
-      td.className = 'category-cell';
+      const cur = String(values[c.i] || '');
+      td.className = 'category-cell' + (cur ? '' : ' category-missing');
       const sel = document.createElement('select');
       sel.className = 'category-select';
       sel.dataset.row = String(result.insertedRow || '');
-      sel.dataset.prev = String(values[c.i] || '');
+      sel.dataset.prev = cur;
       sel.setAttribute('aria-label', 'Nhóm');
       sel.onchange = function () { changeCategory(this); };
       const blank = document.createElement('option');
@@ -300,7 +301,6 @@ function appendHistoryRow(result) {
         op.textContent = o;
         sel.appendChild(op);
       });
-      const cur = String(values[c.i] || '');
       if (cur && !opts.includes(cur)) {
         const op = document.createElement('option');
         op.value = cur;
@@ -415,6 +415,8 @@ async function changeCategory(select) {
     }
 
     select.dataset.prev = category;
+    const td = select.closest('td');
+    if (td) td.classList.toggle('category-missing', !category);
     showToast(`✅ Dòng ${row}: ${category || 'bỏ nhóm'}`, 'ok');
   } catch (err) {
     select.value = prev;

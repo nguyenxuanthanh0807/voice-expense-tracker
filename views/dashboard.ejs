@@ -209,6 +209,11 @@
       max-width: 150px; padding: 4px 6px; border: 1px solid #dde3ee;
       border-radius: 6px; background: #fff; font-size: 12px; color: #1f2937;
     }
+    .category-cell.category-missing { background: #fff4e5; }
+    .category-cell.category-missing .category-select {
+      border-color: #f59e0b; background: #fffaf0;
+    }
+    .category-hint { font-size: 12px; color: #b45309; margin: 4px 0 8px; }
 
     .submit-btn {
       margin-top: 16px; width: 100%; padding: 14px;
@@ -422,6 +427,7 @@
               <% }) %>
             </select>
           </div>
+          <p class="category-hint">Chọn Nhóm để tổng kết tính đúng.</p>
         <% } %>
         <div class="prow"><span class="k">Số tiền</span>
           <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0"></div>
@@ -474,6 +480,9 @@
       <% if (payerCol >= 0) { %>
         <p class="payer-hint">✅ Tích = Anh trả · ☐ Bỏ tích = Em trả — ghi thẳng vào Sheet, không cần mở Google Docs.</p>
       <% } %>
+      <% if (categoryCol >= 0) { %>
+        <p class="category-hint">🟠 Dòng tô cam là chưa chọn Nhóm — chọn Nhóm để tổng kết tính đúng.</p>
+      <% } %>
       <% if (recent && recent.length > 0 && historyCols && historyCols.length > 0) { %>
         <div class="table-scroll">
         <table class="history-table">
@@ -495,7 +504,7 @@
                              aria-label="Anh trả" <%= meta.payer ? 'checked' : '' %>>
                     </td>
                   <% } else if (c.i === categoryCol) { %>
-                    <td class="category-cell">
+                    <td class="category-cell <%= String(row[c.i] || '').trim() === '' ? 'category-missing' : '' %>">
                       <select class="category-select" data-row="<%= meta.row %>"
                               data-prev="<%= row[c.i] || '' %>" onchange="changeCategory(this)"
                               aria-label="Nhóm">
@@ -623,7 +632,7 @@
   <script src="/js/nav.js?v=1"></script>
   <script src="/js/parser.js?v=28"></script>
   <script src="/js/recognition.js?v=27"></script>
-  <script src="/js/ui.js?v=30"></script>
+  <script src="/js/ui.js?v=31"></script>
   <script src="/js/sheets.js?v=1"></script>
 </body>
 </html>

@@ -137,6 +137,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
 - Bảng có `Ai chi` + `Tiền chi` cũng là bảng chi (dùng cho tab du lịch).
 - Bảng có cột `Nhóm`: app chọn nhóm khi ghi; đổi nhóm qua `POST /api/set-category` (chỉ 1 ô).
+- Tổng kết du lịch: cảnh báo `N khoản chưa phân nhóm` + bảng `CHƯA PHÂN NHÓM` (QUERY); app tô cam dòng chưa chọn Nhóm.
 - Tab bắt đầu bằng `TỔNG KẾT` là **chỉ đọc** (app không ghi vào).
 - Tab du lịch: `DU LỊCH <tên>` + `TỔNG KẾT <tên>`; tạo bằng `npm run create:trip`.
 - Tạo sổ trong app: `POST /api/sheets` (owner/admin), mẫu `travel` / `blank`.
