@@ -426,12 +426,14 @@
         <div class="prow"><span class="k">Số tiền</span>
           <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0"></div>
         <div class="amount-preview" id="amountPreview"></div>
+        <% if (payerCol >= 0) { %>
         <div class="prow"><span class="k">Ai trả</span>
           <select class="v-edit" id="pPayer">
             <option value="em">Em trả</option>
             <option value="anh">Anh trả</option>
           </select>
         </div>
+        <% } %>
         <div class="prow"><span class="k">Ghi chú</span>
           <input class="v-edit" id="pNote" type="text" placeholder="Nội dung chi tiêu"></div>
       </div>
