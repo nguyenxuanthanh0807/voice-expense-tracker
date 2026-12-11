@@ -140,10 +140,16 @@ function canEditGoals(user) {
   return !!user && (user.role === 'owner' || user.role === 'admin');
 }
 
+/** owner/admin được tạo sổ/tab mới trong file Sheet */
+function canManageSheets(user) {
+  if (!authRequired()) return true;
+  return !!user && (user.role === 'owner' || user.role === 'admin');
+}
+
 module.exports = {
   GOOGLE_CLIENT_ID, SESSION_COOKIE, SESSION_TTL_MS,
   signSession, verifySession, parseCookies,
   setSessionCookie, clearSessionCookie,
   verifyGoogleCredential,
-  authContext, authRequired, requireLogin, canEditGoals
+  authContext, authRequired, requireLogin, canEditGoals, canManageSheets
 };

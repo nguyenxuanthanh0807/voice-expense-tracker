@@ -17,7 +17,8 @@ const {
   summarizeTable, payerColumnOf, payerValue, rowAmount
 } = require('../table-totals');
 const { buildTableOptions, weekOf } = require('../table-options');
-const { requireLogin, authRequired, GOOGLE_CLIENT_ID } = require('../auth');
+const { requireLogin, authRequired, GOOGLE_CLIENT_ID, canManageSheets } = require('../auth');
+const { TEMPLATES } = require('../sheet-templates');
 
 /** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
 function formatTotal(n) {
@@ -56,7 +57,11 @@ app.get('/dashboard', requireLogin, async (req, res) => {
 
   try {
     const sheets = getSheetsClient();
-    const meta = await getSpreadsheetMeta(sheets);
+    let meta = await getSpreadsheetMeta(sheets);
+    // Tab vừa tạo có thể chưa có trong cache 10 giây → đọc lại 1 lần.
+    if (meta.length > 0 && !meta.some(m => m.sheetId === currentSheetId)) {
+      meta = await getSpreadsheetMeta(sheets, { fresh: true });
+    }
     sheetList = meta.map(m => ({
       sheetId: m.sheetId, title: m.title, index: m.index,
       readOnly: isReadOnlySheet(m.title)
@@ -202,6 +207,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     totalText,
     user: req.user || null,
     authRequired: authRequired(),
+    canManageSheets: canManageSheets(req.user),
+    sheetTemplates: TEMPLATES,
     todayVN: getTodayVN(),
     yesterdayVN: getYesterdayVN(),
     warning

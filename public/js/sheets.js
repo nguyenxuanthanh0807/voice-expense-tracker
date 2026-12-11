@@ -1,0 +1,95 @@
+// =====================================================
+// SHEETS UI — popup "Tạo sổ mới" (owner/admin)
+// =====================================================
+
+(function () {
+  'use strict';
+
+  const el = (id) => document.getElementById(id);
+
+  function showError(msg) {
+    const box = el('newSheetError');
+    if (!box) return;
+    box.textContent = msg || '';
+    box.hidden = !msg;
+  }
+
+  function preview() {
+    const box = el('newSheetPreview');
+    const nameEl = el('newSheetName');
+    const tplEl = el('newSheetTemplate');
+    if (!box || !nameEl || !tplEl) return;
+
+    const name = String(nameEl.value || '').trim();
+    if (!name) { box.textContent = ''; return; }
+
+    if (tplEl.value === 'travel') {
+      box.textContent = `Tab dữ liệu: DU LỊCH ${name}\nTab tổng kết: TỔNG KẾT ${name}`;
+    } else {
+      box.textContent = `Tab dữ liệu: ${name}`;
+    }
+  }
+
+  function openNewSheet() {
+    const modal = el('newSheetModal');
+    if (!modal) return;
+    el('newSheetName').value = '';
+    el('newSheetTemplate').value = 'travel';
+    el('newSheetCreate').disabled = false;
+    el('newSheetCreate').textContent = 'Tạo sổ';
+    showError('');
+    preview();
+    modal.classList.add('show');
+    setTimeout(() => el('newSheetName').focus(), 50);
+  }
+
+  function closeNewSheet() {
+    const modal = el('newSheetModal');
+    if (modal) modal.classList.remove('show');
+  }
+
+  async function createNewSheet() {
+    const name = String((el('newSheetName') || {}).value || '').trim();
+    const template = String((el('newSheetTemplate') || {}).value || 'travel');
+    if (!name) {
+      showError('Nhập tên chuyến / sổ.');
+      return;
+    }
+
+    const btn = el('newSheetCreate');
+    btn.disabled = true;
+    btn.textContent = 'Đang tạo...';
+    showError('');
+
+    try {
+      const res = await fetch('/api/sheets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template, name })
+      });
+      let data = {};
+      try { data = await res.json(); } catch (e) { /* ignore */ }
+
+      if (res.status === 401) { location.href = '/'; return; }
+      if (!res.ok) throw new Error(data.error || 'Không tạo được sổ mới.');
+      if (!data.dataSheetId) throw new Error('Không nhận được tab mới.');
+
+      location.href = '/dashboard?sheetId=' + encodeURIComponent(data.dataSheetId);
+    } catch (err) {
+      showError(err.message || 'Không tạo được sổ mới.');
+      btn.disabled = false;
+      btn.textContent = 'Tạo sổ';
+    }
+  }
+
+  window.openNewSheet = openNewSheet;
+  window.closeNewSheet = closeNewSheet;
+  window.createNewSheet = createNewSheet;
+  window.updateNewSheetPreview = preview;
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const modal = el('newSheetModal');
+    if (modal && modal.classList.contains('show')) closeNewSheet();
+  });
+})();

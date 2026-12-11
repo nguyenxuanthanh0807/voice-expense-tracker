@@ -279,18 +279,46 @@ function applyAppendCells(sheet, req) {
   });
 }
 
+function applyUpdateCells(sheet, req) {
+  const { range, rows } = req.updateCells || {};
+  if (!range || !rows) return;
+  const startRow = range.startRowIndex || 0;
+  const startCol = range.startColumnIndex || 0;
+  rows.forEach((row, i) => {
+    ((row && row.values) || []).forEach((cell, j) => {
+      const v = cell && cell.userEnteredValue;
+      if (!v || Object.keys(v).length === 0) {
+        setCell(sheet, startRow + i + 1, startCol + j + 1, '');
+        return;
+      }
+      const val = v.stringValue != null ? v.stringValue
+        : (v.numberValue != null ? v.numberValue
+          : (v.boolValue != null ? v.boolValue : ''));
+      setCell(sheet, startRow + i + 1, startCol + j + 1, val);
+    });
+  });
+}
+
+function applyDeleteSheet(req) {
+  const id = req.deleteSheet && req.deleteSheet.sheetId;
+  state.sheets = state.sheets.filter(s => s.sheetId !== id);
+}
+
 function applyAddSheet(req) {
   const title = req.addSheet.properties.title;
   const nextId = state.sheets.reduce((m, s) => Math.max(m, s.sheetId), 0) + 1;
-  state.sheets.push({
+  const sheet = {
     sheetId: nextId, title, index: state.sheets.length, rowCount: 1000,
     tables: [], grid: [], bg: new Map(), fmt: new Map()
-  });
+  };
+  state.sheets.push(sheet);
+  return sheet;
 }
 
 async function spreadsheetsBatchUpdate({ requestBody }) {
   const requests = (requestBody && requestBody.requests) || [];
   state.batchLog.push(...clone(requests));
+  const replies = [];
 
   for (const req of requests) {
     if (req.insertDimension) {
@@ -311,11 +339,22 @@ async function spreadsheetsBatchUpdate({ requestBody }) {
     } else if (req.appendCells) {
       const sheet = sheetById(req.appendCells.sheetId);
       if (sheet) applyAppendCells(sheet, req);
+    } else if (req.updateCells) {
+      const sheet = sheetById(req.updateCells.range.sheetId);
+      if (sheet) applyUpdateCells(sheet, req);
     } else if (req.addSheet) {
-      applyAddSheet(req);
+      const sheet = applyAddSheet(req);
+      replies.push({
+        addSheet: {
+          properties: { sheetId: sheet.sheetId, title: sheet.title, index: sheet.index }
+        }
+      });
+    } else if (req.deleteSheet) {
+      applyDeleteSheet(req);
+      replies.push({ deleteSheet: {} });
     }
   }
-  return { data: {} };
+  return { data: { replies } };
 }
 
 function clone(v) {
