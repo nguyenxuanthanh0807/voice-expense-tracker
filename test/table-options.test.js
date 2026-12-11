@@ -82,6 +82,23 @@ test('buildTableOptions — hasPayer theo cột "Ai Chi"', () => {
   assert.strictEqual(opts[1].hasPayer, false);
 });
 
+test('buildTableOptions — giữ kind để client tự chọn bảng thu/chi', () => {
+  const opts = buildTableOptions([
+    { ...tbl('TỔNG CHI TUẦN 01', 2), kind: 'expense' },
+    { ...tbl('TỔNG THU CHẠY SHIP', 2), kind: 'income' }
+  ], 'TỔNG THU CHẠY SHIP');
+
+  assert.strictEqual(opts.find(o => o.key === 'TỔNG THU CHẠY SHIP').kind, 'income');
+  assert.strictEqual(opts.find(o => o.key === 'TỔNG CHI TUẦN 01').kind, 'expense');
+});
+
+test('optionLabel — ưu tiên dataRows (bỏ dòng trắng) nếu có', () => {
+  assert.strictEqual(
+    optionLabel({ key: 'TỔNG CHI TUẦN 04', rows: 2, dataRows: 0 }),
+    'Tuần 04 · 0 dòng'
+  );
+});
+
 test('buildTableOptions — rỗng / null an toàn', () => {
   assert.deepStrictEqual(buildTableOptions(null, 'x'), []);
   assert.deepStrictEqual(buildTableOptions([], null), []);

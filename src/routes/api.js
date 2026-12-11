@@ -6,8 +6,9 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, listSheets, invalidateValuesCache
 } = require('../sheets-client');
 const {
-  detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate, colLetter
+  detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate, colLetter, amountTypeWarning
 } = require('../tables');
+const { pickTableForSubmit } = require('../table-options');
 const { insertRowInTable } = require('../writer');
 const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo');
 const { appendLog } = require('../log');
@@ -69,9 +70,8 @@ app.post('/api/submit-expense', requireLogin,
   async (req, res) => {
   try {
     const t0 = Date.now(), timings = {};
-    // payer: parser đã tách "anh/em trả" nhưng app chưa dùng để chọn cột
-    // (dành cho tính năng "chọn ai chi ngay khi nói" — P5)
-    const { date, category, amount, payer, note, sheetId, tableKey } = req.body;
+    // payer: parser tách "anh/em trả" → app ghi thẳng vào cột checkbox "Ai Chi"
+    const { date, category, amount, payer, note, sheetId, tableKey, type } = req.body;
     const amountNum = Number(amount) || 0;
 
     if (!amountNum && !category && !note) {
@@ -91,17 +91,16 @@ app.post('/api/submit-expense', requireLogin,
     if (isReadOnlySheet(current.title)) {
       return res.status(400).json({ error: 'Tab này chỉ đọc, không ghi chi tiêu vào được.' });
     }
-
     const rows = await readAllValues(sheets, current.title);
     timings.read = Date.now() - t0 - timings.meta;
     const tables = detectTables(rows, current.tables || []);
     if (tables.length === 0) {
       return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });
     }
-
-    let table = tables.find(t => t.key === String(tableKey));
-    if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
-
+    // type do client gửi lên: income / expense. Chọn đúng loại bảng và chặn ghi nhầm.
+    const picked = pickTableForSubmit(tables, tableKey, type);
+    if (picked.error) return res.status(400).json({ error: picked.error });
+    const table = picked.table;
     // Chống ghi trùng: cùng nội dung + số tiền vừa được ghi trong 2 phút
     // (trường hợp mạng lỗi, người dùng bấm ghi lại lần nữa).
     // force=true: người dùng đã xác nhận muốn ghi thêm (2 khoản giống nhau thật).
@@ -117,13 +116,9 @@ app.post('/api/submit-expense', requireLogin,
     }
     let rowValues;
     try {
-      rowValues = buildRowValues(table, {
-        date, amount: amountNum, payer, category,
-        note: note || (table.categoryCol >= 0 ? '' : category)
-      });
-    } catch (e) {
-      return res.status(400).json({ error: e.message });
-    }
+      rowValues = buildRowValues(table, { date, amount: amountNum, payer, category,
+        note: note || (table.categoryCol >= 0 ? '' : category) });
+    } catch (e) { return res.status(400).json({ error: e.message }); }
 
     // Hai request cùng lúc vào cùng bảng sẽ chạy tuần tự; bên trong
     // insertRowInTable còn đọc lại dòng đích trước khi ghi (chống ghi trùng).
@@ -149,12 +144,7 @@ app.post('/api/submit-expense', requireLogin,
     timings.log = Date.now() - tLog;
 
     // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
-    let warning = null;
-    if (table.amountCol >= 0 && table.amountColType === 'TEXT') {
-      const colName = String(table.columnNames[table.amountCol] || 'Tiền chi').trim();
-      warning = `Cột "${colName}" đang là kiểu TEXT nên số tiền không cộng được. ` +
-        'Trong Google Sheets: bấm tiêu đề cột → Change type → Currency.';
-    }
+    const warning = amountTypeWarning(table);
 
     // Token hoàn tác (5 phút) — gắn với đúng dòng vừa ghi
     // mode=fill: chỉ so các ô app đã ghi (công thức/checkbox có thể đổi mà không sao)
@@ -173,6 +163,7 @@ app.post('/api/submit-expense', requireLogin,
     timings.total = Date.now() - t0;
     console.log('[write]', JSON.stringify(timings));
     res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning,
+      payer: (payer === 'anh' || payer === 'em') ? payer : null,
       ...(process.env.WRITE_TIMING === '1' ? { timings } : {}) });
   } catch (err) {
     console.error('Submit error:', err);

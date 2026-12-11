@@ -12,6 +12,7 @@ const fs = require('fs');
 const { google } = require('googleapis');
 
 const { SPREADSHEET_ID, SHEET_GID } = require('./config');
+const { colLetter } = require('./tables');
 const { wrapSheetsClient } = require('./retry');
 
 const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
@@ -138,6 +139,50 @@ async function readAllValues(sheets, sheetTitle, opts = {}) {
   return data;
 }
 
+// Cache lựa chọn dropdown (data validation) 60 giây
+const VALIDATION_TTL_MS = 60 * 1000;
+const _validationCache = new Map();   // `${title}|${col}` -> { at, options }
+
+/**
+ * Đọc danh sách lựa chọn dropdown của 1 cột (ONE_OF_LIST).
+ * Dùng cho cột "Nhóm" để app giống dropdown trong Sheet.
+ */
+async function readColumnOptions(sheets, sheetTitle, colIndex) {
+  const key = `${sheetTitle}|${colIndex}`;
+  const hit = _validationCache.get(key);
+  if (hit && Date.now() - hit.at < VALIDATION_TTL_MS) return hit.options;
+
+  let options = [];
+  try {
+    const col = colLetter(colIndex + 1);
+    const res = await sheets.spreadsheets.get({
+      spreadsheetId: SPREADSHEET_ID,
+      ranges: [`'${sheetTitle}'!${col}1:${col}3`],
+      includeGridData: true,
+      fields: 'sheets(data(rowData(values(dataValidation))))'
+    });
+    const rowData = ((res.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
+    for (const rd of rowData) {
+      const cells = (rd && rd.values) || [];
+      for (const cell of cells) {
+        const cond = cell && cell.dataValidation && cell.dataValidation.condition;
+        if (cond && cond.type === 'ONE_OF_LIST' && Array.isArray(cond.values)) {
+          options = cond.values
+            .map(v => String((v && v.userEnteredValue) || '').trim())
+            .filter(Boolean);
+          break;
+        }
+      }
+      if (options.length > 0) break;
+    }
+  } catch (e) {
+    options = [];
+  }
+
+  _validationCache.set(key, { at: Date.now(), options });
+  return options;
+}
+
 module.exports = {
   SCOPES,
   loadServiceAccount,
@@ -150,5 +195,6 @@ module.exports = {
   getSpreadsheetMeta,
   listSheets,
   resolveSheetTitle,
-  readAllValues
+  readAllValues,
+  readColumnOptions
 };

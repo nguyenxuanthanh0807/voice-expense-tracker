@@ -5,7 +5,7 @@
 // KHÔNG ghi gì vào Sheet.
 // =====================================================
 
-const { parseMoneyCell, isTotalRow, normalizeCell } = require('./tables');
+const { parseMoneyCell, isTotalRowIn, normalizeCell } = require('./tables');
 const { getTodayVN, serialToVN } = require('./time');
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -124,7 +124,7 @@ function summarizeMonth(rows, table, month) {
 
   for (let i = from; i <= to; i++) {
     const row = list[i] || [];
-    if (isTotalRow(row)) continue;
+    if (isTotalRowIn(row, table)) continue;
 
     const p = parseDateParts(row[dateCol], year);
     if (!p || p.y !== year || p.m !== monthNum) continue;
@@ -228,7 +228,7 @@ function summarizeRange(rows, table, from, to, amountColOverride) {
 
   for (let i = first; i <= last; i++) {
     const row = list[i] || [];
-    if (isTotalRow(row)) continue;
+    if (isTotalRowIn(row, table)) continue;
 
     const p = parseDateParts(row[dateCol], fallbackYear);
     if (!p) continue;
