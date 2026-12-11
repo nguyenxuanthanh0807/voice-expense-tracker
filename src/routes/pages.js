@@ -3,10 +3,10 @@
 // =====================================================
 const { SHEET_GID, SPREADSHEET_ID } = require('../config');
 const {
-  getSheetsClient, getSpreadsheetMeta, readAllValues
+  getSheetsClient, getSpreadsheetMeta, readAllValues, readColumnOptions
 } = require('../sheets-client');
 const {
-  detectTables, isReadOnlySheet, normalizeCell, colLetter
+  detectTables, isReadOnlySheet, normalizeCell, colLetter, amountTypeWarning
 } = require('../tables');
 const {
   serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey
@@ -51,6 +51,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let recentMeta = [];
   let payerCol = -1;
   let categoryCol = -1;
+  let categoryOptions = [];
   let totals = null;
   let totalText = {};
   let tableOptions = [];
@@ -92,11 +93,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       headerRowValues = rows[table.headerRow] || [];
 
       // Cảnh báo nếu cột tiền của Table đang là TEXT (không cộng được)
-      if (table.amountCol >= 0 && table.amountColType === 'TEXT') {
-        const colName = String(headerRowValues[table.amountCol] || table.columnNames[table.amountCol] || 'Tiền chi').trim();
-        warning = `Cột "${colName}" đang là kiểu TEXT nên số tiền không cộng được. ` +
-          'Trong Google Sheets: bấm tiêu đề cột → Change type → Currency.';
-      }
+      warning = amountTypeWarning(table);
 
       // Cột hiển thị: chỉ cột có tiêu đề thật, ẩn cột "Đã phê duyệt" (để trống chờ duyệt)
       const cols = [];
@@ -133,13 +130,18 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       const recentRowNos = [];
       // Bảng tuần: hiện đủ dòng để còn tích "Ai Chi"; bảng khác giới hạn cho nhẹ
       const historyLimit = weekOf(table) > 0 ? 100 : 30;
+      const rowDateCol = table.dateCol || 0;
+      const rowNoteCol = table.noteCol >= 0 ? table.noteCol : -1;
       for (let i = table.lastDataRow; i > table.headerRow && recent.length < historyLimit; i--) {
         const row = (rows[i] || []).slice();
-        if (row.some(c => String(c).trim() !== '')) {
-          if (dateTimes[i]) row[table.dateCol || 0] = dateTimes[i];
-          recent.push(row);
-          recentRowNos.push(i + 1);
-        }
+        // Bỏ dòng chỉ có công thức/checkbox: chưa có ngày, nội dung và số tiền
+        const hasDate = String(row[rowDateCol] == null ? '' : row[rowDateCol]).trim() !== '';
+        const hasNote = rowNoteCol >= 0 &&
+          String(row[rowNoteCol] == null ? '' : row[rowNoteCol]).trim() !== '';
+        if (!hasDate && !hasNote && !(rowAmount(row, table) > 0)) continue;
+        if (dateTimes[i]) row[rowDateCol] = dateTimes[i];
+        recent.push(row);
+        recentRowNos.push(i + 1);
       }
 
       // Ai đã nhập? Ghép với tab NHẬT KÝ theo (tab | bảng | ngày ghi)
@@ -169,6 +171,14 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       // Dòng TỔNG (giống dòng tổng trong Google Sheets) + cột checkbox "Ai Chi"
       payerCol = payerColumnOf(table);
       categoryCol = table.categoryCol >= 0 ? table.categoryCol : -1;
+      if (categoryCol >= 0) {
+        try {
+          categoryOptions = await readColumnOptions(sheets, sheetTitle, categoryCol);
+        } catch (e) {
+          categoryOptions = [];
+        }
+        if (categoryOptions.length === 0) categoryOptions = TRAVEL_CATEGORIES;
+      }
 
       // Đưa cột "Ai Chi" lên ngay sau NGÀY để bấm được ngay trên điện thoại
       // (giữ nguyên thứ tự các cột còn lại)
@@ -206,7 +216,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     recentMeta,
     payerCol,
     categoryCol,
-    categoryOptions: categoryCol >= 0 ? TRAVEL_CATEGORIES : [],
+    categoryOptions,
     totals,
     totalText,
     user: req.user || null,

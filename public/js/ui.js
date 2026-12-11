@@ -14,6 +14,8 @@ function renderParsed(data) {
     const hit = Array.from(groupSel.options).find(o => o.value && o.value.toLowerCase() === want);
     groupSel.value = hit ? hit.value : '';
   }
+  const payerSel = document.getElementById('pPayer');
+  if (payerSel) payerSel.value = data.payer === 'anh' ? 'anh' : 'em';
   document.getElementById('pAmount').value = data.amount ? String(data.amount) : '';
   // Ghi chú mặc định = danh mục (đúng như app sẽ ghi), không có thì lấy câu nói gốc
   document.getElementById('pNote').value = data.category || data.note || '';
@@ -76,13 +78,19 @@ function withTimeVN(dateStr) {
   return `${s} ${time}`;
 }
 
-/** Chọn bảng có nhãn khớp với loại dữ liệu */
+/** Chọn bảng có kind khớp với loại dữ liệu (income / expense) */
 function autoSelectTable(type) {
   const sel = document.getElementById('tableSelect');
   if (!sel || sel.disabled) return;
-  const want = type === 'income' ? 'thu nhập' : 'chi phí';
-  const opt = Array.from(sel.options).find(o => o.textContent.toLowerCase().includes(want));
-  if (opt) sel.value = opt.value;
+  const wantKind = type === 'income' ? 'income' : 'expense';
+  const options = Array.from(sel.options);
+  const opt = options.find(o => o.dataset.kind === wantKind) ||
+    options.find(o => o.textContent.toLowerCase().includes(wantKind === 'income' ? 'thu nhập' : 'chi phí'));
+  if (!opt) return;
+  sel.value = opt.value;
+  window.CURRENT_TABLE_KEY = opt.value;
+  const hist = document.getElementById('historyTableSelect');
+  if (hist) hist.value = opt.value;
 }
 
 function formatVND(n) {
@@ -118,12 +126,14 @@ async function submitToSheet() {
     const dateInput = document.getElementById('pDate');
     const categoryInput = document.getElementById('pCategory');
     const groupInput = document.getElementById('pGroup');
+    const payerInput = document.getElementById('pPayer');
     const amountInput = document.getElementById('pAmount');
     const noteInput = document.getElementById('pNote');
 
     const dateVal = (dateInput.value || '').trim();
     const categoryVal = (categoryInput.value || '').trim();
     const groupVal = groupInput ? (groupInput.value || '').trim() : '';
+    const payerVal = payerInput ? (payerInput.value || '').trim() : '';
     const amountVal = Number(amountInput.value) || 0;
     const noteVal = (noteInput.value || '').trim();
 
@@ -145,6 +155,8 @@ async function submitToSheet() {
       date: withTimeVN(dateVal),
       category: groupInput ? groupVal : categoryVal,
       amount: amountVal,
+      payer: payerVal,
+      type: parsedData.type,
       note: noteVal || categoryVal,
       tableKey: tableSelect ? tableSelect.value : '',
       sheetId: sheetSelect ? sheetSelect.value : ''
@@ -181,7 +193,12 @@ async function submitToSheet() {
       setTimeout(() => showToast('⚠️ ' + result.warning, 'err'), 1500);
     }
 
-    const added = appendHistoryRow(result);
+    // Vừa ghi sang bảng khác bảng đang xem (auto chọn thu/chi) → tải lại để
+    // lịch sử + cột "Ai Chi" đúng bảng, tránh append nhầm cột.
+    const pageTableKey = window.PAGE_TABLE_KEY || window.CURRENT_TABLE_KEY || '';
+    const added = (!result.tableKey || !pageTableKey || result.tableKey === pageTableKey)
+      ? appendHistoryRow(result)
+      : false;
     showUndo(result);
     resetParsedPanel();
 
@@ -242,6 +259,9 @@ function appendHistoryRow(result) {
   const categoryCol = Number(window.CATEGORY_COL);
   const amountCol = Number(window.AMOUNT_COL);
   const amount = amountCol >= 0 ? Number(values[amountCol]) || 0 : 0;
+  const payer = result.payer === 'anh' ? true
+    : result.payer === 'em' ? false
+      : values[payerCol] === true;
 
   const tr = document.createElement('tr');
   tr.dataset.row = String(result.insertedRow || '');
@@ -250,7 +270,7 @@ function appendHistoryRow(result) {
   cols.forEach(c => {
     const td = document.createElement('td');
     if (c.i === payerCol) {
-      // Dòng mới chưa tích "Ai Chi" → mặc định Em trả (giống Sheet)
+      // Giữ đúng "Ai Chi" vừa ghi (Anh/Em); không có thì mặc định Em trả
       td.className = 'payer-cell';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
@@ -258,6 +278,7 @@ function appendHistoryRow(result) {
       cb.dataset.row = String(result.insertedRow || '');
       cb.title = 'Tích: Anh trả — Bỏ tích: Em trả';
       cb.setAttribute('aria-label', 'Anh trả');
+      cb.checked = payer;
       cb.onchange = function () { togglePayer(this); };
       td.appendChild(cb);
     } else if (c.i === categoryCol) {
@@ -300,7 +321,7 @@ function appendHistoryRow(result) {
   tr.appendChild(by);
 
   tbody.prepend(tr);
-  bumpTotals(amount);
+  bumpTotals(amount, payer);
   return true;
 }
 
@@ -330,9 +351,9 @@ function applyTotals(totals) {
 
 /**
  * Cộng/trừ 1 khoản vào dòng TỔNG (dùng khi thêm / hoàn tác 1 dòng).
- * Dòng mới mặc định Em trả nên chỉ cộng vào cột "Tiền chi" và "Em trả".
+ * payer = true → Anh trả; false → Em trả.
  */
-function bumpTotals(delta) {
+function bumpTotals(delta, payer) {
   const n = Number(delta) || 0;
   if (!n) return;
   const cols = window.HISTORY_COLS || [];
@@ -340,7 +361,9 @@ function bumpTotals(delta) {
   document.querySelectorAll('.history-table tfoot td.total-num').forEach(td => {
     const col = Number(td.dataset.col);
     const label = (cols.find(c => c.i === col) || {}).label || '';
-    if (col === amountCol || /em trả/i.test(label)) {
+    const isAnh = /anh trả/i.test(label);
+    const isEm = /em trả/i.test(label);
+    if (col === amountCol || (payer && isAnh) || (!payer && isEm)) {
       td.textContent = formatNumText(parseNumText(td.textContent) + n);
     }
   });
@@ -489,7 +512,9 @@ async function undoLast() {
     const tbody = document.querySelector('.history-table tbody');
     const first = tbody && tbody.firstElementChild;
     if (first) {
-      bumpTotals(-(Number(first.dataset.amount) || 0));
+      const cb = first.querySelector('.payer-check');
+      const payer = cb ? cb.checked : false;
+      bumpTotals(-(Number(first.dataset.amount) || 0), payer);
       first.remove();
     }
 

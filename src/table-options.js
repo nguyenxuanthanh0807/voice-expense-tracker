@@ -32,7 +32,7 @@ function rawName(table) {
 function optionLabel(table) {
   const week = weekOf(table);
   if (week > 0) {
-    const rows = Number(table.rows) || 0;
+    const rows = Number(table.dataRows != null ? table.dataRows : table.rows) || 0;
     return `Tuần ${String(week).padStart(2, '0')} · ${rows} dòng`;
   }
   return (table && table.label) || '';
@@ -42,7 +42,7 @@ function optionLabel(table) {
  * Danh sách option cho select chọn bảng / tuần.
  * @param {Array}  tables     kết quả detectTables()
  * @param {string} currentKey bảng đang xem
- * @returns {Array<{key:string,label:string,week:number,rows:number,hasPayer:boolean,selected:boolean}>}
+ * @returns {Array<{key:string,label:string,week:number,rows:number,kind:string,hasPayer:boolean,selected:boolean}>}
  */
 function buildTableOptions(tables, currentKey) {
   const list = Array.isArray(tables) ? tables : [];
@@ -53,6 +53,7 @@ function buildTableOptions(tables, currentKey) {
     label: optionLabel(t),
     week: weekOf(t),
     rows: Number(t.rows) || 0,
+    kind: t.kind || '',
     hasPayer: payerColumnOf(t) >= 0,
     selected: String(t.key) === key
   }));
@@ -79,4 +80,26 @@ function buildTableOptions(tables, currentKey) {
     .map(x => x.o);
 }
 
-module.exports = { WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel, buildTableOptions };
+/**
+ * Chọn bảng để ghi theo tableKey + loại dữ liệu (income / expense).
+ * @returns {{table:object}|{error:string}}
+ */
+function pickTableForSubmit(tables, tableKey, type) {
+  const list = Array.isArray(tables) ? tables : [];
+  const wantKind = type === 'income' ? 'income' : (type === 'expense' ? 'expense' : '');
+  let table = list.find(t => t.key === String(tableKey));
+  if (!table && wantKind) table = list.find(t => t.kind === wantKind);
+  if (!table) table = list.find(t => t.kind === 'expense') || list[0];
+  if (!table) return { error: 'Không tìm thấy bảng nào trong sheet này' };
+  if (wantKind && table.kind !== wantKind) {
+    const wantLabel = wantKind === 'income' ? 'thu nhập' : 'chi phí';
+    return {
+      error: `Bảng "${table.label}" không phải bảng ${wantLabel}. Chọn lại bảng rồi ghi.`
+    };
+  }
+  return { table };
+}
+
+module.exports = {
+  WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel, buildTableOptions, pickTableForSubmit
+};

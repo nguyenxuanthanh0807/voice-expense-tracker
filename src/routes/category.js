@@ -9,7 +9,7 @@ const { SHEET_GID, SPREADSHEET_ID } = require('../config');
 const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache
 } = require('../sheets-client');
-const { detectTables, isReadOnlySheet, isTotalRow, colLetter } = require('../tables');
+const { detectTables, isReadOnlySheet, isTotalRowIn, colLetter } = require('../tables');
 const { withLock } = require('../lock');
 const { appendLog } = require('../log');
 const { createLimiter, rateLimit } = require('../rate-limit');
@@ -66,7 +66,7 @@ module.exports = function register(app) {
 
         const row = rows[rowNo - 1] || [];
         const hasData = row.some(v => String(v == null ? '' : v).trim() !== '');
-        if (isTotalRow(row) || !hasData) {
+        if (isTotalRowIn(row, table) || !hasData) {
           return res.status(400).json({ error: 'Dòng này không có dữ liệu để đổi nhóm.' });
         }
 

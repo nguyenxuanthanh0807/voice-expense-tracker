@@ -4,7 +4,7 @@
 // Chỉ ĐỌC mảng values đã lấy từ Sheet.
 // =====================================================
 
-const { normalizeCell, parseMoneyCell, isTotalRow } = require('./tables');
+const { normalizeCell, parseMoneyCell, isTotalRowIn } = require('./tables');
 
 // Cột tiền cần cộng ở dòng tổng: "Chi phí (Anh trả)", "Chi phí (Em trả)",
 // "Tiền chi", "Thu nhập (thực tế)", "Đã chi"...
@@ -123,7 +123,7 @@ function summarizeTable(rows, table) {
 
   for (let i = from; i <= to; i++) {
     const row = list[i] || [];
-    if (isTotalRow(row)) continue;
+    if (isTotalRowIn(row, table)) continue;
     const blank = row.slice(0, 10).every(v => String(v == null ? '' : v).trim() === '');
     if (blank) continue;
 

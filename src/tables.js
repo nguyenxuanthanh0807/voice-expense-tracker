@@ -3,7 +3,7 @@
 // Hàm thuần: không gọi Google API, không đụng file/mạng.
 // =====================================================
 
-const { withTime } = require('./time');
+const { formatVND, buildNoteText, buildRowValues } = require('./row-values');
 const { isSystemSheet, isReadOnlySheet } = require('./sheet-tabs');
 
 // ---------- Nhận diện các BẢNG có trong sheet ----------
@@ -34,18 +34,33 @@ function isHeaderRemnant(row) {
   return leftEmpty && hasNoteHeader;
 }
 
-/** Dòng tổng kết: TỔNG / CÒN LẠI */
-function isTotalRow(row) {
-  const c = (row || []).map(normalizeCell);
+/** Cắt 1 dòng theo vùng cột [startCol, endCol) — không truyền thì giữ nguyên */
+function rowWindow(row, startCol, endCol) {
+  if (startCol == null && endCol == null) return row || [];
+  return (row || []).slice(startCol || 0, endCol == null ? undefined : endCol);
+}
+
+/** Dòng tổng kết: TỔNG / CÒN LẠI (chỉ xét vùng cột truyền vào) */
+function isTotalRow(row, startCol, endCol) {
+  const c = rowWindow(row, startCol, endCol).map(normalizeCell);
   return c.some(x => x === 'tổng' || x === 'còn lại');
 }
 
+/** Dòng tổng kết của đúng bảng — bỏ qua bảng phụ nằm ngoài các cột của bảng */
+function isTotalRowIn(row, table) {
+  if (!table) return isTotalRow(row);
+  const start = table.startCol || 0;
+  const end = start + ((table.columnNames || []).length || 10);
+  return isTotalRow(row, start, end);
+}
+
 /** Dòng này có phải header của một bảng? */
-function isTableHeaderRow(row) {
-  if (!row || row.length === 0) return false;
-  if (isDateCell(row[0])) return false;
-  if (isHeaderRemnant(row)) return true;
-  const c = row.map(normalizeCell);
+function isTableHeaderRow(row, startCol, endCol) {
+  const r = rowWindow(row, startCol, endCol);
+  if (!r || r.length === 0) return false;
+  if (isDateCell(r[0])) return false;
+  if (isHeaderRemnant(r)) return true;
+  const c = r.map(normalizeCell);
   const hasDateCol = c.some(x => x === 'ngày' || x === 'tháng');
   const hasKeyCol = c.some(x =>
     x.includes('thu nhập') || x.includes('chi phí') ||
@@ -79,19 +94,22 @@ function buildTable(rows, headerRow, apiTable) {
   let hasAnh = false;
   let hasQuy = false;
 
+  // Chỉ quét đúng vùng cột của bảng (bảng phụ ở cột khác không được làm dừng)
+  const scanStart = range ? startCol : 0;
+  const scanEnd = range ? range.endColumnIndex : 10;
   for (let j = headerRow + 1; j < endRow; j++) {
     const row = rows[j] || [];
-    const row10 = row.slice(0, 10); // chỉ xét vùng chính A–J
-    const txt = row10.map(normalizeCell).join(' | ').replace(/\|/g, '').trim();
+    const rowWin = rowWindow(row, scanStart, scanEnd);
+    const txt = rowWin.map(normalizeCell).join(' | ').replace(/\|/g, '').trim();
     if (txt === '') break;
-    if (isTableHeaderRow(row10)) break;
-    if (isTotalRow(row10)) break;
+    if (isTableHeaderRow(row, scanStart, scanEnd)) break;
+    if (isTotalRow(row, scanStart, scanEnd)) break;
 
     last = j;
     dataCount++;
-    if (isDateCell(row[0])) { dateCount++; lastDated = j; }
-    if (isAmountCell(row[2])) hasAnh = true;
-    if (isAmountCell(row[3])) hasQuy = true;
+    if (isDateCell(row[scanStart])) { dateCount++; lastDated = j; }
+    if (isAmountCell(row[scanStart + 2])) hasAnh = true;
+    if (isAmountCell(row[scanStart + 3])) hasQuy = true;
   }
 
   // Bảng có >=50% dòng ghi ngày → dòng cuối là dòng cuối có ngày
@@ -103,7 +121,7 @@ function buildTable(rows, headerRow, apiTable) {
     const footerIdx = endRow - 1;
     const footerRow = rows[footerIdx] || [];
     const footerEmpty = footerRow.map(normalizeCell).join('').trim() === '';
-    const footerHasDate = isDateCell(footerRow[0]);
+    const footerHasDate = isDateCell(footerRow[scanStart]);
     if (!footerEmpty && !footerHasDate && lastDataRow >= footerIdx) {
       lastDataRow = footerIdx - 1;
     }
@@ -142,6 +160,7 @@ function buildTable(rows, headerRow, apiTable) {
     : null;
   const amountColType = amountProp && amountProp.columnType ? amountProp.columnType : '';
   const categoryCol = names.findIndex(n => n === 'nhóm' || n === 'nhom');
+  const payerCol = names.findIndex(n => n === 'ai chi');
 
   // Loại bảng
   let kind = 'generic';
@@ -155,6 +174,16 @@ function buildTable(rows, headerRow, apiTable) {
     : (kind === 'income' ? 'Thu nhập'
       : kind === 'expense' ? 'Chi phí'
         : `Bảng dòng ${headerRow + 1}`);
+
+  // Đếm dòng có dữ liệu thật (bỏ dòng chỉ có công thức/checkbox)
+  let dataRows = 0;
+  for (let j = headerRow + 1; j <= lastDataRow; j++) {
+    const row = rows[j] || [];
+    const hasDate = String(row[dateCol] == null ? '' : row[dateCol]).trim() !== '';
+    const hasNote = noteCol >= 0 && String(row[noteCol] == null ? '' : row[noteCol]).trim() !== '';
+    const amt = amountCol >= 0 ? parseMoneyCell(row[amountCol]) : NaN;
+    if (hasDate || hasNote || (Number.isFinite(amt) && amt > 0)) dataRows++;
+  }
 
   return {
     key: apiTable && apiTable.name ? apiTable.name : String(headerRow),
@@ -177,7 +206,9 @@ function buildTable(rows, headerRow, apiTable) {
     amountCol,
     amountColType,
     categoryCol,
+    payerCol,
     columnNames: names,
+    dataRows,
     rows: Math.max(0, lastDataRow - headerRow)
   };
 }
@@ -216,7 +247,7 @@ function detectTables(rows, apiTables = []) {
     let label = t.label;
     used[label] = (used[label] || 0) + 1;
     if (used[label] > 1) label += ` — dòng ${t.headerRow + 1}`;
-    t.label = `${label} (${t.rows} dòng)`;
+    t.label = `${label} (${t.dataRows != null ? t.dataRows : t.rows} dòng)`;
   }
 
   return tables;
@@ -231,66 +262,6 @@ function colLetter(n) {
     n = Math.floor((n - 1) / 26);
   }
   return s || 'A';
-}
-
-/** Gộp nội dung chi tiêu + số tiền vào 1 chuỗi ghi chú */
-function buildNoteText(note, category, amount) {
-  const base = String(note || category || '').trim();
-  const num = Number(amount) || 0;
-  if (!num) return base;
-
-  const money = formatVND(num);                          // "15.000 đ"
-  const plain = String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); // "15.000"
-  if (base.includes(money) || base.includes(plain)) return base;
-  return base ? `${base} — ${money}` : money;
-}
-
-/** Dựng mảng giá trị để ghi vào một bảng */
-function buildRowValues(table, data) {
-  const { date, note } = data;
-  const amount = Number(data.amount) || 0;
-  const row = [];
-  const put = (i, v) => {
-    while (row.length < i) row.push('');
-    row[i] = v;
-  };
-
-  put(table.dateCol || 0, withTime(date));
-
-  // Nhóm (nếu bảng có cột "Nhóm") — chọn trên app, ghi thẳng vào Sheet
-  const category = String(data.category || '').trim();
-  if (table.categoryCol >= 0 && category) put(table.categoryCol, category);
-
-  // Mô tả chi tiêu (không kèm số tiền — số tiền nằm ở cột riêng)
-  const desc = String(note || (table.categoryCol >= 0 ? '' : data.category) || '').trim();
-
-  if (table.kind === 'expense') {
-    if (table.amountCol >= 0) {
-      // Có cột "Tiền chi" → ghi số tiền vào đó, mô tả vào Ghi chú/Nội dung
-      put(table.amountCol, amount);
-      put(table.noteCol, desc);
-    } else if (table.hasEmCol !== table.hasAnhCol) {
-      // Bảng chỉ có 1 cột chi phí (vd TIỀN CHI CỦA ANH) → ghi thẳng vào đó
-      put(table.hasEmCol ? table.emCol : table.anhCol, amount);
-      put(table.noteCol, desc);
-    } else {
-      // Không có cột tiền phù hợp → kèm số tiền vào mô tả để không mất dữ liệu
-      put(table.noteCol, buildNoteText(note, data.category, amount));
-    }
-  } else {
-    // income / fund / generic: ghi số tiền vào cột thứ 2
-    put(1, amount);
-    put(table.noteCol, desc);
-  }
-
-  while (row.length > 0 && row[row.length - 1] === '') row.pop();
-  return row;
-}
-
-/** Format số → "50.000 đ" (kiểu VN) */
-function formatVND(num) {
-  if (!num && num !== 0) return '';
-  return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
 }
 
 /** Đọc số tiền từ 1 ô: 15000 | "15.000" | "1.184.000,00 đ" → number */
@@ -338,9 +309,17 @@ function findRecentDuplicate(rows, table, note, amount, nowMs, windowMs) {
   return -1;
 }
 
+/** Cảnh báo cột tiền đang là TEXT (không cộng được) — null nếu không có vấn đề */
+function amountTypeWarning(table) {
+  if (!table || table.amountCol < 0 || table.amountColType !== 'TEXT') return null;
+  const colName = String((table.columnNames || [])[table.amountCol] || 'Tiền chi').trim();
+  return `Cột "${colName}" đang là kiểu TEXT nên số tiền không cộng được. ` +
+    'Trong Google Sheets: bấm tiêu đề cột → Change type → Currency.';
+}
+
 module.exports = {
-  normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow,
+  normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow, isTotalRowIn,
   isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet, isReadOnlySheet,
-  formatVND, buildNoteText, buildRowValues,
+  formatVND, buildNoteText, buildRowValues, amountTypeWarning,
   parseMoneyCell, parseVNTime, findRecentDuplicate
 };

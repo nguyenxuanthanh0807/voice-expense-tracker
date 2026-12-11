@@ -6,7 +6,7 @@
 // =====================================================
 
 const { SPREADSHEET_ID } = require('./config');
-const { colLetter, normalizeCell, isTotalRow } = require('./tables');
+const { colLetter, normalizeCell, isTotalRowIn } = require('./tables');
 const { pickDateFormat } = require('./time');
 const {
   clearPreviousHighlight, ensureDateTimeColumn, isProtectedCell
@@ -168,6 +168,10 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
   const writtenCols = new Set();
   rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
 
+  // Checkbox "Ai Chi" mặc định FALSE ở dòng trống → không tính là "đã có dữ liệu".
+  // Vẫn ghi/hoàn tác cột này, nhưng khi tìm dòng trống thì bỏ qua nó.
+  const freeCheckCols = new Set([...writtenCols].filter(c => c !== table.payerCol));
+
   // 1) Tìm dòng trống đầu tiên trong bảng (dòng đã kéo sẵn công thức)
   const tFind = Date.now();
   let targetRow = -1;                       // 0-based
@@ -179,12 +183,12 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
     }
     for (let i = table.headerRow + 1; i <= searchEnd; i++) {
       const row = rows[i] || [];
-      if (isTotalRow(row)) break;
-      const free = [...writtenCols].every(c =>
+      if (isTotalRowIn(row, table)) break;
+      const free = [...freeCheckCols].every(c =>
         String(row[c] == null ? '' : row[c]).trim() === '');
       if (!free) continue;
       // Đọc lại dòng đích ngay trước khi ghi (dữ liệu `rows` có thể đã cũ)
-      const stillFree = await rowIsFreeForWrite(sheets, sheetTitle, table, i, writtenCols);
+      const stillFree = await rowIsFreeForWrite(sheets, sheetTitle, table, i, freeCheckCols);
       if (stillFree) { targetRow = i; break; }
     }
   }

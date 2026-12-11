@@ -271,6 +271,23 @@ test('POST /api/submit-expense — điền dòng trống, không đè công th�
   assert.strictEqual(log[10], 'điền dòng trống');
 });
 
+test('POST /api/submit-expense — ghi "Ai Chi" theo payer=anh', async () => {
+  const r = await api('POST', '/api/submit-expense', submit({ payer: 'anh' }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.payer, 'anh');
+  assert.strictEqual(r.json.mode, 'fill');
+  assert.strictEqual(r.json.insertedRow, 5);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 7), true);
+  assert.deepStrictEqual(r.json.writtenCols, [0, 5, 6, 7]);
+});
+
+test('POST /api/submit-expense — ghi "Ai Chi" theo payer=em', async () => {
+  const r = await api('POST', '/api/submit-expense', submit({ payer: 'em' }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.payer, 'em');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 7), false);
+});
+
 test('NHẬT KÝ — ghi bằng appendCells, không dùng append (tránh lệch cột K–U)', async () => {
   const r = await api('POST', '/api/submit-expense', submit());
   assert.strictEqual(r.status, 200);
@@ -301,6 +318,24 @@ test('POST /api/submit-expense — cảnh báo khi cột tiền là TEXT', async
   const r = await api('POST', '/api/submit-expense', submit());
   assert.strictEqual(r.status, 200);
   assert.match(r.json.warning, /TEXT/);
+});
+
+test('POST /api/submit-expense — type=income tự chọn bảng thu nhập', async () => {
+  fake.load(fixtures.workbookWithIncome());
+  const r = await api('POST', '/api/submit-expense', submit({ type: 'income' }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.tableKey, fixtures.INCOME_TABLE_NAME);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 10, 1), 50000);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 10, 6), 'mì cay');
+});
+
+test('POST /api/submit-expense — chặn ghi nhầm loại bảng', async () => {
+  fake.load(fixtures.workbookWithIncome());
+  const r = await api('POST', '/api/submit-expense', submit({
+    type: 'expense', tableKey: fixtures.INCOME_TABLE_NAME
+  }));
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /không phải bảng chi phí/);
 });
 
 test('POST /api/submit-expense — cột ngày bị khoá thì không gửi định dạng cho ô đó', async () => {
@@ -484,13 +519,29 @@ test('GET /dashboard — có select chọn bảng tuần cho lịch sử', async
   assert.match(r.text, /id="historyTableSelect"/);
   assert.match(r.text, /<optgroup label="Bảng tuần">/);
   // Option của bảng đang xem: nhãn "Tuần NN · N dòng" và được chọn sẵn
-  assert.match(r.text, /<option value="TỔNG CHI TUẦN 04_2" selected>Tuần 04 · \d+ dòng<\/option>/);
+  assert.match(r.text, /<option value="TỔNG CHI TUẦN 04_2"[^>]*selected>Tuần 04 · \d+ dòng<\/option>/);
+});
+
+test('GET /dashboard — không hiện dòng trắng chỉ có công thức/checkbox', async () => {
+  const rows = [
+    ['TIỀN CHI'],
+    [],
+    fixtures.HEADER.slice(),
+    ['', '', '', '', '', '', '', false],
+    ['TỔNG', '=SUM(B4:B4)', '=SUM(C4:C4)', '', '', '', '', '']
+  ];
+  fake.load(fixtures.workbook({ rows }));
+
+  const r = await page('/dashboard');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.text, /Chưa có dữ liệu/);
+  assert.doesNotMatch(r.text, /data-row="4"/);
 });
 
 test('GET /dashboard?tableKey=lạ — vẫn 200, chọn bảng chi phí đầu tiên', async () => {
   const r = await page('/dashboard?tableKey=khong-co');
   assert.strictEqual(r.status, 200);
-  assert.match(r.text, /<option value="TỔNG CHI TUẦN 04_2" selected>/);
+  assert.match(r.text, /<option value="TỔNG CHI TUẦN 04_2"[^>]*selected>/);
 });
 
 test('POST /api/set-payer — tích Anh trả ghi đúng ô H, trả tổng mới', async () => {

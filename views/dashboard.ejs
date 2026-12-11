@@ -382,7 +382,7 @@
       <% if (tableOptions && tableOptions.length > 0) { %>
         <select class="tab-select" id="tableSelect" onchange="switchTable(this.value)">
           <% tableOptions.forEach(o => { %>
-            <option value="<%= o.key %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+            <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
           <% }) %>
         </select>
       <% } else { %>
@@ -426,6 +426,12 @@
         <div class="prow"><span class="k">Số tiền</span>
           <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0"></div>
         <div class="amount-preview" id="amountPreview"></div>
+        <div class="prow"><span class="k">Ai trả</span>
+          <select class="v-edit" id="pPayer">
+            <option value="em">Em trả</option>
+            <option value="anh">Anh trả</option>
+          </select>
+        </div>
         <div class="prow"><span class="k">Ghi chú</span>
           <input class="v-edit" id="pNote" type="text" placeholder="Nội dung chi tiêu"></div>
       </div>
@@ -450,14 +456,14 @@
           <% if (weekOpts.length > 0) { %>
             <optgroup label="Bảng tuần">
               <% weekOpts.forEach(o => { %>
-                <option value="<%= o.key %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+                <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
               <% }) %>
             </optgroup>
           <% } %>
           <% if (otherOpts.length > 0) { %>
             <optgroup label="Bảng khác">
               <% otherOpts.forEach(o => { %>
-                <option value="<%= o.key %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+                <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
               <% }) %>
             </optgroup>
           <% } %>
@@ -581,6 +587,7 @@
     // Giữ lại lựa chọn khi chuyển bảng / tải lại trang
     window.CURRENT_SHEET_ID = '<%= currentSheetId %>';
     window.CURRENT_TABLE_KEY = '<%= currentTableKey || "" %>';
+    window.PAGE_TABLE_KEY = '<%= currentTableKey || "" %>';
     window.HISTORY_COLS = <%- JSON.stringify(historyCols || []).replace(/</g, '\\u003c') %>;
     window.PAYER_COL = <%= (payerCol == null ? -1 : payerCol) %>;
     window.CATEGORY_COL = <%= (categoryCol == null ? -1 : categoryCol) %>;
@@ -614,7 +621,7 @@
   <script src="/js/nav.js?v=1"></script>
   <script src="/js/parser.js?v=27"></script>
   <script src="/js/recognition.js?v=27"></script>
-  <script src="/js/ui.js?v=29"></script>
+  <script src="/js/ui.js?v=30"></script>
   <script src="/js/sheets.js?v=1"></script>
 </body>
 </html>

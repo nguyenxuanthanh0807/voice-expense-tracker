@@ -103,6 +103,23 @@ test('buildRowValues — ghi Nhóm vào đúng cột Nhóm', () => {
   assert.strictEqual(v[4], 'Di chuyển');
 });
 
+test('buildRowValues — ghi "Ai Chi" (Anh/Em) vào đúng cột checkbox', () => {
+  const rows = [
+    ['NGÀY', 'Chi phí (Anh trả)', 'Chi phí (Em trả)', 'Tiền ứng (quỹ)', 'Đã phê duyệt', 'Nội dung', 'Tiền chi', 'Ai Chi'],
+    ['28/11/2026', '0 đ', '0 đ', '', 'Em', 'mì cay', '', false],
+    []
+  ];
+  const t = detectTables(rows)[0];
+  assert.strictEqual(t.payerCol, 7);
+
+  const anh = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'mì cay', payer: 'anh' });
+  assert.strictEqual(anh[7], true);
+  const em = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'mì cay', payer: 'em' });
+  assert.strictEqual(em[7], false);
+  const none = buildRowValues(t, { date: '3/12/2026 14:00', amount: 50000, note: 'mì cay' });
+  assert.strictEqual(none[7], undefined);
+});
+
 test('detectTables — header chỉ còn chữ "Ghi chú" vẫn nhận ra', () => {
   const tables = detectTables(remnantRows);
   assert.strictEqual(tables.length, 1);
@@ -148,6 +165,27 @@ test('detectTables — không nhận nhầm bảng phụ ở cột K trở đi',
   ];
   const tables = detectTables(rows);
   assert.strictEqual(tables.length, 1, 'chỉ nhận bảng chính ở cột A–J');
+});
+
+test('detectTables — bảng phụ "TỔNG" ngoài cột bảng không làm mất dòng dữ liệu', () => {
+  const rows = [
+    ['NGÀY', 'Đã chi', 'Còn lại', 'Ghi chú', '', 'TỔNG'],
+    ['01/12/2026', '100.000 đ', '900.000 đ', 'A', '', 'TỔNG'],
+    ['02/12/2026', '200.000 đ', '700.000 đ', 'B', '', 'CÒN LẠI']
+  ];
+  const apiTable = {
+    name: 'TIỀN CHI CỦA ANH',
+    range: { startRowIndex: 0, endRowIndex: 3, startColumnIndex: 0, endColumnIndex: 4 },
+    columnProperties: [
+      { columnIndex: 0, columnName: 'NGÀY', columnType: 'DATE' },
+      { columnIndex: 1, columnName: 'Đã chi', columnType: 'CURRENCY' },
+      { columnIndex: 2, columnName: 'Còn lại', columnType: 'CURRENCY' },
+      { columnIndex: 3, columnName: 'Ghi chú', columnType: 'TEXT' }
+    ]
+  };
+  const t = detectTables(rows, [apiTable])[0];
+  assert.strictEqual(t.lastDataRow, 2);
+  assert.strictEqual(t.dataRows, 2);
 });
 
 test('buildRowValues — ghi số tiền vào cột Tiền chi, mô tả vào Ghi chú', () => {
