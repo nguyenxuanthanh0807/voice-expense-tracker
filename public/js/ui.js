@@ -78,19 +78,31 @@ function withTimeVN(dateStr) {
   return `${s} ${time}`;
 }
 
+/** Option bảng có khớp loại dữ liệu (income / expense) không */
+function optionMatchesKind(opt, wantKind) {
+  if (!opt) return false;
+  if (opt.dataset && opt.dataset.kind) return opt.dataset.kind === wantKind;
+  const txt = String(opt.textContent || '').toLowerCase();
+  return txt.includes(wantKind === 'income' ? 'thu nhập' : 'chi phí');
+}
+
 /** Chọn bảng có kind khớp với loại dữ liệu (income / expense) */
 function autoSelectTable(type) {
   const sel = document.getElementById('tableSelect');
   if (!sel || sel.disabled) return;
   const wantKind = type === 'income' ? 'income' : 'expense';
-  const options = Array.from(sel.options);
-  const opt = options.find(o => o.dataset.kind === wantKind) ||
-    options.find(o => o.textContent.toLowerCase().includes(wantKind === 'income' ? 'thu nhập' : 'chi phí'));
+  const options = Array.from(sel.options || []);
+  const current = options[sel.selectedIndex] || options.find(o => o.value === sel.value);
+  // Đã chọn đúng loại (vd người dùng đang ở Tuần 03 để ghi chi phí) → giữ nguyên, không nhảy về Tuần 01
+  if (optionMatchesKind(current, wantKind)) return;
+
+  const pageKey = (typeof window !== 'undefined' && window.PAGE_TABLE_KEY) || '';
+  const pageOpt = pageKey
+    ? options.find(o => o.value === pageKey && optionMatchesKind(o, wantKind))
+    : null;
+  const opt = pageOpt || options.find(o => optionMatchesKind(o, wantKind));
   if (!opt) return;
   sel.value = opt.value;
-  window.CURRENT_TABLE_KEY = opt.value;
-  const hist = document.getElementById('historyTableSelect');
-  if (hist) hist.value = opt.value;
 }
 
 function formatVND(n) {
@@ -402,7 +414,7 @@ async function changeCategory(select) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         sheetId: window.CURRENT_SHEET_ID || '',
-        tableKey: window.CURRENT_TABLE_KEY || '',
+        tableKey: window.PAGE_TABLE_KEY || window.CURRENT_TABLE_KEY || '',
         row,
         category
       })
@@ -442,7 +454,7 @@ async function togglePayer(checkbox) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         sheetId: window.CURRENT_SHEET_ID || '',
-        tableKey: window.CURRENT_TABLE_KEY || '',
+        tableKey: window.PAGE_TABLE_KEY || window.CURRENT_TABLE_KEY || '',
         row,
         payer
       })
@@ -598,4 +610,8 @@ function switchTable(key) {
   const gid = window.CURRENT_SHEET_ID || '';
   location.href = '/dashboard?sheetId=' + encodeURIComponent(gid) +
     '&tableKey=' + encodeURIComponent(key);
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { optionMatchesKind, autoSelectTable };
 }
