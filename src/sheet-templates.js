@@ -59,53 +59,57 @@ function quoteTitle(title) {
   return `'${String(title).replace(/'/g, "''")}'`;
 }
 
-/** Dựng tab tổng kết du lịch (A:C), công thức trỏ về tab dữ liệu */
+/** Dựng tab tổng kết du lịch (A:E), công thức trỏ về tab dữ liệu */
 function travelSummary(name, dataTitle) {
   const q = quoteTitle(dataTitle);
   const rows = [];
-  const push = (a, b, c) => {
-    rows.push(c === undefined ? [a, b] : [a, b, c]);
+  const push = (...cells) => {
+    while (cells.length < 5) cells.push('');
+    rows.push(cells);
     return rows.length;
   };
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
-  push('TỔNG KẾT CHUYẾN ĐI', '');
-  push('', '');
+  push('TỔNG KẾT CHUYẾN ĐI');
+  push('');
   push('Chuyến đi', name);
-  push('Từ ngày', '');
-  push('Đến ngày', '');
-  push('', '');
-  push('QUỸ CHUYẾN ĐI', '');
+  push('Từ ngày');
+  push('Đến ngày');
+  push('');
+  push('QUỸ CHUYẾN ĐI');
   push('Anh góp', 0);
   push('Em góp', 0);
   push('Tổng quỹ', '=B8+B9');
-  push('', '');
-  push('CHI TIÊU', '');
+  push('');
+  push('CHI TIÊU');
   push('Ngân sách dự kiến', 0);
   push('Đã chi', `=SUM(${q}!C2:C)`);
   push('Còn lại (quỹ - đã chi)', '=B10-B14');
   push('Còn so ngân sách', '=IF(B13>0;B13-B14;"")');
   push('% đã dùng', '=IF(B10>0;B14/B10;IF(B13>0;B14/B13;0))');
-  push('', '');
-  push('THEO NHÓM', '');
+  push('THEO NHÓM');
+  push('Nhóm', 'Dự kiến', 'Thực tế', 'Chênh lệch', 'Kiểm tra');
   const catStart = rows.length + 1;
   for (const cat of TRAVEL_CATEGORIES) {
-    const rowNo = rows.length + 1;
-    push(cat, `=SUMIF(${q}!E:E;A${rowNo};${q}!C:C)`);
+    const r = rows.length + 1;
+    push(cat, 0, `=SUMIF(${q}!E:E;A${r};${q}!C:C)`, `=C${r}-B${r}`);
   }
   const catEnd = rows.length;
   const catTotal = rows.length + 1;
-  push('Tổng cộng', `=SUM(B${catStart}:B${catEnd})`,
-    `=IF(B${catTotal}=B13;"✓ Khớp ngân sách";IF(B${catTotal}>B13;"⚠ Vượt "&TEXT(B${catTotal}-B13;"#,##0");"⚠ Còn "&TEXT(B13-B${catTotal};"#,##0")))`);
+  push('Tổng cộng',
+    `=SUM(B${catStart}:B${catEnd})`,
+    '=B14',
+    `=C${catTotal}-B${catTotal}`,
+    `=IF(SUM(C${catStart}:C${catEnd})<>B14;"⚠ Có "&TEXT(B14-SUM(C${catStart}:C${catEnd});"#,##0")&" chưa phân nhóm";IF(B${catTotal}<>B13;IF(B${catTotal}>B13;"⚠ Dự kiến vượt "&TEXT(B${catTotal}-B13;"#,##0");"⚠ Dự kiến còn "&TEXT(B13-B${catTotal};"#,##0"));"✓ Khớp"))`);
 
-  const payerSection = rows.length + 1;
-  push('THEO NGƯỜI', '');
+  push('THEO NGƯỜI');
   const payerStart = rows.length + 1;
-  push('Anh', `=SUMIF(${q}!D:D;TRUE;${q}!C:C)`);
-  push('Em', `=SUMIF(${q}!D:D;FALSE;${q}!C:C)`);
+  push('Anh', '', `=SUMIF(${q}!D:D;TRUE;${q}!C:C)`);
+  push('Em', '', `=SUMIF(${q}!D:D;FALSE;${q}!C:C)`);
   const payerEnd = rows.length;
   const payerTotal = rows.length + 1;
-  push('Tổng Anh + Em', `=SUM(B${payerStart}:B${payerEnd})`,
-    `=IF(B${payerTotal}=B14;"✓ Khớp";"⚠ Lệch "&TEXT(B14-B${payerTotal};"#,##0"))`);
+  push('Tổng Anh + Em', '', `=SUM(C${payerStart}:C${payerEnd})`, '',
+    `=IF(C${payerTotal}=B14;"✓ Khớp";"⚠ Lệch "&TEXT(B14-C${payerTotal};"#,##0"))`);
 
   push('Ghi chú', 'Tích "Ai chi" nếu Anh trả; bỏ trống = Em trả.');
 
@@ -116,15 +120,15 @@ function travelSummary(name, dataTitle) {
     fromRow: 4,
     toRow: 5,
     fundStartRow: 7,
-    inputRows: [4, 5, 8, 9, 13],
-    currencyRows: [
-      8, 9, 10, 13, 14, 15, 16,
-      catStart, catEnd, catTotal,
-      payerStart, payerEnd, payerTotal
-    ],
+    inputRows: [4, 5, 8, 9, 13, ...range(catStart, catEnd)],
     percentRow: 17,
-    sectionRows: [7, 12, 19, payerSection],
+    sectionRows: [7, 12, 18, 28],
+    headerRow: 19,
     totalRows: [catTotal, payerTotal],
+    categoryStart: catStart,
+    categoryEnd: catEnd,
+    payerStart,
+    payerEnd,
     noteRow: rows.length
   };
 }

@@ -19,9 +19,12 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 - Ngày đi / ngày về: bấm vào ô để chỉnh.
 - Quỹ chuyến đi: Anh góp, Em góp, Tổng quỹ.
 - Ngân sách dự kiến, Đã chi, Còn lại, % đã dùng.
-- Tổng theo nhóm và theo người.
-- Dòng **Tổng cộng** (theo nhóm) so với **Ngân sách dự kiến**; dòng **Tổng Anh + Em** so với **Đã chi**.
-  Cột C báo `✓ Khớp` / `⚠ Vượt` / `⚠ Còn` / `⚠ Lệch`.
+- **THEO NHÓM**: `Nhóm | Dự kiến | Thực tế | Chênh lệch | Kiểm tra`.
+  - Cột **Dự kiến**: chị tự nhập.
+  - Cột **Thực tế**: tự tính từ tab dữ liệu.
+  - Dòng **Tổng cộng**: tổng dự kiến, tổng thực tế (= Đã chi), chênh lệch.
+  - Cột **Kiểm tra** báo `✓ Khớp` / `⚠ Có X chưa phân nhóm` / `⚠ Dự kiến còn/vượt`.
+- **THEO NGƯỜI**: Anh/Em theo **Thực tế**; dòng tổng check với **Đã chi**.
 - App **không ghi** vào tab này.
 
 ## Cách dùng
