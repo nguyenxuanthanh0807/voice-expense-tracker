@@ -36,6 +36,12 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 4. Tích **Ai chi** nếu Anh trả; bỏ trống là Em trả.
 5. Chọn **Nhóm** sau khi ghi (app chưa tự phân nhóm).
 
+## Chọn nhóm trên app
+
+- Khi bảng có cột **Nhóm**, form nhập hiện thêm ô **Nhóm** để chọn trước khi ghi.
+- Trong bảng **Lịch sử**, cột **Nhóm** là dropdown; đổi là ghi thẳng vào Sheet.
+- Danh sách nhóm lấy theo mẫu du lịch: Ăn uống, Di chuyển, Lưu trú, Vé & tour, Mua sắm, Y tế, Khác.
+
 ## Lưu ý
 
 - **Không đổi tên 2 tab** sau khi tạo: công thức tab tổng kết đang trỏ theo tên tab.

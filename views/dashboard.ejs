@@ -197,8 +197,17 @@
       font-family: inherit; color: #1f2937;
       border: 1px solid #cfe3d4; border-radius: 8px; padding: 8px 10px; background: #fff;
     }
-    .prow input.v-edit:focus {
+    .prow select.v-edit {
+      flex: 1; min-width: 0; text-align: left; font-weight: 600; font-size: 14px;
+      font-family: inherit; color: #1f2937;
+      border: 1px solid #cfe3d4; border-radius: 8px; padding: 8px 10px; background: #fff;
+    }
+    .prow input.v-edit:focus, .prow select.v-edit:focus {
       outline: none; border-color: #22a04a; box-shadow: 0 0 0 3px rgba(34,160,74,.15);
+    }
+    .category-select {
+      max-width: 150px; padding: 4px 6px; border: 1px solid #dde3ee;
+      border-radius: 6px; background: #fff; font-size: 12px; color: #1f2937;
     }
 
     .submit-btn {
@@ -402,8 +411,18 @@
         <div class="hint">Sửa lại nếu cần rồi bấm "Ghi vào Google Sheet"</div>
         <div class="prow"><span class="k">Ngày</span>
           <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026"></div>
-        <div class="prow"><span class="k">Danh mục</span>
+        <div class="prow"><span class="k"><%= categoryCol >= 0 ? 'Nội dung' : 'Danh mục' %></span>
           <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)"></div>
+        <% if (categoryCol >= 0) { %>
+          <div class="prow"><span class="k">Nhóm</span>
+            <select class="v-edit" id="pGroup">
+              <option value="">(chọn nhóm)</option>
+              <% (categoryOptions || []).forEach(o => { %>
+                <option value="<%= o %>"><%= o %></option>
+              <% }) %>
+            </select>
+          </div>
+        <% } %>
         <div class="prow"><span class="k">Số tiền</span>
           <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0"></div>
         <div class="amount-preview" id="amountPreview"></div>
@@ -466,6 +485,21 @@
                       <input type="checkbox" class="payer-check" data-row="<%= meta.row %>"
                              onchange="togglePayer(this)" title="Tích: Anh trả — Bỏ tích: Em trả"
                              aria-label="Anh trả" <%= meta.payer ? 'checked' : '' %>>
+                    </td>
+                  <% } else if (c.i === categoryCol) { %>
+                    <td class="category-cell">
+                      <select class="category-select" data-row="<%= meta.row %>"
+                              data-prev="<%= row[c.i] || '' %>" onchange="changeCategory(this)"
+                              aria-label="Nhóm">
+                        <option value="">—</option>
+                        <% (categoryOptions || []).forEach(o => { %>
+                          <option value="<%= o %>" <%= String(row[c.i] || '') === o ? 'selected' : '' %>><%= o %></option>
+                        <% }) %>
+                        <% const curCat = String(row[c.i] || ''); %>
+                        <% if (curCat && !(categoryOptions || []).includes(curCat)) { %>
+                          <option value="<%= curCat %>" selected><%= curCat %></option>
+                        <% } %>
+                      </select>
                     </td>
                   <% } else { %>
                     <td><%= (row[c.i] || '-') %></td>
@@ -549,6 +583,8 @@
     window.CURRENT_TABLE_KEY = '<%= currentTableKey || "" %>';
     window.HISTORY_COLS = <%- JSON.stringify(historyCols || []).replace(/</g, '\\u003c') %>;
     window.PAYER_COL = <%= (payerCol == null ? -1 : payerCol) %>;
+    window.CATEGORY_COL = <%= (categoryCol == null ? -1 : categoryCol) %>;
+    window.CATEGORY_OPTIONS = <%- JSON.stringify(categoryOptions || []).replace(/</g, '\\u003c') %>;
     window.AMOUNT_COL = <%= (totals && totals.amountCol != null ? totals.amountCol : -1) %>;
     // Ngày "hôm nay / hôm qua" theo giờ VN do server tính (máy khác múi giờ vẫn đúng)
     window.SERVER_DATES = {
@@ -578,7 +614,7 @@
   <script src="/js/nav.js?v=1"></script>
   <script src="/js/parser.js?v=27"></script>
   <script src="/js/recognition.js?v=27"></script>
-  <script src="/js/ui.js?v=28"></script>
+  <script src="/js/ui.js?v=29"></script>
   <script src="/js/sheets.js?v=1"></script>
 </body>
 </html>

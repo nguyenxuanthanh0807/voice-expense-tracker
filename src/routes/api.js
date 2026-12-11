@@ -115,11 +115,11 @@ app.post('/api/submit-expense', requireLogin,
         row: dupRow + 1
       });
     }
-
     let rowValues;
     try {
       rowValues = buildRowValues(table, {
-        date, amount: amountNum, payer, note: note || category
+        date, amount: amountNum, payer, category,
+        note: note || (table.categoryCol >= 0 ? '' : category)
       });
     } catch (e) {
       return res.status(400).json({ error: e.message });

@@ -88,6 +88,19 @@ test('detectTables - bảng du lịch chưa có dữ liệu vẫn là bảng chi
   const t = detectTables(rows)[0];
   assert.strictEqual(t.kind, 'expense');
   assert.strictEqual(t.amountCol, 2);
+  assert.strictEqual(t.categoryCol, 4);
+});
+
+test('buildRowValues — ghi Nhóm vào đúng cột Nhóm', () => {
+  const rows = [['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết']];
+  const t = detectTables(rows)[0];
+  const v = buildRowValues(t, {
+    date: '11/12/2026 10:00', amount: 1500000, note: 'Vé xe', category: 'Di chuyển'
+  });
+  assert.strictEqual(v[0], '11/12/2026 10:00');
+  assert.strictEqual(v[1], 'Vé xe');
+  assert.strictEqual(v[2], 1500000);
+  assert.strictEqual(v[4], 'Di chuyển');
 });
 
 test('detectTables — header chỉ còn chữ "Ghi chú" vẫn nhận ra', () => {
