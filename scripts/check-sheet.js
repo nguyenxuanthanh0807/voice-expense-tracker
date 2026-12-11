@@ -12,7 +12,8 @@
 require('dotenv').config();
 const path = require('path');
 const {
-  getSheetsClient, getSpreadsheetMeta, readAllValues, detectTables, buildRowValues
+  getSheetsClient, getSpreadsheetMeta, readAllValues, detectTables, buildRowValues,
+  isReadOnlySheet
 } = require(path.join(__dirname, '..', 'server.js'));
 
 const cell = v => (v == null ? '' : String(v)).replace(/\u00a0/g, ' ').trim();
@@ -29,6 +30,11 @@ const showRow = r => (r || []).map(cell).join(' | ').replace(/(\s*\|\s*)+$/, '')
   }
 
   for (const sh of meta) {
+    if (isReadOnlySheet(sh.title)) {
+      console.log(`\n================ ${sh.title} (gid ${sh.sheetId}) ================`);
+      console.log('  (tab chỉ đọc — bỏ qua)');
+      continue;
+    }
     const rows = await readAllValues(getSheetsClient(), sh.title);
     const tables = detectTables(rows, sh.tables || []);
 
