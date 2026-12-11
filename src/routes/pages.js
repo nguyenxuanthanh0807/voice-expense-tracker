@@ -18,7 +18,7 @@ const {
 } = require('../table-totals');
 const { buildTableOptions, weekOf } = require('../table-options');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID, canManageSheets } = require('../auth');
-const { TEMPLATES } = require('../sheet-templates');
+const { TEMPLATES, TRAVEL_CATEGORIES } = require('../sheet-templates');
 
 /** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
 function formatTotal(n) {
@@ -50,6 +50,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let recentBy = [];
   let recentMeta = [];
   let payerCol = -1;
+  let categoryCol = -1;
   let totals = null;
   let totalText = {};
   let tableOptions = [];
@@ -167,6 +168,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
 
       // Dòng TỔNG (giống dòng tổng trong Google Sheets) + cột checkbox "Ai Chi"
       payerCol = payerColumnOf(table);
+      categoryCol = table.categoryCol >= 0 ? table.categoryCol : -1;
 
       // Đưa cột "Ai Chi" lên ngay sau NGÀY để bấm được ngay trên điện thoại
       // (giữ nguyên thứ tự các cột còn lại)
@@ -203,6 +205,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     recentBy,
     recentMeta,
     payerCol,
+    categoryCol,
+    categoryOptions: categoryCol >= 0 ? TRAVEL_CATEGORIES : [],
     totals,
     totalText,
     user: req.user || null,

@@ -8,6 +8,12 @@ function renderParsed(data) {
   // Điền vào ô cho phép sửa trước khi ghi
   document.getElementById('pDate').value = withTimeVN(data.date) || '';
   document.getElementById('pCategory').value = data.category || '';
+  const groupSel = document.getElementById('pGroup');
+  if (groupSel) {
+    const want = String(data.category || '').trim().toLowerCase();
+    const hit = Array.from(groupSel.options).find(o => o.value && o.value.toLowerCase() === want);
+    groupSel.value = hit ? hit.value : '';
+  }
   document.getElementById('pAmount').value = data.amount ? String(data.amount) : '';
   // Ghi chú mặc định = danh mục (đúng như app sẽ ghi), không có thì lấy câu nói gốc
   document.getElementById('pNote').value = data.category || data.note || '';
@@ -111,11 +117,13 @@ async function submitToSheet() {
     // Lấy giá trị người dùng đã sửa trong form
     const dateInput = document.getElementById('pDate');
     const categoryInput = document.getElementById('pCategory');
+    const groupInput = document.getElementById('pGroup');
     const amountInput = document.getElementById('pAmount');
     const noteInput = document.getElementById('pNote');
 
     const dateVal = (dateInput.value || '').trim();
     const categoryVal = (categoryInput.value || '').trim();
+    const groupVal = groupInput ? (groupInput.value || '').trim() : '';
     const amountVal = Number(amountInput.value) || 0;
     const noteVal = (noteInput.value || '').trim();
 
@@ -135,7 +143,7 @@ async function submitToSheet() {
 
     const payload = {
       date: withTimeVN(dateVal),
-      category: categoryVal,
+      category: groupInput ? groupVal : categoryVal,
       amount: amountVal,
       note: noteVal || categoryVal,
       tableKey: tableSelect ? tableSelect.value : '',
@@ -213,7 +221,7 @@ function resetParsedPanel() {
   }
   const warn = document.getElementById('confidenceWarn');
   if (warn) warn.style.display = 'none';
-  ['pDate', 'pCategory', 'pAmount', 'pNote'].forEach(id => {
+  ['pDate', 'pCategory', 'pGroup', 'pAmount', 'pNote'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -231,6 +239,7 @@ function appendHistoryRow(result) {
   if (!tbody || cols.length === 0) return false;
 
   const payerCol = Number(window.PAYER_COL);
+  const categoryCol = Number(window.CATEGORY_COL);
   const amountCol = Number(window.AMOUNT_COL);
   const amount = amountCol >= 0 ? Number(values[amountCol]) || 0 : 0;
 
@@ -251,6 +260,34 @@ function appendHistoryRow(result) {
       cb.setAttribute('aria-label', 'Anh trả');
       cb.onchange = function () { togglePayer(this); };
       td.appendChild(cb);
+    } else if (c.i === categoryCol) {
+      td.className = 'category-cell';
+      const sel = document.createElement('select');
+      sel.className = 'category-select';
+      sel.dataset.row = String(result.insertedRow || '');
+      sel.dataset.prev = String(values[c.i] || '');
+      sel.setAttribute('aria-label', 'Nhóm');
+      sel.onchange = function () { changeCategory(this); };
+      const blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = '—';
+      sel.appendChild(blank);
+      const opts = window.CATEGORY_OPTIONS || [];
+      opts.forEach(o => {
+        const op = document.createElement('option');
+        op.value = o;
+        op.textContent = o;
+        sel.appendChild(op);
+      });
+      const cur = String(values[c.i] || '');
+      if (cur && !opts.includes(cur)) {
+        const op = document.createElement('option');
+        op.value = cur;
+        op.textContent = cur;
+        sel.appendChild(op);
+      }
+      sel.value = cur;
+      td.appendChild(sel);
     } else {
       td.textContent = (values[c.i] === undefined || values[c.i] === '') ? '-' : values[c.i];
     }
@@ -324,6 +361,44 @@ function applyPayerToRow(rowNo, payer) {
       td.textContent = payer ? '0' : String(amount);
     }
   });
+}
+
+/**
+ * Đổi "Nhóm" của một dòng có sẵn → ghi thẳng vào cột Nhóm trong Sheet.
+ */
+async function changeCategory(select) {
+  const row = Number(select.dataset.row);
+  const category = String(select.value || '').trim();
+  const prev = String(select.dataset.prev || '');
+  if (!row) return;
+
+  select.disabled = true;
+  try {
+    const res = await fetch('/api/set-category', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sheetId: window.CURRENT_SHEET_ID || '',
+        tableKey: window.CURRENT_TABLE_KEY || '',
+        row,
+        category
+      })
+    });
+    if (handleUnauthorized(res)) return;
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Không lưu được nhóm.');
+    }
+
+    select.dataset.prev = category;
+    showToast(`✅ Dòng ${row}: ${category || 'bỏ nhóm'}`, 'ok');
+  } catch (err) {
+    select.value = prev;
+    showToast('❌ ' + err.message, 'err');
+  } finally {
+    select.disabled = false;
+  }
 }
 
 /**

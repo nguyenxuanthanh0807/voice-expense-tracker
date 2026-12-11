@@ -56,6 +56,18 @@ npm run create:trip -- --name "ĐÀ LẠT" --yes   # tạo tab du lịch + tổn
 npm run fix:goals          # chuẩn hoá tab MỤC TIÊU về cột A–J
 ```
 
+## OpenCode
+
+Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + command + skill).
+
+- `/verify` — `npm test` + `npm run check:size` + `npm run check` (chỉ đọc).
+- `/review` — review diff hiện tại bằng subagent `reviewer` (read-only, không sửa file).
+- `/fix` — tái hiện lỗi bằng test fail trước, rồi mới sửa.
+- `/explain` — giải thích một module (agent `plan`, chỉ đọc).
+- `/deploy` — deploy staging; production chỉ khi yêu cầu rõ ràng.
+- Subagent `reviewer`: chỉ đọc + `git diff|status|log|show`, không chạy lệnh ghi.
+- Permissions: `rm`, `git clean/reset --hard/restore/checkout --`, `git push` sẽ hỏi lại.
+
 ## Workflow
 
 1. Sửa code trên nhánh `staging` (hoặc `feat/*` ngắn hạn rồi merge vào `staging`).
@@ -124,6 +136,7 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
 - Bảng có `Ai chi` + `Tiền chi` cũng là bảng chi (dùng cho tab du lịch).
+- Bảng có cột `Nhóm`: app chọn nhóm khi ghi; đổi nhóm qua `POST /api/set-category` (chỉ 1 ô).
 - Tab bắt đầu bằng `TỔNG KẾT` là **chỉ đọc** (app không ghi vào).
 - Tab du lịch: `DU LỊCH <tên>` + `TỔNG KẾT <tên>`; tạo bằng `npm run create:trip`.
 - Tạo sổ trong app: `POST /api/sheets` (owner/admin), mẫu `travel` / `blank`.

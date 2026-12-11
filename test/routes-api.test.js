@@ -105,6 +105,17 @@ function goal(over) {
   }, over || {});
 }
 
+function loadTravelWorkbook() {
+  const wb = fixtures.workbook();
+  wb[0].rows = [
+    ['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết'],
+    ['11/12/2026', 'Vé xe', 1500000, true, 'Di chuyển', '']
+  ];
+  wb[0].tables = [];
+  fake.load(wb);
+  app.invalidateUsersCache();
+}
+
 function lastLog() {
   const grid = fake.sheet(fixtures.LOG_TITLE).grid;
   return grid[grid.length - 1] || [];
@@ -124,6 +135,7 @@ beforeEach(() => {
   app.invalidateUsersCache();
   if (app.resetGoalRateLimit) app.resetGoalRateLimit();
   if (app.resetSheetRateLimit) app.resetSheetRateLimit();
+  if (app.resetCategoryRateLimit) app.resetCategoryRateLimit();
 });
 
 // ---------- Đọc tab / bảng ----------
@@ -560,6 +572,47 @@ test('POST /api/set-payer — bảng lạ 404, tab chỉ đọc 400, chưa đăn
     sheetId: fixtures.TEST_GID, tableKey: fixtures.TABLE_NAME, row: 4, payer: true
   }, { cookie: false });
   assert.strictEqual(anon.status, 401);
+});
+
+// ---------- Nhóm (du lịch) ----------
+
+test('POST /api/submit-expense — ghi Nhóm vào đúng cột Nhóm', async () => {
+  loadTravelWorkbook();
+  const r = await api('POST', '/api/submit-expense', {
+    sheetId: fixtures.TEST_GID,
+    tableKey: '0',
+    date: '11/12/2026',
+    note: 'Bánh căn',
+    amount: 50000,
+    category: 'Ăn uống'
+  });
+  assert.strictEqual(r.status, 200);
+  const row = r.json.insertedRow;
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, row - 1, 1), 'Bánh căn');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, row - 1, 2), 50000);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, row - 1, 4), 'Ăn uống');
+});
+
+test('POST /api/set-category — đổi nhóm dòng có sẵn', async () => {
+  loadTravelWorkbook();
+  const r = await api('POST', '/api/set-category', {
+    sheetId: fixtures.TEST_GID,
+    tableKey: '0',
+    row: 2,
+    category: 'Ăn uống'
+  });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 1, 4), 'Ăn uống');
+});
+
+test('GET /dashboard — bảng du lịch có ô chọn Nhóm', async () => {
+  loadTravelWorkbook();
+  const r = await page('/dashboard');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.text, /id="pGroup"/);
+  assert.match(r.text, /CATEGORY_COL = 4/);
+  assert.match(r.text, /<option value="Di chuyển">/);
+  assert.match(r.text, /class="category-select"/);
 });
 
 // ---------- Quyền ----------

@@ -141,6 +141,7 @@ function buildTable(rows, headerRow, apiTable) {
     ? (colProps || []).find(c => (c.columnIndex || 0) === amountCol)
     : null;
   const amountColType = amountProp && amountProp.columnType ? amountProp.columnType : '';
+  const categoryCol = names.findIndex(n => n === 'nhóm' || n === 'nhom');
 
   // Loại bảng
   let kind = 'generic';
@@ -175,6 +176,7 @@ function buildTable(rows, headerRow, apiTable) {
     noteCol,
     amountCol,
     amountColType,
+    categoryCol,
     columnNames: names,
     rows: Math.max(0, lastDataRow - headerRow)
   };
@@ -255,8 +257,12 @@ function buildRowValues(table, data) {
 
   put(table.dateCol || 0, withTime(date));
 
+  // Nhóm (nếu bảng có cột "Nhóm") — chọn trên app, ghi thẳng vào Sheet
+  const category = String(data.category || '').trim();
+  if (table.categoryCol >= 0 && category) put(table.categoryCol, category);
+
   // Mô tả chi tiêu (không kèm số tiền — số tiền nằm ở cột riêng)
-  const desc = String(note || data.category || '').trim();
+  const desc = String(note || (table.categoryCol >= 0 ? '' : data.category) || '').trim();
 
   if (table.kind === 'expense') {
     if (table.amountCol >= 0) {

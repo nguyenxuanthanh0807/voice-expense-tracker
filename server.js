@@ -113,6 +113,7 @@ require('./src/routes/stt')(app);
 require('./src/routes/advice')(app);
 require('./src/routes/goals')(app);
 require('./src/routes/payer')(app);
+require('./src/routes/category')(app);
 require('./src/routes/sheets')(app);
 require('./src/routes/api')(app);
 
