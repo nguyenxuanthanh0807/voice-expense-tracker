@@ -47,3 +47,28 @@ test('config — SHEET_GID hợp lệ thì nạp được', () => {
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(r.stdout, /gid=470002712/);
 });
+
+test('getAppVersionLabel — ghép version, commit SHA Vercel và nhãn staging', () => {
+  const r = spawnSync(process.execPath, [
+    '-e',
+    "const { getAppVersionLabel } = require('./src/config');" +
+    "console.log(JSON.stringify([" +
+    "  getAppVersionLabel({})," +
+    "  getAppVersionLabel({ VERCEL_GIT_COMMIT_SHA: '5800330abcdef', VERCEL_ENV: 'production' })," +
+    "  getAppVersionLabel({ VERCEL_GIT_COMMIT_SHA: '5800330abcdef', VERCEL_ENV: 'preview' })," +
+    "  getAppVersionLabel({ APP_VERSION: 'v2.0.0' })" +
+    "]));"
+  ], {
+    cwd: ROOT,
+    env: Object.assign({}, process.env, { NODE_ENV: 'test', VERCEL: '', SHEET_GID: '470002712' }),
+    encoding: 'utf8'
+  });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const pkgVer = require('../package.json').version;
+  assert.deepStrictEqual(JSON.parse(r.stdout.trim()), [
+    `v${pkgVer}`,
+    `v${pkgVer} · 5800330`,
+    `v${pkgVer} · 5800330 · staging`,
+    'v2.0.0'
+  ]);
+});

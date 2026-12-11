@@ -1171,3 +1171,20 @@ test('POST /api/transcribe — audio quá 1MB trả 413 (không phải 500)', as
   assert.strictEqual(r.status, 413);
   assert.match(r.json.error, /quá lớn/);
 });
+
+test('Footer phiên bản — hiển thị ở cả /, /dashboard và /stats', async () => {
+  const pkgVer = require('../package.json').version;
+  const re = new RegExp(`<footer class="app-footer">Phiên bản v${pkgVer.replace(/\./g, '\\.')}`);
+
+  const w = await page('/', { cookie: false });
+  assert.strictEqual(w.status, 200);
+  assert.match(w.text, re);
+
+  const d = await page('/dashboard');
+  assert.strictEqual(d.status, 200);
+  assert.match(d.text, re);
+
+  const s = await page('/stats');
+  assert.strictEqual(s.status, 200);
+  assert.match(s.text, re);
+});

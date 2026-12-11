@@ -16,7 +16,7 @@ const PORT = process.env.PORT || 3000;
 // ---------- Module nội bộ ----------
 const {
   SPREADSHEET_ID, SHEET_GID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor,
-  OWNER_EMAILS
+  OWNER_EMAILS, APP_VERSION
 } = require('./src/config');
 const { securityHeaders, isSameOrigin, isHttps } = require('./src/security');
 const {
@@ -57,6 +57,7 @@ const {
 // ---------- Middleware ----------
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.locals.appVersion = APP_VERSION;
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

@@ -1,6 +1,6 @@
 {
   "name": "voice-expense-tracker",
-  "version": "1.0.0",
+  "version": "1.22.0",
   "description": "Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự động vào Google Sheets",
   "main": "server.js",
   "scripts": {

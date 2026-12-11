@@ -295,6 +295,7 @@
     .ai-box p { font-size: 13px; line-height: 1.55; color: #3a4152; white-space: pre-line; }
 
     .readonly { font-size: 12px; color: #7a8194; text-align: center; }
+    .app-footer { text-align: center; font-size: 12px; color: #7a8194; margin-top: 8px; }
 
     @media (max-width: 420px) {
       .stats-grid { grid-template-columns: 1fr 1fr; }
@@ -495,6 +496,9 @@
     </div>
 
     <p class="readonly">🔒 Trang này chỉ đọc dữ liệu — không ghi/xoá gì trong Google Sheet.</p>
+    <% if (typeof appVersion !== 'undefined' && appVersion) { %>
+      <footer class="app-footer">Phiên bản <%= appVersion %></footer>
+    <% } %>
   </div>
 
   <script>
