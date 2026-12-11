@@ -66,6 +66,30 @@ test('detectTables — nhận cột mô tả tên "Nội dung"', () => {
   assert.strictEqual(t.noteCol, 6);
 });
 
+test('detectTables - bảng du lịch có "Ai chi" + "Tiền chi" là bảng chi', () => {
+  const rows = [
+    ['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết'],
+    ['7/12/2026', 'Cà phê', 50000, true, 'Ăn uống', '']
+  ];
+  const t = detectTables(rows)[0];
+  assert.strictEqual(t.kind, 'expense');
+  assert.strictEqual(t.dateCol, 0);
+  assert.strictEqual(t.noteCol, 1);
+  assert.strictEqual(t.amountCol, 2);
+
+  const v = buildRowValues(t, { date: '8/12/2026 09:00', amount: 30000, note: 'Bánh căn' });
+  assert.strictEqual(v[0], '8/12/2026 09:00');
+  assert.strictEqual(v[1], 'Bánh căn');
+  assert.strictEqual(v[2], 30000);
+});
+
+test('detectTables - bảng du lịch chưa có dữ liệu vẫn là bảng chi', () => {
+  const rows = [['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết']];
+  const t = detectTables(rows)[0];
+  assert.strictEqual(t.kind, 'expense');
+  assert.strictEqual(t.amountCol, 2);
+});
+
 test('detectTables — header chỉ còn chữ "Ghi chú" vẫn nhận ra', () => {
   const tables = detectTables(remnantRows);
   assert.strictEqual(tables.length, 1);
@@ -267,6 +291,7 @@ test('isReadOnlySheet — chặn tab tổng hợp / biểu mẫu', () => {
   assert.ok(isReadOnlySheet('MỤC TIÊU'));
   assert.ok(!isReadOnlySheet('THÁNG 12'));
   assert.ok(!isReadOnlySheet('Bản sao của THÁNG 12'));
+  assert.ok(isReadOnlySheet('TỔNG KẾT ĐÀ LẠT'));
   assert.ok(!isReadOnlySheet(''));
 });
 

@@ -145,7 +145,7 @@ function buildTable(rows, headerRow, apiTable) {
   // Loại bảng
   let kind = 'generic';
   if (names.some(n => n.includes('thu nhập'))) kind = 'income';
-  else if (emCol >= 0 || anhCol >= 0) kind = 'expense';
+  else if (emCol >= 0 || anhCol >= 0 || names.some(n => n === 'ai chi')) kind = 'expense';
   else if (hasAnh) kind = 'expense';
   else if (hasQuy) kind = 'fund';
 

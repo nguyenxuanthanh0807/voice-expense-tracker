@@ -1,0 +1,168 @@
+// =====================================================
+// SHEET-TEMPLATES — mẫu tab mới (du lịch / trống)
+// Hàm THUẦN: chỉ dựng tiêu đề, công thức, không gọi Google API.
+// =====================================================
+
+const TRAVEL_CATEGORIES = [
+  'Ăn uống', 'Di chuyển', 'Lưu trú', 'Vé & tour',
+  'Mua sắm', 'Y tế', 'Khác'
+];
+
+const DATA_HEADERS = {
+  travel: ['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết'],
+  blank: ['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Chi tiết']
+};
+
+const TEMPLATES = [
+  { key: 'travel', label: 'Du lịch', description: 'Tab chi tiêu + tab tổng kết chuyến đi.' },
+  { key: 'blank', label: 'Trống', description: 'Tab chi tiêu cơ bản, không có tổng kết.' }
+];
+
+const INVALID_TITLE_RE = /[\[\]\*\?\/\\:']/;
+const RESERVED_RE = /^(tong ket|muc tieu|nhat ky|nguoi dung|cau tra loi bieu mau)/i;
+
+/** Bỏ dấu tiếng Việt để so khớp tên */
+function foldVN(v) {
+  return String(v == null ? '' : v)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+/** Chuẩn hoá tên tab: trim, gộp khoảng trắng */
+function cleanName(raw) {
+  return String(raw == null ? '' : raw).trim().replace(/\s+/g, ' ');
+}
+
+/** Kiểm tra tên do người dùng nhập (chưa ghép tiền tố) */
+function validateName(raw) {
+  const name = cleanName(raw);
+  if (!name) return { ok: false, error: 'Nhập tên sổ/chuyến đi.' };
+  if (name.length > 40) return { ok: false, error: 'Tên tối đa 40 ký tự.' };
+  if (INVALID_TITLE_RE.test(name)) {
+    return { ok: false, error: 'Tên không được chứa [ ] * ? / \\ : \' .' };
+  }
+  if (!/^[\p{L}\p{N} .,_\-()]+$/u.test(name)) {
+    return { ok: false, error: 'Tên chỉ gồm chữ, số, khoảng trắng và .,_-().' };
+  }
+  if (RESERVED_RE.test(foldVN(name))) {
+    return { ok: false, error: 'Tên này trùng tab hệ thống, chọn tên khác.' };
+  }
+  return { ok: true, name };
+}
+
+/** Bọc tên tab trong dấu nháy đơn cho công thức A1 */
+function quoteTitle(title) {
+  return `'${String(title).replace(/'/g, "''")}'`;
+}
+
+/** Dựng tab tổng kết du lịch (A:B), công thức trỏ về tab dữ liệu */
+function travelSummary(name, dataTitle) {
+  const q = quoteTitle(dataTitle);
+  const rows = [];
+  const push = (a, b) => { rows.push([a, b]); return rows.length; };
+
+  push('TỔNG KẾT CHUYẾN ĐI', '');
+  push('', '');
+  push('Chuyến đi', name);
+  push('Từ ngày', '');
+  push('Đến ngày', '');
+  push('', '');
+  push('QUỸ CHUYẾN ĐI', '');
+  push('Anh góp', 0);
+  push('Em góp', 0);
+  push('Tổng quỹ', '=B8+B9');
+  push('', '');
+  push('CHI TIÊU', '');
+  push('Ngân sách dự kiến', 0);
+  push('Đã chi', `=SUM(${q}!C2:C)`);
+  push('Còn lại (quỹ - đã chi)', '=B10-B14');
+  push('Còn so ngân sách', '=IF(B13>0;B13-B14;"")');
+  push('% đã dùng', '=IF(B10>0;B14/B10;IF(B13>0;B14/B13;0))');
+  push('', '');
+  push('THEO NHÓM', '');
+  for (const cat of TRAVEL_CATEGORIES) {
+    const rowNo = rows.length + 1;
+    push(cat, `=SUMIF(${q}!E:E;A${rowNo};${q}!C:C)`);
+  }
+  push('', '');
+  push('THEO NGƯỜI', '');
+  push('Anh', `=SUMIF(${q}!D:D;TRUE;${q}!C:C)`);
+  push('Em', `=SUMIF(${q}!D:D;FALSE;${q}!C:C)`);
+  push('', '');
+  push('Ghi chú', 'Tích "Ai chi" nếu Anh trả; bỏ trống = Em trả.');
+
+  return {
+    rows,
+    titleRow: 1,
+    tripRow: 3,
+    fromRow: 4,
+    toRow: 5,
+    fundStartRow: 7,
+    inputRows: [4, 5, 8, 9, 13],
+    currencyRows: [8, 9, 10, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26, 29, 30],
+    percentRow: 17,
+    sectionRows: [7, 12, 19, 28],
+    noteRow: 32
+  };
+}
+
+/** Mẫu du lịch: tab dữ liệu + tab tổng kết */
+function travelTemplate(name) {
+  const dataTitle = `DU LỊCH ${name}`.trim();
+  const summaryTitle = `TỔNG KẾT ${name}`.trim();
+  return {
+    key: 'travel',
+    label: 'Du lịch',
+    name,
+    dataTitle,
+    summaryTitle,
+    dataHeaders: DATA_HEADERS.travel.slice(),
+    categories: TRAVEL_CATEGORIES.slice(),
+    summary: travelSummary(name, dataTitle)
+  };
+}
+
+/** Mẫu trống: chỉ tab dữ liệu cơ bản */
+function blankTemplate(name) {
+  return {
+    key: 'blank',
+    label: 'Trống',
+    name,
+    dataTitle: name,
+    summaryTitle: null,
+    dataHeaders: DATA_HEADERS.blank.slice(),
+    categories: [],
+    summary: null
+  };
+}
+
+/** Dựng template theo key; trả về lỗi rõ ràng nếu tên sai */
+function buildTemplate(key, rawName) {
+  const checked = validateName(rawName);
+  if (!checked.ok) return checked;
+
+  if (key === 'travel') {
+    const tpl = travelTemplate(checked.name);
+    if (tpl.dataTitle.length > 90 || tpl.summaryTitle.length > 90) {
+      return { ok: false, error: 'Tên quá dài cho tab Google Sheets.' };
+    }
+    return { ok: true, template: tpl };
+  }
+  if (key === 'blank') {
+    if (RESERVED_RE.test(foldVN(checked.name))) {
+      return { ok: false, error: 'Tên này trùng tab hệ thống, chọn tên khác.' };
+    }
+    return { ok: true, template: blankTemplate(checked.name) };
+  }
+  return { ok: false, error: 'Mẫu sổ không hợp lệ.' };
+}
+
+module.exports = {
+  TEMPLATES, TRAVEL_CATEGORIES, DATA_HEADERS,
+  cleanName, validateName, buildTemplate,
+  travelTemplate, blankTemplate, quoteTitle
+};

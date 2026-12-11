@@ -1,0 +1,52 @@
+# Tab du lịch (DU LỊCH ĐÀ LẠT)
+
+Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi giọng nói** và **Sheet ghi tay**.
+
+## Cấu trúc
+
+### Tab `DU LỊCH ĐÀ LẠT`
+
+| Ngày | Nội dung | Tiền chi | Ai chi | Nhóm | Chi tiết |
+|---|---|---|---|---|---|
+
+- **Ngày/Nội dung/Tiền chi**: app tự ghi khi nói.
+- **Ai chi**: checkbox — **tích = Anh trả, bỏ trống = Em trả**.
+- **Nhóm**: chọn từ danh sách: Ăn uống, Di chuyển, Lưu trú, Vé & tour, Mua sắm, Y tế, Khác.
+- **Chi tiết**: ghi chú thêm.
+
+### Tab `TỔNG KẾT ĐÀ LẠT` (chỉ đọc với app)
+
+- Ngày đi / ngày về: bấm vào ô để chỉnh.
+- Quỹ chuyến đi: Anh góp, Em góp, Tổng quỹ.
+- Ngân sách dự kiến, Đã chi, Còn lại, % đã dùng.
+- Tổng theo nhóm và theo người.
+- App **không ghi** vào tab này.
+
+## Cách dùng
+
+1. Mở link:
+   `https://voice-expense-tracker-murex.vercel.app/dashboard?sheetId=1226073559`
+2. Chọn bảng `Chi phí` nếu app chưa tự chọn.
+3. Ghi bằng giọng nói như bình thường.
+4. Tích **Ai chi** nếu Anh trả; bỏ trống là Em trả.
+5. Chọn **Nhóm** sau khi ghi (app chưa tự phân nhóm).
+
+## Lưu ý
+
+- **Không đổi tên 2 tab** sau khi tạo: công thức tab tổng kết đang trỏ theo tên tab.
+- **Không xoá dòng** trong tab dữ liệu; muốn bỏ dữ liệu thì xoá giá trị ô.
+- Thêm dòng tay: kéo ô checkbox `Ai chi` xuống để có checkbox cho dòng mới.
+- App tự chèn dòng mới khi hết dòng trống; công thức tổng kết tự cập nhật.
+
+## Tạo chuyến mới
+
+Tạm thời dùng script (owner/admin):
+
+```bash
+npm run create:trip -- --name "ĐÀ NẴNG"
+npm run create:trip -- --name "ĐÀ NẴNG" --yes
+```
+
+Script in ra gid + link để gửi khách.
+
+> Sau này sẽ có nút **“Tạo sổ mới”** ngay trong app (giai đoạn B).
