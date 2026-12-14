@@ -57,6 +57,8 @@ npm run create:trip -- --name "ĐÀ LẠT" --yes   # tạo tab du lịch + tổn
 npm run fix:goals          # chuẩn hoá tab MỤC TIÊU về cột A–J
 npm run fix:travel-sign    # xem trước: đảo dấu Chênh lệch (=C-B → =B-C) ở tab TỔNG KẾT
 npm run backup:tab -- --sheet "THÁNG 12" --yes   # backup tab + JSON trước khi sửa
+npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027"   # xem trước tab tháng mới
+npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes   # tạo tab tháng mới
 ```
 
 ## OpenCode

@@ -50,8 +50,8 @@ async function withRetry(fn, opts = {}) {
 const UNSAFE_REQUESTS = [
   'insertDimension', 'deleteDimension', 'appendCells', 'appendDimension',
   'insertRange', 'deleteRange', 'moveDimension',
-  // Tạo tab/backup: retry sau khi thành công sẽ tạo trùng
-  'addSheet', 'duplicateSheet'
+  // Tạo/xoá tab: retry sau khi thành công dễ tạo trùng / báo lỗi sai
+  'addSheet', 'duplicateSheet', 'deleteSheet'
 ];
 
 /** Bọc client Sheets: tự retry các lời gọi an toàn, giữ nguyên lời gọi nguy hiểm */

@@ -81,6 +81,19 @@ function isNewer(a, b) {
   return a.month > b.month;
 }
 
+/** Tab tháng mới nhất (bỏ qua tab chỉ đọc) */
+function findNewestMonthTab(meta) {
+  let best = null;
+  let bestParts = null;
+  for (const sh of (Array.isArray(meta) ? meta : [])) {
+    if (!sh || isReadOnlySheet(sh.title)) continue;
+    const p = parseMonthTab(sh.title);
+    if (!p) continue;
+    if (!bestParts || isNewer(p, bestParts)) { best = sh; bestParts = p; }
+  }
+  return best;
+}
+
 /** Tab tháng hiện tại: ưu tiên tab có năm; chỉ xét tab không chỉ đọc */
 function findCurrentCandidate(meta, today, year) {
   const list = Array.isArray(meta) ? meta : [];
@@ -122,13 +135,23 @@ function resolveMonthTab(meta, opts = {}) {
   if (!today) return pinned;
 
   if (!pinned) {
-    // Tab pin không còn → chọn tab tháng hiện tại nếu có
+    // Tab pin không còn → chọn tab tháng hiện tại, không có thì tab mới nhất
     return findCurrentCandidate(list, today, today.year) ||
-      findCurrentCandidate(list, today, null);
+      findCurrentCandidate(list, today, null) ||
+      findNewestMonthTab(list);
   }
 
   const pinnedTab = parseMonthTab(pinned.title);
   if (!pinnedTab) return pinned; // staging copy / du lịch → luôn giữ pin
+
+  // Không có tab của tháng hiện tại → ở lại tab tháng mới nhất đã có
+  // (vd đầu tháng 2 chưa tạo THÁNG 2-2027 thì vẫn ở THÁNG 1-2027).
+  const fallbackNewest = () => {
+    const newest = findNewestMonthTab(list);
+    if (!newest) return pinned;
+    const np = parseMonthTab(newest.title);
+    return np && isNewer(np, pinnedTab) ? newest : pinned;
+  };
 
   if (pinnedTab.year != null) {
     const candidate = findCurrentCandidate(list, today, today.year);
@@ -136,12 +159,12 @@ function resolveMonthTab(meta, opts = {}) {
       const cp = parseMonthTab(candidate.title);
       if (cp && isNewer(cp, pinnedTab)) return candidate;
     }
-    return pinned;
+    return fallbackNewest();
   }
 
   // Tab pin kiểu cũ, không có năm
   if (pinnedTab.month === today.month) return pinned;
-  return findCurrentCandidate(list, today, today.year) || pinned;
+  return findCurrentCandidate(list, today, today.year) || fallbackNewest();
 }
 
 /** gid tab mặc định (null = không tìm được) */

@@ -104,6 +104,24 @@ test('resolveMonthTab — tháng sau nữa tự nhảy tiếp', () => {
   assert.strictEqual(out.sheetId, 901);
 });
 
+test('resolveMonthTab — chưa có tab tháng mới thì ở lại tab mới nhất', () => {
+  const meta = [
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(900, 'THÁNG 1-2027', 1)
+  ];
+  const out = resolveMonthTab(meta, { pinnedGid: 1194278633, todayVN: '1/2/2027' });
+  assert.strictEqual(out.sheetId, 900, 'giữ tháng 1 thay vì nhảy về tháng 12');
+});
+
+test('resolveMonthTab — pin sớm tháng tương lai vẫn giữ, không nhảy về tab cũ', () => {
+  const meta = [
+    tab(800, 'THÁNG 12-2026', 0),
+    tab(902, 'THÁNG 2-2027', 1)
+  ];
+  const out = resolveMonthTab(meta, { pinnedGid: 902, todayVN: '14/12/2026' });
+  assert.strictEqual(out.sheetId, 902);
+});
+
 test('resolveMonthTab — bỏ qua tab tháng cũ không có năm khi có tab có năm', () => {
   const meta = [
     tab(1194278633, 'THÁNG 12', 0),
@@ -177,4 +195,11 @@ test('monthRolloverWarning — chỉ nhắc khi tab đúng quy ước và lệch
     monthRolloverWarning([tab(PIN, 'Bản sao của THÁNG 12', 1)], PIN, '1/1/2027'),
     null
   );
+  // Đang ở tháng 1, chưa có tháng 2 → nhắc tạo tab mới, vẫn chỉ đúng tab đang mở
+  const w = monthRolloverWarning([
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(900, 'THÁNG 1-2027', 1)
+  ], 900, '1/2/2027');
+  assert.match(w, /Chưa có tab Tháng 2\/2027/);
+  assert.match(w, /THÁNG 1-2027/);
 });

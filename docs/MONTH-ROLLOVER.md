@@ -34,6 +34,19 @@ Tab backup tên `TỔNG KẾT BACKUP …` (app coi là chỉ đọc), JSON nằm
 
 ## Các bước đầu tháng
 
+Cách nhanh (khuyến nghị, sau khi đã backup):
+
+```bash
+npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027"          # xem trước
+npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes    # tạo
+```
+
+Script duplicate tab rồi chỉ xoá **giá trị** ở các cột app ghi; giữ công thức,
+Table, checkbox, dòng tổng, định dạng. Nhãn tuần ở cột A vẫn là chữ cũ — sửa tay
+nếu muốn.
+
+Cách thủ công:
+
 1. Trong Google Sheets: chuột phải tab tháng trước → **Duplicate** → đổi tên
    `THÁNG 1-2027`.
 2. Xoá **giá trị** ở các dòng dữ liệu (Ngày / Tiền chi / Nội dung / Ai Chi):
