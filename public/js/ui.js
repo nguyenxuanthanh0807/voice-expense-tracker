@@ -136,7 +136,8 @@ function updateTargetPreview() {
   const box = document.getElementById('writeTarget');
   if (!box) return;
   const sel = document.getElementById('tableSelect');
-  const opt = sel && sel.options ? (sel.options[sel.selectedIndex] || null) : null;
+  if (!sel || sel.disabled) { box.textContent = ''; return; }
+  const opt = sel.options ? (sel.options[sel.selectedIndex] || null) : null;
   const label = opt ? String(opt.textContent || '').trim() : '';
   box.textContent = label ? `📋 Sẽ ghi vào: ${label}` : '';
 }
