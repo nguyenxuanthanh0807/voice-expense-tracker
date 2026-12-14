@@ -58,6 +58,20 @@ test('wrapSheetsClient — insertDimension KHÔNG retry (tránh chèn 2 dòng)',
   assert.strictEqual(calls, 1);
 });
 
+test('wrapSheetsClient — duplicateSheet KHÔNG retry (tránh tạo 2 bản backup)', async () => {
+  let calls = 0;
+  const fake = {
+    spreadsheets: {
+      batchUpdate: async () => { calls++; throw httpErr(503); }
+    }
+  };
+  const wrapped = wrapSheetsClient(fake);
+  await assert.rejects(wrapped.spreadsheets.batchUpdate({
+    requestBody: { requests: [{ duplicateSheet: { sourceSheetId: 1 } }] }
+  }));
+  assert.strictEqual(calls, 1);
+});
+
 test('wrapSheetsClient — định dạng (repeatCell) CÓ retry', async () => {
   let calls = 0;
   const fake = {

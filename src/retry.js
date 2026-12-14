@@ -49,7 +49,9 @@ async function withRetry(fn, opts = {}) {
 /** Request trong batchUpdate KHÔNG được phép thử lại */
 const UNSAFE_REQUESTS = [
   'insertDimension', 'deleteDimension', 'appendCells', 'appendDimension',
-  'insertRange', 'deleteRange', 'moveDimension'
+  'insertRange', 'deleteRange', 'moveDimension',
+  // Tạo tab/backup: retry sau khi thành công sẽ tạo trùng
+  'addSheet', 'duplicateSheet'
 ];
 
 /** Bọc client Sheets: tự retry các lời gọi an toàn, giữ nguyên lời gọi nguy hiểm */

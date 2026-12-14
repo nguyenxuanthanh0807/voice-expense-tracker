@@ -59,6 +59,18 @@ function quoteTitle(title) {
   return `'${String(title).replace(/'/g, "''")}'`;
 }
 
+/**
+ * Đảo dấu công thức "Chênh lệch" cũ (=C12-B12, tức Thực tế - Dự kiến)
+ * sang chiều mới =B12-C12 (Dự kiến - Thực tế).
+ * Trả về null nếu công thức không đúng dạng (để không ghi bừa).
+ */
+function flipDiffFormula(formula) {
+  const f = String(formula == null ? '' : formula).trim();
+  const hit = f.match(/^=\s*C(\d+)\s*-\s*B(\d+)\s*$/i);
+  if (!hit || hit[1] !== hit[2]) return null;
+  return `=B${hit[1]}-C${hit[1]}`;
+}
+
 /** Dựng tab tổng kết du lịch (A:E), công thức trỏ về tab dữ liệu */
 function travelSummary(name, dataTitle) {
   const q = quoteTitle(dataTitle);
@@ -92,14 +104,14 @@ function travelSummary(name, dataTitle) {
   const catStart = rows.length + 1;
   for (const cat of TRAVEL_CATEGORIES) {
     const r = rows.length + 1;
-    push(cat, 0, `=SUMIF(${q}!E:E;A${r};${q}!C:C)`, `=C${r}-B${r}`);
+    push(cat, 0, `=SUMIF(${q}!E:E;A${r};${q}!C:C)`, `=B${r}-C${r}`);
   }
   const catEnd = rows.length;
   const catTotal = rows.length + 1;
   push('Tổng cộng',
     `=SUM(B${catStart}:B${catEnd})`,
     '=B14',
-    `=C${catTotal}-B${catTotal}`,
+    `=B${catTotal}-C${catTotal}`,
     `=IF(SUM(C${catStart}:C${catEnd})<>B14;"⚠ "&COUNTIFS(${q}!E2:E;"";${q}!C2:C;">0")&" khoản chưa phân nhóm ("&TEXT(B14-SUM(C${catStart}:C${catEnd});"#,##0")&")";IF(B${catTotal}<>B13;IF(B${catTotal}>B13;"⚠ Dự kiến vượt "&TEXT(B${catTotal}-B13;"#,##0");"⚠ Dự kiến còn "&TEXT(B13-B${catTotal};"#,##0"));"✓ Khớp"))`);
 
   push('THEO NGƯỜI');
@@ -199,5 +211,6 @@ function buildTemplate(key, rawName) {
 module.exports = {
   TEMPLATES, TRAVEL_CATEGORIES, DATA_HEADERS,
   cleanName, validateName, buildTemplate,
-  travelTemplate, blankTemplate, quoteTitle
+  travelTemplate, blankTemplate, quoteTitle,
+  foldVN, flipDiffFormula
 };

@@ -45,6 +45,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 npm run check                              # bảng nhận diện + dòng sẽ ghi
 npm run explain -- --sheet "THÁNG 12"      # giải thích cột được chọn
 npm run month:check -- --sheet "THÁNG 1-2027"  # kiểm tra tab tháng mới (chỉ đọc)
+npm run backup:tab -- --sheet "THÁNG 12" --yes  # backup tab + JSON trước khi sửa
 npm run audit-formulas                     # rà công thức, ô lỗi, tham chiếu lạ
 npm run fix-black-rows                     # xem trước dòng bị tô đen
 npm run sheet-headers                      # xem trước tiêu đề bảng / dòng tên bảng

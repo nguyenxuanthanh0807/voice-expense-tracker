@@ -22,6 +22,16 @@ nhầm vào tab tháng cũ.
   sẽ bị **hỏi xác nhận** (409 `monthMismatch`).
 - Tắt tự chọn: `AUTO_MONTH_TAB=0` (dùng đúng `SHEET_GID`).
 
+## Backup trước khi sửa tab thật
+
+```bash
+npm run backup:tab -- --sheet "THÁNG 12"          # xem trước
+npm run backup:tab -- --sheet "THÁNG 12" --yes    # tạo tab backup + JSON
+```
+
+Tab backup tên `TỔNG KẾT BACKUP …` (app coi là chỉ đọc), JSON nằm trong
+`backups/` (đã gitignore). Vẫn nên **File → Make a copy** toàn bộ file.
+
 ## Các bước đầu tháng
 
 1. Trong Google Sheets: chuột phải tab tháng trước → **Duplicate** → đổi tên

@@ -55,6 +55,8 @@ npm run clean:data         # xem trước dòng rác NHẬT KÝ / MỤC TIÊU
 npm run create:trip -- --name "ĐÀ LẠT"   # xem trước tab du lịch
 npm run create:trip -- --name "ĐÀ LẠT" --yes   # tạo tab du lịch + tổng kết
 npm run fix:goals          # chuẩn hoá tab MỤC TIÊU về cột A–J
+npm run fix:travel-sign    # xem trước: đảo dấu Chênh lệch (=C-B → =B-C) ở tab TỔNG KẾT
+npm run backup:tab -- --sheet "THÁNG 12" --yes   # backup tab + JSON trước khi sửa
 ```
 
 ## OpenCode
@@ -135,6 +137,8 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Gửi `backgroundColor: {}` để xoá màu — Sheets hiểu là **đen**; dùng `NO_FILL_COLOR`.
 
 ### Nên
+- Trước khi sửa dữ liệu/công thức trên tab thật: chạy `npm run backup:tab -- --sheet "THÁNG 12" --yes`
+  (tạo tab `TỔNG KẾT BACKUP …` + JSON trong `backups/`, đã gitignore) và/hoặc File → Make a copy.
 - Hàm thuần (không I/O) đặt ở `tables.js` / `time.js` để test không cần credentials.
 - Mọi ngày giờ dùng `src/time.js` (giờ VN), không dùng `new Date()` rải rác.
 - Mỗi file ≤ 350 dòng (`npm run check:size` chặn trong CI).

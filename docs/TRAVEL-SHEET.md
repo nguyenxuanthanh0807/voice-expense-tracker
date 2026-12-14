@@ -22,6 +22,8 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 - **THEO NHÓM**: `Nhóm | Dự kiến | Thực tế | Chênh lệch | Kiểm tra`.
   - Cột **Dự kiến**: chị tự nhập.
   - Cột **Thực tế**: tự tính từ tab dữ liệu.
+  - Cột **Chênh lệch** = **Dự kiến − Thực tế**: dương = còn dư, âm = vượt dự kiến.
+    (vd dự kiến 300.000, thực tế 40.000 → `+260.000`; thực tế 310.000 → `-10.000`.)
   - Dòng **Tổng cộng**: tổng dự kiến, tổng thực tế (= Đã chi), chênh lệch.
   - Cột **Kiểm tra** báo `✓ Khớp` / `⚠ N khoản chưa phân nhóm (số tiền)` / `⚠ Dự kiến còn/vượt`.
 - **CHƯA PHÂN NHÓM**: bảng nhỏ liệt kê `Ngày | Nội dung | Số tiền` các khoản chưa chọn Nhóm.
@@ -48,6 +50,9 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 
 - **Không đổi tên 2 tab** sau khi tạo: công thức tab tổng kết đang trỏ theo tên tab.
 - **Không xoá dòng** trong tab dữ liệu; muốn bỏ dữ liệu thì xoá giá trị ô.
+- Chuyến tạo **trước bản sửa dấu** (công thức `=C-B`) thì chạy `npm run fix:travel-sign`
+  (xem trước) rồi `npm run fix:travel-sign -- --yes` (ghi) để đảo thành `=B-C`.
+  Chỉ đổi cột **D Chênh lệch**, không đụng cột khác.
 - Thêm dòng tay: kéo ô checkbox `Ai chi` xuống để có checkbox cho dòng mới.
 - App tự chèn dòng mới khi hết dòng trống; công thức tổng kết tự cập nhật.
 

@@ -6,7 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const {
-  buildTemplate, validateName, travelTemplate, blankTemplate, quoteTitle
+  buildTemplate, validateName, travelTemplate, blankTemplate, quoteTitle,
+  flipDiffFormula
 } = require('../src/sheet-templates');
 
 test('validateName — nhận tên hợp lệ', () => {
@@ -55,7 +56,8 @@ test('travelTemplate — công thức tổng kết trỏ đúng tab dữ liệu'
   assert.match(flat, /SUM\(C20:C26\)/);
   assert.match(flat, /=SUM\(C29:C30\)/);
   assert.match(flat, /=B14/);
-  assert.match(flat, /=C27-B27/);
+  assert.match(flat, /=B27-C27/);
+  assert.doesNotMatch(flat, /^=C\d+-B\d+$/m);   // không còn chiều cũ Thực tế - Dự kiến
   assert.match(flat, /IF\(SUM\(C20:C26\)<>B14/);
   assert.match(flat, /COUNTIFS\(/);
   assert.match(flat, /khoản chưa phân nhóm/);
@@ -89,4 +91,14 @@ test('buildTemplate — chọn mẫu và báo lỗi rõ ràng', () => {
 test('quoteTitle — bọc nháy đơn và escape nháy bên trong', () => {
   assert.strictEqual(quoteTitle('DU LỊCH ĐÀ LẠT'), "'DU LỊCH ĐÀ LẠT'");
   assert.strictEqual(quoteTitle("A'B"), "'A''B'");
+});
+
+test('flipDiffFormula — đảo C-B thành B-C, bỏ qua công thức lạ', () => {
+  assert.strictEqual(flipDiffFormula('=C12-B12'), '=B12-C12');
+  assert.strictEqual(flipDiffFormula('= C3 - B3 '), '=B3-C3');
+  assert.strictEqual(flipDiffFormula('=B12-C12'), null);   // đã đúng chiều
+  assert.strictEqual(flipDiffFormula('=C3-B4'), null);    // lệch số dòng
+  assert.strictEqual(flipDiffFormula('=B14'), null);
+  assert.strictEqual(flipDiffFormula(''), null);
+  assert.strictEqual(flipDiffFormula(null), null);
 });

@@ -12,7 +12,9 @@
 
 require('dotenv').config();
 const path = require('path');
-const { getSheetsClient, getSpreadsheetMeta, colLetter } = require(path.join(__dirname, '..', 'server.js'));
+const {
+  getSheetsClient, getSpreadsheetMeta, colLetter, normalizeCell
+} = require(path.join(__dirname, '..', 'server.js'));
 
 const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
 // Tham chiếu 1 ô (không phải tên hàm, không phải phần của tên bảng)
@@ -42,6 +44,8 @@ function forwardRefs(formula, row1) {
   let totalSuspicious = 0;
 
   for (const sh of meta) {
+    // Tab backup do `npm run backup:tab` tạo — bỏ qua để không nhân đôi cảnh báo.
+    if (normalizeCell(sh.title).startsWith('tổng kết backup')) continue;
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SID,
       range: `'${sh.title}'!A1:K`,

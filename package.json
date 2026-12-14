@@ -1,6 +1,6 @@
 {
   "name": "voice-expense-tracker",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "description": "Web app ghi lại thu chi bằng giọng nói tiếng Việt, điền tự động vào Google Sheets",
   "main": "server.js",
   "scripts": {
@@ -16,6 +16,8 @@
     "clean:data": "node scripts/clean-sheet-data.js",
     "create:trip": "node scripts/create-trip-sheet.js",
     "fix:goals": "node scripts/fix-goals-layout.js",
+    "fix:travel-sign": "node scripts/fix-travel-sign.js",
+    "backup:tab": "node scripts/backup-tab.js",
     "fix:log-columns": "node scripts/fix-log-columns.js",
     "audit-formulas": "node scripts/audit-formulas.js",
     "month:check": "node scripts/check-month.js",
