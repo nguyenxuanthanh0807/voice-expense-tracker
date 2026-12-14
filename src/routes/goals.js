@@ -8,6 +8,7 @@
 const { SHEET_GID } = require('../config');
 const { requireLogin, canEditGoals } = require('../auth');
 const { getSheetsClient, getSpreadsheetMeta } = require('../sheets-client');
+const { visibleGid, HIDDEN_SHEET_GID } = require('../sheet-meta');
 const { validateGoalInput } = require('../goals');
 const { saveGoal, deleteGoal, copyGoalsFromMonth } = require('../goals-store');
 const { defaultSheetId } = require('../month-tab');
@@ -41,7 +42,12 @@ module.exports = function register(app) {
         const email = (req.user && req.user.email) || '';
         const meta = await getSpreadsheetMeta(sheets);
         const requestedGid = Number(body.sheetId) > 0 ? Number(body.sheetId) : null;
-        const gid = requestedGid || defaultSheetId(meta) || SHEET_GID;
+        const gid = requestedGid ? visibleGid(requestedGid, meta) : (defaultSheetId(meta) || SHEET_GID);
+        if (gid === HIDDEN_SHEET_GID) {
+          return res.status(400).json({
+            error: 'Tab này đang bị ẩn trong Google Sheets — hiện lại tab rồi thử lại.'
+          });
+        }
 
         if (action === 'delete') {
           const id = String(body.id || '').trim();

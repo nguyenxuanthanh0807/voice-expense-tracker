@@ -4,6 +4,7 @@
 const { getSheetsClient, getSpreadsheetMeta, readAllValues } = require('../sheets-client');
 const { detectTables } = require('../tables');
 const { isReadOnlySheet, isBackupSheet } = require('../sheet-tabs');
+const { visibleSheets, findVisibleSheet } = require('../sheet-meta');
 const { resolveSheetId, sortSheetsForPicker, monthKeyOfTitle } = require('../month-tab');
 const { requireLogin } = require('../auth');
 
@@ -11,7 +12,8 @@ module.exports = function register(app) {
   app.get('/api/sheets', requireLogin, async (req, res) => {
     try {
       const meta = await getSpreadsheetMeta(getSheetsClient());
-      const sheets = sortSheetsForPicker(meta
+      // Tab đang ẩn trong Google Sheets + tab backup không hiện trong ô chọn
+      const sheets = sortSheetsForPicker(visibleSheets(meta)
         .filter(s => !isBackupSheet(s.title))
         .map(s => ({
           sheetId: s.sheetId, title: s.title, index: s.index,
@@ -28,7 +30,7 @@ module.exports = function register(app) {
     try {
       const sheets = getSheetsClient();
       const meta = await getSpreadsheetMeta(sheets);
-      const current = meta.find(m => m.sheetId === resolveSheetId(req.query.sheetId, meta));
+      const current = findVisibleSheet(meta, resolveSheetId(req.query.sheetId, meta));
       if (!current) {
         return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
       }

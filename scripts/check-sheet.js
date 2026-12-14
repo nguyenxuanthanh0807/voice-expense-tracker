@@ -17,6 +17,7 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, detectTables, buildRowValues,
   isReadOnlySheet
 } = require(path.join(__dirname, '..', 'server.js'));
+const { visibleSheets } = require(path.join(__dirname, '..', 'src', 'sheet-meta'));
 
 const cell = v => (v == null ? '' : String(v)).replace(/\u00a0/g, ' ').trim();
 const showRow = r => (r || []).map(cell).join(' | ').replace(/(\s*\|\s*)+$/, '') || '(trống)';
@@ -47,6 +48,9 @@ const arg = name => {
       console.error('\n❌ Không tìm thấy tab cần kiểm tra.\n');
       process.exit(1);
     }
+  } else {
+    // Không chỉ định tab → bỏ tab đang ẩn trong Google Sheets (app cũng bỏ)
+    meta = visibleSheets(meta);
   }
 
   for (const sh of meta) {

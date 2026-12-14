@@ -119,6 +119,22 @@ function selectedTableKind(sel) {
   return kind === 'income' || kind === 'expense' ? kind : '';
 }
 
+/**
+ * `type` gửi lên server: ưu tiên loại của bảng đang chọn.
+ * Ca thật: câu "AHA 830k" bị parser đoán là expense, nhưng người dùng đang mở
+ * bảng thu nhập → phải gửi income, nếu không server chặn/ghi nhầm bảng.
+ * Người dùng nói RÕ loại mà bảng chọn khác (vd tab không có bảng thu nhập) thì
+ * giữ lời nói để server báo "chọn lại bảng", không âm thầm ghi sai loại.
+ */
+function pickTypeForSubmit(data, tableSelect) {
+  const selected = selectedTableKind(tableSelect);
+  const parsed = (data && data.type) || '';
+  if (!selected) return parsed || 'expense';
+  const explicit = !!data && data.typeSource !== 'default';
+  if (explicit && parsed && parsed !== selected) return parsed;
+  return selected;
+}
+
 /** Ngày "9/1/2027" → tuần 1..5 (Thứ 2 → CN, tuần cuối gộp tới hết tháng) */
 function weekOfDate(dateStr) {
   const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(String(dateStr || '').trim());
@@ -261,7 +277,7 @@ async function submitToSheet() {
       amount: amountVal,
       payer: payerVal,
       // Gửi đúng loại của bảng đang chọn — tránh server chặn/ghi nhầm bảng
-      type: selectedTableKind(tableSelect) || parsedData.type,
+      type: pickTypeForSubmit(parsedData, tableSelect),
       note: noteVal || categoryVal,
       tableKey: tableSelect ? tableSelect.value : '',
       sheetId: sheetSelect ? sheetSelect.value : ''
@@ -732,6 +748,7 @@ function switchTable(key) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    optionMatchesKind, autoSelectTable, selectedTableKind, updateTargetPreview
+    optionMatchesKind, autoSelectTable, selectedTableKind, pickTypeForSubmit,
+    updateTargetPreview
   };
 }

@@ -168,6 +168,7 @@ async function spreadsheetsGet({ ranges, includeGridData }) {
         sheets: state.sheets.map(s => ({
           properties: {
             sheetId: s.sheetId, title: s.title, index: s.index,
+            hidden: !!s.hidden,
             gridProperties: { rowCount: s.rowCount }
           },
           tables: clone(s.tables)
@@ -308,7 +309,7 @@ function applyAddSheet(req) {
   const title = req.addSheet.properties.title;
   const nextId = state.sheets.reduce((m, s) => Math.max(m, s.sheetId), 0) + 1;
   const sheet = {
-    sheetId: nextId, title, index: state.sheets.length, rowCount: 1000,
+    sheetId: nextId, title, index: state.sheets.length, rowCount: 1000, hidden: false,
     tables: [], grid: [], bg: new Map(), fmt: new Map()
   };
   state.sheets.push(sheet);
@@ -389,6 +390,7 @@ const fakeSheetsClient = {
       sheetId: s.sheetId,
       title: s.title,
       index: s.index,
+      hidden: !!s.hidden,
       rowCount: s.rowCount,
       protectedRanges: clone(s.protectedRanges || []),
       tables: clone(s.tables)
@@ -424,6 +426,7 @@ function load(sheets) {
       sheetId: s.sheetId,
       title: s.title,
       index: s.index == null ? i : s.index,
+      hidden: !!s.hidden,
       rowCount: s.rowCount || Math.max(1000, (s.rows || []).length + 10),
       tables: clone(s.tables || []),
       protectedRanges: clone(s.protectedRanges || []),

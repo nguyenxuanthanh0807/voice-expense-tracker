@@ -8,6 +8,7 @@ const {
 const {
   detectTables, isReadOnlySheet, isBackupSheet, normalizeCell, colLetter, amountTypeWarning
 } = require('../tables');
+const { visibleSheets, findVisibleSheet } = require('../sheet-meta');
 const {
   serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey
 } = require('../time');
@@ -69,7 +70,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         !meta.some(m => m.sheetId === requestedSheetId)) {
       meta = await getSpreadsheetMeta(sheets, { fresh: true });
     }
-    sheetList = sortSheetsForPicker(meta
+    sheetList = sortSheetsForPicker(visibleSheets(meta)
       .filter(m => !isBackupSheet(m.title))
       .map(m => ({
         sheetId: m.sheetId, title: m.title, index: m.index,
@@ -77,18 +78,24 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       })));
 
     // Không chọn tab cụ thể → mở tab tháng hiện tại (nếu đúng quy ước).
+    // Tab đang ẩn trong Google Sheets bị bỏ qua ở mọi bước.
     const autoGid = defaultSheetId(meta);
-    if (requestedSheetId && meta.some(m => m.sheetId === requestedSheetId)) {
-      currentSheetId = requestedSheetId;
-    } else if (autoGid != null && meta.some(m => m.sheetId === autoGid)) {
-      currentSheetId = autoGid;
-    } else if (meta.some(m => m.sheetId === SHEET_GID)) {
-      currentSheetId = SHEET_GID;
-    } else if (meta.length > 0) {
-      currentSheetId = meta[0].sheetId;
+    const requested = requestedSheetId ? findVisibleSheet(meta, requestedSheetId) : null;
+    const autoSheet = autoGid != null ? findVisibleSheet(meta, autoGid) : null;
+    const pinnedSheet = findVisibleSheet(meta, SHEET_GID);
+    const firstVisible = visibleSheets(meta)[0] || null;
+
+    if (requested) {
+      currentSheetId = requested.sheetId;
+    } else if (autoSheet) {
+      currentSheetId = autoSheet.sheetId;
+    } else if (pinnedSheet) {
+      currentSheetId = pinnedSheet.sheetId;
+    } else if (firstVisible) {
+      currentSheetId = firstVisible.sheetId;
     }
 
-    const current = meta.find(m => m.sheetId === currentSheetId) || meta[0];
+    const current = requested || autoSheet || pinnedSheet || firstVisible || meta[0];
     sheetTitle = current.title;
 
     const rows = await readAllValues(sheets, sheetTitle);

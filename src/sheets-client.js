@@ -13,6 +13,7 @@ const { google } = require('googleapis');
 
 const { SPREADSHEET_ID, SHEET_GID } = require('./config');
 const { colLetter } = require('./tables');
+const { mapSheetMeta, visibleSheets, findVisibleSheet } = require('./sheet-meta');
 const { wrapSheetsClient } = require('./retry');
 
 const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
@@ -67,8 +68,9 @@ function getServiceAccountEmail() {
 }
 
 // ---------- Metadata: các tab + các Table trong doc ----------
+// `hidden` để biết tab đang bị ẩn trong Google Sheets (xem src/sheet-meta.js).
 const META_FIELDS =
-  'sheets(properties(sheetId,title,index,gridProperties(rowCount)),' +
+  'sheets(properties(sheetId,title,index,hidden,gridProperties(rowCount)),' +
   'protectedRanges(range),' +
   'tables(name,tableId,range,columnProperties(columnIndex,columnName,columnType,dataValidationRule)))';
 
@@ -88,29 +90,24 @@ async function getSpreadsheetMeta(sheets, opts = {}) {
     spreadsheetId: SPREADSHEET_ID,
     fields: META_FIELDS
   });
-  const data = (res.data.sheets || []).map(sh => ({
-    sheetId: sh.properties.sheetId,
-    title: sh.properties.title,
-    index: sh.properties.index,
-    rowCount: (sh.properties.gridProperties && sh.properties.gridProperties.rowCount) || 0,
-    protectedRanges: sh.protectedRanges || [],
-    tables: sh.tables || []
-  }));
+  // Giữ TẤT CẢ tab (kể cả tab ẩn) trong cache; nơi dùng tự lọc bằng
+  // visibleSheets()/findVisibleSheet() (src/sheet-meta.js).
+  const data = mapSheetMeta(res.data);
   _metaCache = { at: Date.now(), data };
   return data;
 }
 
 async function listSheets(sheets) {
   const meta = await getSpreadsheetMeta(sheets);
-  return meta.map(m => ({ sheetId: m.sheetId, title: m.title, index: m.index }));
+  return visibleSheets(meta).map(m => ({ sheetId: m.sheetId, title: m.title, index: m.index }));
 }
 
 async function resolveSheetTitle(sheets, gid) {
   const meta = await getSpreadsheetMeta(sheets);
-  const targetGid = Number.isFinite(Number(gid)) ? Number(gid) : SHEET_GID;
-  const match = meta.find(m => m.sheetId === targetGid);
+  const match = findVisibleSheet(meta, Number.isFinite(Number(gid)) ? Number(gid) : SHEET_GID);
   if (match) return match.title;
-  if (meta.length > 0) return meta[0].title;
+  const first = visibleSheets(meta)[0];
+  if (first) return first.title;
   throw new Error('Không tìm thấy sheet nào trong spreadsheet');
 }
 

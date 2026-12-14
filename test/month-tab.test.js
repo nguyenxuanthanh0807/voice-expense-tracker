@@ -6,7 +6,7 @@ process.env.SHEET_GID = process.env.SHEET_GID || '470002712';
 
 const {
   parseMonthTab, monthOfDate, monthLabel, isNewer, monthAutoEnabled,
-  resolveMonthTab, defaultSheetId, sortSheetsForPicker, monthKeyOfTitle,
+  resolveMonthTab, defaultSheetId, resolveSheetId, sortSheetsForPicker, monthKeyOfTitle,
   monthMismatch, monthRolloverWarning
 } = require('../src/month-tab');
 
@@ -153,6 +153,36 @@ test('resolveMonthTab — mất tab pin thì chọn tab tháng hiện tại', ()
   const out = resolveMonthTab(meta, { pinnedGid: 123, todayVN: '14/12/2026' });
   assert.strictEqual(out.sheetId, 900);
   assert.strictEqual(defaultSheetId(meta, { pinnedGid: 123, todayVN: '14/12/2026' }), 900);
+});
+
+test('resolveMonthTab — tab pin đang ẨN thì không chọn, nhảy sang tab tháng đang hiện', () => {
+  const meta = [
+    { ...tab(PIN, 'THÁNG 12'), hidden: true },
+    tab(900, 'THÁNG 1-2027', 1)
+  ];
+  const out = resolveMonthTab(meta, { pinnedGid: PIN, todayVN: '14/12/2026' });
+  assert.strictEqual(out.sheetId, 900);
+});
+
+test('resolveMonthTab — không chọn tab tháng đang ẨN khi tìm tab hiện tại', () => {
+  const meta = [
+    tab(10, 'THÁNG 11', 0),
+    { ...tab(11, 'THÁNG 12-2026', 1), hidden: true },
+    tab(12, 'DU LỊCH ĐÀ LẠT', 2)
+  ];
+  // Tháng 12 chỉ có bản đang ẩn → không được chọn, ở lại THÁNG 11 đang hiện
+  const out = resolveMonthTab(meta, { pinnedGid: 10, todayVN: '14/12/2026' });
+  assert.strictEqual(out.sheetId, 10);
+});
+
+test('resolveSheetId — client gửi gid của tab đang ẨN thì trả -1 (route báo 400)', () => {
+  const meta = [
+    tab(1, 'THÁNG 12', 0),
+    { ...tab(2, 'Bản sao của THÁNG 12', 1), hidden: true }
+  ];
+  assert.strictEqual(resolveSheetId(1, meta), 1);
+  assert.strictEqual(resolveSheetId(2, meta), -1);
+  assert.strictEqual(resolveSheetId(999, meta), 999);
 });
 
 test('sortSheetsForPicker — tab tháng mới nhất trước, tab khác giữ thứ tự', () => {

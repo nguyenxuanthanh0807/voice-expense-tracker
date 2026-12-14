@@ -26,6 +26,7 @@ const { requireLogin, canEditGoals } = require('../auth');
 const {
   resolveSheetId, monthMismatchResponse, parseMonthTab, monthKeyOfTitle, entryDateParts
 } = require('../month-tab');
+const { findVisibleSheet } = require('../sheet-meta');
 
 // Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
 const SUBMIT_RATE_LIMIT = 20;
@@ -55,7 +56,7 @@ app.post('/api/submit-expense', requireLogin,
     const meta = await getSpreadsheetMeta(sheets);
     timings.meta = Date.now() - t0;
     const gid = resolveSheetId(sheetId, meta);
-    const current = meta.find(m => m.sheetId === gid);
+    const current = findVisibleSheet(meta, gid);
     if (!current) {
       return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
     }
@@ -173,7 +174,7 @@ app.post('/api/undo', requireLogin, async (req, res) => {
   try {
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === payload.gid);
+    const current = findVisibleSheet(meta, payload.gid);
     if (!current) return res.status(400).json({ error: 'Không tìm thấy sheet để hoàn tác.' });
 
     const cur = await sheets.spreadsheets.values.get({
@@ -245,7 +246,7 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
     const gid = resolveSheetId(req.query.sheetId, meta);
-    const current = meta.find(m => m.sheetId === gid);
+    const current = findVisibleSheet(meta, gid);
     if (!current) {
       return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
     }
@@ -268,7 +269,7 @@ app.get('/api/stats', requireLogin, async (req, res) => {
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
     const gid = resolveSheetId(req.query.sheetId, meta);
-    const current = meta.find(m => m.sheetId === gid);
+    const current = findVisibleSheet(meta, gid);
     if (!current) {
       return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
     }

@@ -15,6 +15,7 @@ const { appendLog } = require('../log');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
 const { defaultSheetId } = require('../month-tab');
+const { visibleGid, findVisibleSheet } = require('../sheet-meta');
 
 const CATEGORY_RATE_LIMIT = 40;            // 40 lần/phút/người
 const CATEGORY_RATE_WINDOW_MS = 60 * 1000;
@@ -41,8 +42,8 @@ module.exports = function register(app) {
 
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
-        const gid = requestedGid || defaultSheetId(meta) || SHEET_GID;
-        const current = meta.find(m => m.sheetId === gid);
+        const gid = requestedGid ? visibleGid(requestedGid, meta) : (defaultSheetId(meta) || SHEET_GID);
+        const current = findVisibleSheet(meta, gid);
         if (!current) {
           return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
         }

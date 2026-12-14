@@ -18,6 +18,7 @@ const { buildInsights } = require('../insights');
 const { isAiEnabled, generateAdvice } = require('../ai-advice');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
+const { visibleGid, findVisibleSheet } = require('../sheet-meta');
 
 const ADVICE_RATE_LIMIT = 20;                 // 20 lần/giờ/người
 const ADVICE_RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -55,10 +56,10 @@ module.exports = function register(app) {
       `Bạn xem gợi ý quá nhiều (tối đa ${ADVICE_RATE_LIMIT} lần/giờ). Thử lại sau ít phút.`),
     async (req, res) => {
       try {
-        const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
-        const current = meta.find(m => m.sheetId === gid);
+        const rawGid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
+        const current = findVisibleSheet(meta, visibleGid(rawGid, meta));
         if (!current) {
           return res.status(400).json({
             error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.'
