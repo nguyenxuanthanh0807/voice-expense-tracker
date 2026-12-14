@@ -6,6 +6,7 @@
 // =====================================================
 
 const { parseMoneyCell, isTotalRowIn, normalizeCell } = require('./tables');
+const { weekOf } = require('./table-options');
 const { getTodayVN, serialToVN } = require('./time');
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -96,6 +97,10 @@ function payerColumn(table) {
  * @param {object} table bảng do detectTables() trả về
  * @param {string} month "YYYY-MM"
  * @returns {object} tổng, theo ngày, theo tuần, top nội dung, theo người chi
+ *
+ * Theo tuần: bảng `TỔNG CHI TUẦN 0X` giữ đúng số tuần trong tên bảng
+ * (tuần của Sheet), bảng khác mới chia theo tuần lịch (ngày 1–7, 8–14…).
+ * Mỗi mục byWeek có `from`/`to` là ngày thực tế nhỏ nhất/lớn nhất (0 nếu trống).
  */
 function summarizeMonth(rows, table, month) {
   const m = MONTH_RE.exec(String(month || ''));
@@ -106,6 +111,7 @@ function summarizeMonth(rows, table, month) {
 
   const byDay = Array.from({ length: daysInMonth }, (_, i) => ({ day: i + 1, total: 0, count: 0 }));
   const weekMap = new Map();
+  const tableWeek = weekOf(table);
   const noteMap = new Map();
   const payer = { anh: 0, em: 0, unknown: 0 };
 
@@ -139,10 +145,12 @@ function summarizeMonth(rows, table, month) {
     const day = byDay[p.d - 1];
     if (day) { day.total += amount; day.count++; }
 
-    const week = Math.ceil(p.d / 7);
-    const w = weekMap.get(week) || { week, total: 0, count: 0 };
+    const week = tableWeek > 0 ? tableWeek : Math.ceil(p.d / 7);
+    const w = weekMap.get(week) || { week, total: 0, count: 0, from: 0, to: 0 };
     w.total += amount;
     w.count++;
+    if (!w.from || p.d < w.from) w.from = p.d;
+    if (p.d > w.to) w.to = p.d;
     weekMap.set(week, w);
 
     if (noteCol >= 0) {
@@ -163,6 +171,11 @@ function summarizeMonth(rows, table, month) {
       else if (v === false || s === 'false') payer.em += amount;
       else payer.unknown += amount;
     }
+  }
+
+  // Bảng tuần chưa có dòng nào trong tháng vẫn hiện 1 mục 0 đồng
+  if (tableWeek > 0 && !weekMap.has(tableWeek)) {
+    weekMap.set(tableWeek, { week: tableWeek, total: 0, count: 0, from: 0, to: 0 });
   }
 
   const topNotes = [...noteMap.values()]

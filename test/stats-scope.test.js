@@ -32,7 +32,7 @@ function rows() {
   ];
   while (r.length < 10) r.push([]);
   r.push(['NGÀY', 'Nội dung', 'Tiền chi']);
-  r.push(['8/12/2026', 'cà phê', 20000]);
+  r.push(['5/12/2026', 'cà phê', 20000]);
   r.push([]);
   return r;
 }
@@ -58,12 +58,32 @@ test('summarizeMonthMany — cộng đúng nhiều bảng tuần', () => {
   assert.strictEqual(s.average, 33333);
   assert.strictEqual(s.byDay[0].total, 30000);
   assert.strictEqual(s.byDay[1].total, 50000);
-  assert.strictEqual(s.byDay[7].total, 20000);
+  assert.strictEqual(s.byDay[4].total, 20000);
   assert.strictEqual(s.byWeek.find(w => w.week === 1).total, 80000);
   assert.strictEqual(s.byWeek.find(w => w.week === 2).total, 20000);
   assert.strictEqual(s.topNotes[0].note, 'cà phê');
   assert.strictEqual(s.topNotes[0].total, 50000);
   assert.strictEqual(s.topNotes[0].count, 2);
+});
+
+test('summarizeMonthMany — tuần theo bảng Sheet (không theo tuần lịch), bảng trống vẫn hiện', () => {
+  const a = table({ label: 'TỔNG CHI TUẦN 01', key: 'a', headerRow: 0, lastDataRow: 2 });
+  const b = table({ label: 'TỔNG CHI TUẦN 02', key: 'b', headerRow: 10, lastDataRow: 11 });
+  const c = table({ label: 'TỔNG CHI TUẦN 04', key: 'c', headerRow: 20, lastDataRow: 20 });
+  const s = summarizeMonthMany(rows(), [a, b, c], '2026-12');
+
+  // 5/12 là tuần lịch 1 nhưng thuộc bảng TUẦN 02 → phải nằm ở tuần 2
+  assert.deepStrictEqual(s.byWeek.map(w => w.week), [1, 2, 4]);
+  const w2 = s.byWeek.find(w => w.week === 2);
+  assert.strictEqual(w2.total, 20000);
+  assert.strictEqual(w2.count, 1);
+  assert.strictEqual(w2.from, 5);
+  assert.strictEqual(w2.to, 5);
+
+  const w4 = s.byWeek.find(w => w.week === 4);
+  assert.strictEqual(w4.total, 0);
+  assert.strictEqual(w4.count, 0);
+  assert.strictEqual(w4.from, 0);
 });
 
 test('summarizeRangeMany — cộng đúng theo khoảng ngày', () => {

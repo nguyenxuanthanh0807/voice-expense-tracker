@@ -966,9 +966,10 @@
     box.innerHTML = '';
     const weeks = data.byWeek || [];
     el('weekEmpty').hidden = weeks.length > 0;
+    const monthNum = Number(String(data.month || '').slice(5));
     weeks.forEach((w) => {
-      const from = (w.week - 1) * 7 + 1;
-      const to = Math.min(w.week * 7, data.daysInMonth);
+      const from = w.from || (w.week - 1) * 7 + 1;
+      const to = w.to || Math.min(w.week * 7, data.daysInMonth);
       const row = document.createElement('div');
       row.className = 'payer-row';
 
@@ -977,11 +978,19 @@
       label.textContent = `Tuần ${w.week}`;
       const sub = document.createElement('span');
       sub.className = 'week-sub';
-      sub.textContent = `${from}–${to}/${Number(data.month.slice(5))} · ${fmt.format(w.count)} lần`;
-      label.appendChild(sub);
-
       const total = document.createElement('strong');
-      total.textContent = money(w.total);
+
+      if (!w.count) {
+        // Bảng tuần chưa có khoản chi nào trong tháng
+        row.classList.add('week-empty');
+        sub.textContent = 'chưa có chi tiêu';
+        total.textContent = money(0);
+      } else {
+        const range = from === to ? `${from}` : `${from}–${to}`;
+        sub.textContent = `${range}/${monthNum} · ${fmt.format(w.count)} lần`;
+        total.textContent = money(w.total);
+      }
+      label.appendChild(sub);
 
       row.appendChild(label);
       row.appendChild(total);

@@ -105,6 +105,8 @@ src/routes/api.js
         ├─ lọc dòng có ngày đúng tháng
         ├─ tổng / số khoản / trung bình / lớn nhất
         ├─ theo ngày (byDay), theo tuần (byWeek)
+        │    (bảng TỔNG CHI TUẦN 0X giữ đúng tuần trong tên bảng;
+        │     bảng khác mới chia tuần lịch 1–7, 8–14…)  
         ├─ top 5 nội dung (topNotes)
         └─ tách Anh/Em theo checkbox "Ai Chi" (byPayer)
    ▼

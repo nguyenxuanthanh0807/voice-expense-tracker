@@ -43,9 +43,11 @@ function mergeSummaries(list) {
       if (slot) { slot.total += d.total; slot.count += d.count; }
     }
     for (const w of (s.byWeek || [])) {
-      const item = weekMap.get(w.week) || { week: w.week, total: 0, count: 0 };
+      const item = weekMap.get(w.week) || { week: w.week, total: 0, count: 0, from: 0, to: 0 };
       item.total += w.total;
       item.count += w.count;
+      if (w.from && (!item.from || w.from < item.from)) item.from = w.from;
+      if (w.to > item.to) item.to = w.to;
       weekMap.set(w.week, item);
     }
     for (const n of (s.topNotes || [])) {

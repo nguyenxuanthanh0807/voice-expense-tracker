@@ -79,6 +79,46 @@ test('summarizeMonth — theo ngày và theo tuần', () => {
   assert.strictEqual(w2.total, 20000);
 });
 
+test('summarizeMonth — bảng tuần giữ đúng số tuần trong tên bảng + ngày thật', () => {
+  const rows = [
+    HEADER.slice(),
+    ['5/12/2026 16:29', '', 15000, '', '', 'xăng', 15000, false],
+    ['6/12/2026 18:35', '', 244000, '', '', 'lầu 244K', 244000, false]
+  ];
+  const table = {
+    label: 'TỔNG CHI TUẦN 02', key: 'TỔNG CHI TUẦN 02',
+    headerRow: 0, lastDataRow: 2, dateCol: 0, noteCol: 5, amountCol: 6,
+    columnNames: HEADER.slice()
+  };
+  const s = summarizeMonth(rows, table, '2026-12');
+
+  assert.strictEqual(s.total, 259000);
+  assert.strictEqual(s.byWeek.length, 1);
+  const w = s.byWeek[0];
+  assert.strictEqual(w.week, 2);
+  assert.strictEqual(w.total, 259000);
+  assert.strictEqual(w.count, 2);
+  assert.strictEqual(w.from, 5);
+  assert.strictEqual(w.to, 6);
+});
+
+test('summarizeMonth — bảng tuần trống vẫn có 1 mục 0 đồng', () => {
+  const rows = [HEADER.slice()];
+  const table = {
+    label: 'TỔNG CHI TUẦN 04', key: 'TỔNG CHI TUẦN 04',
+    headerRow: 0, lastDataRow: 0, dateCol: 0, noteCol: 5, amountCol: 6,
+    columnNames: HEADER.slice()
+  };
+  const s = summarizeMonth(rows, table, '2026-12');
+
+  assert.strictEqual(s.total, 0);
+  assert.strictEqual(s.byWeek.length, 1);
+  assert.strictEqual(s.byWeek[0].week, 4);
+  assert.strictEqual(s.byWeek[0].total, 0);
+  assert.strictEqual(s.byWeek[0].count, 0);
+  assert.strictEqual(s.byWeek[0].from, 0);
+});
+
 test('summarizeMonth — top nội dung, nhiều tiền xếp trước', () => {
   const { rows, table } = fixtureTable();
   const s = summarizeMonth(rows, table, '2026-12');

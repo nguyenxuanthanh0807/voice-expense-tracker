@@ -849,7 +849,7 @@ test('POST /api/goals — chấp nhận kỳ vượt tháng, hiện ở cả 2 t
   assert.strictEqual(g.target, 5000000);
 });
 
-test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v34', async () => {
+test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v35', async () => {
   const r = await page('/stats');
   assert.strictEqual(r.status, 200);
   assert.match(r.text, /id="goalModal"/);
@@ -860,7 +860,7 @@ test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc 
   assert.match(r.text, /id="goalCopyBtn"/);
   assert.match(r.text, /id="menuBtn"/);
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
-  assert.match(r.text, /\/js\/stats\.js\?v=34/);
+  assert.match(r.text, /\/js\/stats\.js\?v=35/);
 });
 
 test('POST /api/goals — sửa mục tiêu theo id', async () => {
