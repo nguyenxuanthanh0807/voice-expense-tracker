@@ -218,6 +218,74 @@ test('GET /api/sheets — ẩn tab backup, tab Thử chỉ đọc', async () => 
   assert.strictEqual(thu.readOnly, true);
 });
 
+test('GET /api/sheets — bỏ tab đang ẨN trong Google Sheets, không bỏ tab đang hiện', async () => {
+  const wb = fixtures.workbook();
+  wb.push({ sheetId: 888, title: 'THÁNG 11-2026', rows: [], hidden: true });
+  wb.push({ sheetId: 889, title: 'THÁNG 10-2026', rows: [] });
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  const r = await api('GET', '/api/sheets');
+  assert.strictEqual(r.status, 200);
+  assert.ok(!r.json.sheets.some(s => s.sheetId === 888), 'tab ẩn phải bị bỏ');
+  assert.ok(r.json.sheets.some(s => s.sheetId === 889), 'tab hiện vẫn phải có');
+  assert.strictEqual(r.json.defaultSheetId, fixtures.TEST_GID);
+});
+
+test('GET /dashboard — không render tab đang ẩn trong ô chọn Sheet', async () => {
+  const wb = fixtures.workbook();
+  wb.push({ sheetId: 888, title: 'THÁNG 11-2026', rows: [], hidden: true });
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  const r = await page('/dashboard');
+  assert.strictEqual(r.status, 200);
+  assert.ok(!r.text.includes('THÁNG 11-2026'));
+  assert.ok(!r.text.includes('value="888"'));
+});
+
+test('POST /api/submit-expense — sheetId của tab đang ẩn bị chặn (không ghi)', async () => {
+  const wb = fixtures.workbook();
+  wb.push({
+    sheetId: 888, title: 'TAB ẨN', rows: fixtures.defaultRows(),
+    tables: [fixtures.tableMeta(5)], hidden: true
+  });
+  fake.load(wb);
+
+  const r = await api('POST', '/api/submit-expense', submit({ sheetId: 888 }));
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy tab/);
+  assert.strictEqual(fake.cell('TAB ẨN', 3, 6), 20000); // dòng cũ không bị đụng
+});
+
+test('POST /api/set-payer — tab đang ẩn bị chặn', async () => {
+  const wb = fixtures.workbook();
+  wb.push({
+    sheetId: 888, title: 'TAB ẨN', rows: fixtures.defaultRows(),
+    tables: [fixtures.tableMeta(5)], hidden: true
+  });
+  fake.load(wb);
+
+  const r = await api('POST', '/api/set-payer', {
+    sheetId: 888, tableKey: fixtures.TABLE_NAME, row: 4, payer: true
+  });
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy tab/);
+});
+
+test('tài khoản trong tab Người Dùng đang ẩn vẫn đăng nhập được', async () => {
+  // Tab hệ thống bị ẩn vẫn phải hoạt động (tránh khoá oan cả nhà).
+  const wb = fixtures.workbook();
+  wb.find(s => s.sheetId === fixtures.USERS_GID).hidden = true;
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  const r = await api('GET', '/api/auth/me',
+    null, { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.user.email, fixtures.MEMBER);
+});
+
 test('GET /api/sheets — đánh dấu readOnly cho tab tổng hợp', async () => {
   fake.load(fixtures.workbook({ withSummarySheet: true }));
   const r = await api('GET', '/api/sheets');

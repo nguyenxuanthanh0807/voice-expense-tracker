@@ -15,6 +15,7 @@ const path = require('path');
 const {
   getSheetsClient, getSpreadsheetMeta, colLetter, normalizeCell
 } = require(path.join(__dirname, '..', 'server.js'));
+const { visibleSheets } = require(path.join(__dirname, '..', 'src', 'sheet-meta'));
 
 const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
 // Tham chiếu 1 ô (không phải tên hàm, không phải phần của tên bảng)
@@ -56,6 +57,9 @@ const arg = name => {
       console.error('\n❌ Không tìm thấy tab cần rà công thức.\n');
       process.exit(1);
     }
+  } else {
+    // Không chỉ định tab → bỏ tab đang ẩn trong Google Sheets (app cũng bỏ)
+    meta = visibleSheets(meta);
   }
 
   let totalFormulas = 0;

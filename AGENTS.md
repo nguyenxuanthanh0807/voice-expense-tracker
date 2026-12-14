@@ -176,6 +176,11 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   (`src/sheet-plan.js`): Dự kiến của bảng THEO NHÓM = `SUMIF` theo cột Nhóm của bảng này.
   Chuyến cũ thêm bằng `npm run add-travel-plan` (backup trước).
 - Tab bắt đầu bằng `TỔNG KẾT` là **chỉ đọc** (app không ghi vào).
+- Tab đang **ẩn** trong Google Sheets (`properties.hidden`) bị app bỏ qua: không hiện trong
+  ô chọn Sheet, không tự chọn làm tab mặc định, gửi gid của tab ẩn → 400 (không ghi).
+  Luật ở `src/sheet-meta.js` (`visibleSheets`, `findVisibleSheet`, `visibleGid`).
+  Tab hệ thống (`Người Dùng`, `NHẬT KÝ`, `MỤC TIÊU`) **vẫn chạy nội bộ** khi bị ẩn.
+  `npm run check` / `audit-formulas` bỏ qua tab ẩn, trừ khi chỉ định `--sheet`/`--gid`.
 - Tab du lịch: `DU LỊCH <tên>` + `TỔNG KẾT <tên>`; tạo bằng `npm run create:trip`.
 - Tạo sổ trong app: `POST /api/sheets` (owner/admin), mẫu `travel` / `blank`.
 - Cột tiền trùng cột ngày (bảng "TIỀN CHI CỦA ANH") → `buildTable` tự tìm cột tiền khác.

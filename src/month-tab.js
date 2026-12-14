@@ -11,6 +11,7 @@
 const { SHEET_GID } = require('./config');
 const { getTodayVN } = require('./time');
 const { isReadOnlySheet } = require('./sheet-tabs');
+const { isHiddenSheet, visibleGid } = require('./sheet-meta');
 
 /** Bỏ dấu tiếng Việt + lower case để so khớp tên tab */
 function foldVN(v) {
@@ -121,12 +122,12 @@ function monthKeyOfTitle(title, todayVN) {
   return key(year, Number(m[1]));
 }
 
-/** Tab tháng mới nhất (bỏ qua tab chỉ đọc) */
+/** Tab tháng mới nhất (bỏ qua tab chỉ đọc + tab đang ẩn) */
 function findNewestMonthTab(meta) {
   let best = null;
   let bestParts = null;
   for (const sh of (Array.isArray(meta) ? meta : [])) {
-    if (!sh || isReadOnlySheet(sh.title)) continue;
+    if (!sh || isHiddenSheet(sh) || isReadOnlySheet(sh.title)) continue;
     const p = parseMonthTab(sh.title);
     if (!p) continue;
     if (!bestParts || isNewer(p, bestParts)) { best = sh; bestParts = p; }
@@ -134,12 +135,12 @@ function findNewestMonthTab(meta) {
   return best;
 }
 
-/** Tab tháng hiện tại: ưu tiên tab có năm; chỉ xét tab không chỉ đọc */
+/** Tab tháng hiện tại: ưu tiên tab có năm; chỉ xét tab không chỉ đọc, đang hiện */
 function findCurrentCandidate(meta, today, year) {
   const list = Array.isArray(meta) ? meta : [];
   const hits = [];
   for (const sh of list) {
-    if (!sh || isReadOnlySheet(sh.title)) continue;
+    if (!sh || isHiddenSheet(sh) || isReadOnlySheet(sh.title)) continue;
     const p = parseMonthTab(sh.title);
     if (!p || p.month !== today.month) continue;
     if (year != null && p.year !== year) continue;
@@ -167,7 +168,7 @@ function monthAutoEnabled(env = process.env) {
 function resolveMonthTab(meta, opts = {}) {
   const list = Array.isArray(meta) ? meta : [];
   const pinnedGid = opts.pinnedGid == null ? SHEET_GID : Number(opts.pinnedGid);
-  const pinned = list.find(m => Number(m.sheetId) === pinnedGid) || null;
+  const pinned = list.find(m => Number(m.sheetId) === pinnedGid && !isHiddenSheet(m)) || null;
   const today = monthOfDate(opts.todayVN || getTodayVN());
   const enabled = opts.enabled == null ? monthAutoEnabled() : !!opts.enabled;
 
@@ -213,13 +214,13 @@ function defaultSheetId(meta, opts = {}) {
   return tab ? tab.sheetId : null;
 }
 
-/** gid client gửi lên → tab tháng hiện tại → tab pin */
+/** gid client gửi lên → tab tháng hiện tại → tab pin (tab ẩn → -1) */
 function resolveSheetId(raw, meta, opts = {}) {
   const n = Number(raw);
-  if (n > 0) return n;
+  if (n > 0) return visibleGid(n, meta);
   const resolved = defaultSheetId(meta, opts);
   if (resolved != null) return resolved;
-  return opts.pinnedGid != null ? Number(opts.pinnedGid) : SHEET_GID;
+  return visibleGid(opts.pinnedGid != null ? Number(opts.pinnedGid) : SHEET_GID, meta);
 }
 
 /**

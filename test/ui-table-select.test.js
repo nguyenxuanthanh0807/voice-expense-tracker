@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { autoSelectTable, selectedTableKind } = require('../public/js/ui.js');
+const { autoSelectTable, selectedTableKind, pickTypeForSubmit } = require('../public/js/ui.js');
 
 function makeSelect(items, initialValue) {
   const options = items.map(it => ({
@@ -162,4 +162,32 @@ test('selectedTableKind — đọc đúng kind của option đang chọn', () =>
   const bare = makeSelect([{ value: 'x', label: 'Không rõ loại' }], 'x');
   assert.strictEqual(selectedTableKind(bare), '');
   assert.strictEqual(selectedTableKind(null), '');
+});
+
+test('pickTypeForSubmit — gửi loại theo bảng đang chọn (ca "AHA 830k" ở bảng thu nhập)', () => {
+  const incomeSel = makeSelect(SAMPLE_OPTIONS, 'inc');
+  assert.strictEqual(
+    pickTypeForSubmit({ type: 'expense', typeSource: 'default' }, incomeSel),
+    'income'
+  );
+
+  const weekSel = makeSelect(SAMPLE_OPTIONS, 'w2');
+  assert.strictEqual(
+    pickTypeForSubmit({ type: 'expense', typeSource: 'default' }, weekSel),
+    'expense'
+  );
+});
+
+test('pickTypeForSubmit — nói rõ thu nhập mà bảng chọn là chi phí thì giữ income (server báo chọn lại)', () => {
+  const weekSel = makeSelect(SAMPLE_OPTIONS, 'w2');
+  assert.strictEqual(
+    pickTypeForSubmit({ type: 'income', typeSource: 'keyword' }, weekSel),
+    'income'
+  );
+});
+
+test('pickTypeForSubmit — không rõ loại bảng thì dùng type của parser', () => {
+  const bare = makeSelect([{ value: 'x', label: 'Không rõ loại' }], 'x');
+  assert.strictEqual(pickTypeForSubmit({ type: 'income' }, bare), 'income');
+  assert.strictEqual(pickTypeForSubmit(null, null), 'expense');
 });
