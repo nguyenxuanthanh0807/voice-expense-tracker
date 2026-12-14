@@ -3,6 +3,8 @@
 // Hàm THUẦN: chỉ dựng tiêu đề, công thức, không gọi Google API.
 // =====================================================
 
+const { planBlock, planSumFormula } = require('./sheet-plan');
+
 const TRAVEL_CATEGORIES = [
   'Ăn uống', 'Di chuyển', 'Lưu trú', 'Vé & tour',
   'Mua sắm', 'Y tế', 'Khác'
@@ -102,8 +104,11 @@ function travelSummary(name, dataTitle) {
   push('THEO NHÓM');
   push('Nhóm', 'Dự kiến', 'Thực tế', 'Chênh lệch', 'Kiểm tra');
   const catStart = rows.length + 1;
+  const catRows = [];
   for (const cat of TRAVEL_CATEGORIES) {
     const r = rows.length + 1;
+    catRows.push(r);
+    // Dự kiến điền sau: cần biết vị trí khối KẾ HOẠCH CHI TIẾT ở phía dưới
     push(cat, 0, `=SUMIF(${q}!E:E;A${r};${q}!C:C)`, `=B${r}-C${r}`);
   }
   const catEnd = rows.length;
@@ -125,6 +130,17 @@ function travelSummary(name, dataTitle) {
 
   push('Ghi chú', 'Tích "Ai chi" nếu Anh trả; bỏ trống = Em trả.');
 
+  // KẾ HOẠCH CHI TIẾT (A:H) đặt TRƯỚC khối CHƯA PHÂN NHÓM, vì QUERY ở đó
+  // tự tràn xuống dưới — để plan ở dưới sẽ bị đè.
+  push(''); // dòng trống ngăn cách
+  const plan = planBlock({
+    titleRow: rows.length + 1,
+    catTotalRow: catTotal
+  });
+  rows.push(...plan.rows.map(r => r.slice()));
+  // Giờ mới biết vị trí plan → điền "Dự kiến" của bảng THEO NHÓM
+  catRows.forEach(r => { rows[r - 1][1] = planSumFormula(plan, r); });
+
   const unassignedTitle = rows.length + 2;
   push('');
   push('CHƯA PHÂN NHÓM');
@@ -142,9 +158,10 @@ function travelSummary(name, dataTitle) {
     fundStartRow: 7,
     inputRows: [4, 5, 8, 9, 13, ...range(catStart, catEnd)],
     percentRow: 17,
-    sectionRows: [7, 12, 18, 28, unassignedTitle],
+    sectionRows: [7, 12, 18, 28, plan.titleRow, unassignedTitle],
     headerRow: 19,
     totalRows: [catTotal, payerTotal],
+    plan,
     categoryStart: catStart,
     categoryEnd: catEnd,
     payerStart,

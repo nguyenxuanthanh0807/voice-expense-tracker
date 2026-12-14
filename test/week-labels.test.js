@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const {
-  weekRanges, weekOfDay, weekLabelsForMonth, parseYearMonth, EMPTY_LABEL
+  weekRanges, weekOfDay, weekLabelsForMonth, weekSectionLabel,
+  findWeekSectionRow, parseYearMonth, EMPTY_LABEL
 } = require('../src/week-labels');
 
 test('weekRanges — tháng 12/2026 (1/12 là Thứ Ba)', () => {
@@ -57,6 +58,29 @@ test('weekOfDay — chọn đúng tuần theo ngày', () => {
   assert.strictEqual(weekOfDay(2027, 1, 25), 5);
   assert.strictEqual(weekOfDay(2027, 2, 28), 4);
   assert.strictEqual(weekOfDay(2027, 2, 29), 0);
+});
+
+test('weekSectionLabel — dòng tiêu đề tuần', () => {
+  assert.strictEqual(weekSectionLabel('28/12-03/01'), 'TUẦN 28/12-03/01');
+  assert.strictEqual(weekSectionLabel(EMPTY_LABEL), 'TUẦN DỰ PHÒNG');
+  assert.strictEqual(weekSectionLabel(''), '');
+});
+
+test('findWeekSectionRow — tìm dòng tiêu đề tuần, kể cả có dòng trống', () => {
+  const rows = [];
+  rows[10] = ['TUẦN 01/02-07/02'];
+  rows[11] = ['TỔNG CHI TUẦN 01'];
+  rows[12] = ['01/02-07/02'];
+  assert.strictEqual(findWeekSectionRow(rows, 12), 10);
+
+  const gap = [];
+  gap[10] = ['TUẦN 22/02-28/02'];
+  gap[11] = [];
+  gap[12] = ['TỔNG CHI TUẦN 04'];
+  gap[13] = ['22/02-28/02'];
+  assert.strictEqual(findWeekSectionRow(gap, 13), 10);
+
+  assert.strictEqual(findWeekSectionRow([], 5), -1);
 });
 
 test('parseYearMonth', () => {

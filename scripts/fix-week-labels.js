@@ -17,7 +17,9 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache
 } = require('../src/sheets-client');
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
-const { weekLabelsForMonth, parseYearMonth } = require('../src/week-labels');
+const {
+  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, parseYearMonth
+} = require('../src/week-labels');
 const { parseMonthTab } = require('../src/month-tab');
 
 const APPLY = process.argv.includes('--yes');
@@ -78,28 +80,45 @@ const isWeekly = t => t.kind === 'expense' &&
   const maxWeeks = Math.min(weeklies.length, 5);
   const labels = weekLabelsForMonth(ym.year, ym.month, maxWeeks);
   const plan = [];
+  const sectionPlan = [];
   for (let i = 0; i < maxWeeks; i++) {
     const t = weeklies[i];
     const col = t.dateCol || 0;
     const row = t.headerRow;
     const old = String((rows[row] || [])[col] == null ? '' : (rows[row] || [])[col]).trim();
     const next = labels[i];
-    if (old === next) continue;
-    const looksHeader = !old || /^(ngày|ngay|tuần|tuan|dự phòng|du phong)\b/i.test(old);
-    if (!looksHeader && !FORCE) {
-      console.log(`   ⚠️  ${t.label}: ô ${colLetter(col + 1)}${row + 1} đang là "${old}" — bỏ qua (dùng --force để ghi đè).`);
-      continue;
+    if (old !== next) {
+      const looksHeader = !old || /^(ngày|ngay|tuần|tuan|dự phòng|du phong)\b/i.test(old);
+      if (!looksHeader && !FORCE) {
+        console.log(`   ⚠️  ${t.label}: ô ${colLetter(col + 1)}${row + 1} đang là "${old}" — bỏ qua (dùng --force để ghi đè).`);
+      } else {
+        plan.push({ t, col, row, old, next });
+      }
     }
-    plan.push({ t, col, row, old, next });
+
+    // Dòng tiêu đề tuần merged nằm trên dòng tên bảng (có bảng cách 1 dòng trống)
+    const sectionRow = findWeekSectionRow(rows, t.headerRow);
+    if (sectionRow >= 0) {
+      const oldSec = String((rows[sectionRow] || [])[0] == null ? '' : (rows[sectionRow] || [])[0]).trim();
+      const nextSec = weekSectionLabel(next);
+      const looksSection = !oldSec || /^(tuần|tuan)\b/i.test(oldSec) || /dự phòng|du phong/i.test(oldSec);
+      if (oldSec !== nextSec && (looksSection || FORCE)) {
+        sectionPlan.push({ t, col: 0, row: sectionRow, old: oldSec, next: nextSec });
+      }
+    }
   }
 
   console.log(`\nTab: ${sheet.title} · tháng ${ym.month}/${ym.year}`);
-  if (plan.length === 0) {
+  if (plan.length === 0 && sectionPlan.length === 0) {
     console.log('  ✓ Nhãn tuần đã đúng, không cần sửa.\n');
     return;
   }
   for (const p of plan) {
     console.log(`   - ${p.t.label}: ${colLetter(p.col + 1)}${p.row + 1} ` +
+      `${p.old ? `"${p.old}" → ` : ''}"${p.next}"`);
+  }
+  for (const p of sectionPlan) {
+    console.log(`   - ${p.t.label}: dòng tiêu đề A${p.row + 1} ` +
       `${p.old ? `"${p.old}" → ` : ''}"${p.next}"`);
   }
 
@@ -113,14 +132,14 @@ const isWeekly = t => t.kind === 'expense' &&
     spreadsheetId: SPREADSHEET_ID,
     requestBody: {
       valueInputOption: 'RAW',
-      data: plan.map(p => ({
+      data: [...plan, ...sectionPlan].map(p => ({
         range: `${quoteTitle(sheet.title)}!${colLetter(p.col + 1)}${p.row + 1}`,
         values: [[p.next]]
       }))
     }
   });
   invalidateValuesCache(sheet.title);
-  console.log(`\n✅ Đã cập nhật ${plan.length} nhãn tuần trên "${sheet.title}".\n`);
+  console.log(`\n✅ Đã cập nhật ${plan.length + sectionPlan.length} nhãn tuần trên "${sheet.title}".\n`);
 })().catch(e => {
   console.error('\n❌ Lỗi:', e.message, '\n');
   process.exit(1);

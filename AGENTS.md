@@ -56,12 +56,15 @@ npm run create:trip -- --name "ĐÀ LẠT"   # xem trước tab du lịch
 npm run create:trip -- --name "ĐÀ LẠT" --yes   # tạo tab du lịch + tổng kết
 npm run fix:goals          # chuẩn hoá tab MỤC TIÊU về cột A–J
 npm run fix:travel-sign    # xem trước: đảo dấu Chênh lệch (=C-B → =B-C) ở tab TỔNG KẾT
+npm run add-travel-plan -- --sheet "TỔNG KẾT ĐÀ LẠT"        # xem trước bảng KẾ HOẠCH CHI TIẾT
+npm run add-travel-plan -- --sheet "TỔNG KẾT ĐÀ LẠT" --yes  # thêm bảng KẾ HOẠCH CHI TIẾT
 npm run backup:tab -- --sheet "THÁNG 12" --yes   # backup tab + JSON trước khi sửa
 npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027"   # xem trước tab tháng mới
 npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes   # tạo tab tháng mới
 npm run fix:week-labels -- --sheet "THÁNG 1-2027"   # xem trước nhãn TUẦN 02..04
 npm run fix:week-labels -- --sheet "THÁNG 1-2027" --yes   # cập nhật nhãn tuần
 npm run add-week-table -- --sheet "THÁNG 1-2027" --yes    # thêm bảng TUẦN 05
+npm run sync-month-format -- --from "THÁNG 1-2027" --yes # lấy tháng 1 làm mẫu tạo lại 12 tháng
 ```
 
 ## OpenCode
@@ -168,6 +171,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   (trước đây tự nhảy sang `TỔNG CHI TUẦN 01`). Client gửi `type` theo `data-kind` của bảng đang chọn;
   form luôn hiện "Sẽ ghi vào: …" (`public/js/ui.js`: `autoSelectTable`, `forcedType`, `updateTargetPreview`).
 - Tổng kết du lịch: cảnh báo `N khoản chưa phân nhóm` + bảng `CHƯA PHÂN NHÓM` (QUERY); app tô cam dòng chưa chọn Nhóm.
+- Tab `TỔNG KẾT <tên>` có bảng **KẾ HOẠCH CHI TIẾT** (A:H) đặt **trước** `CHƯA PHÂN NHÓM`
+  (`src/sheet-plan.js`): Dự kiến của bảng THEO NHÓM = `SUMIF` theo cột Nhóm của bảng này.
+  Chuyến cũ thêm bằng `npm run add-travel-plan` (backup trước).
 - Tab bắt đầu bằng `TỔNG KẾT` là **chỉ đọc** (app không ghi vào).
 - Tab du lịch: `DU LỊCH <tên>` + `TỔNG KẾT <tên>`; tạo bằng `npm run create:trip`.
 - Tạo sổ trong app: `POST /api/sheets` (owner/admin), mẫu `travel` / `blank`.

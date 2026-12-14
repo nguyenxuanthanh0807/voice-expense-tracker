@@ -20,7 +20,9 @@ const {
 } = require('../src/sheets-client');
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { parseMonthTab } = require('../src/month-tab');
-const { weekLabelsForMonth } = require('../src/week-labels');
+const {
+  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow
+} = require('../src/week-labels');
 
 const APPLY = process.argv.includes('--yes');
 const ANY_NAME = process.argv.includes('--any-name');
@@ -54,7 +56,7 @@ function weeklyTables(tables) {
 }
 
 /** Data cập nhật nhãn cả 5 bảng tuần theo tháng/năm */
-function weekLabelData(title, tables, year, month) {
+function weekLabelData(title, tables, year, month, sourceRows) {
   const list = weeklyTables(tables);
   if (list.length < 4) return [];
   const maxWeeks = Math.min(list.length, 5);
@@ -67,6 +69,14 @@ function weekLabelData(title, tables, year, month) {
       range: `${quoteTitle(title)}!${colLetter(col + 1)}${t.headerRow + 1}`,
       values: [[labels[i]]]
     });
+    // Dòng tiêu đề tuần merged (nếu có)
+    const sectionRow = findWeekSectionRow(sourceRows, t.headerRow);
+    if (sectionRow >= 0) {
+      data.push({
+        range: `${quoteTitle(title)}!A${sectionRow + 1}`,
+        values: [[weekSectionLabel(labels[i])]]
+      });
+    }
   }
   return data;
 }
@@ -177,7 +187,7 @@ function columnsToClear(t) {
 
   const targetMonth = parseMonthTab(toTitle);
   const labelData = targetMonth && targetMonth.year
-    ? weekLabelData(toTitle, tables, targetMonth.year, targetMonth.month)
+    ? weekLabelData(toTitle, tables, targetMonth.year, targetMonth.month, rows)
     : [];
 
   console.log(`\nNguồn : ${source.title} (gid ${source.sheetId})`);

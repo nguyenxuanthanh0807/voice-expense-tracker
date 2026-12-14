@@ -80,6 +80,25 @@ function weekLabelsForMonth(year, month, maxWeeks = MAX_WEEK) {
   return out;
 }
 
+/** Dòng tiêu đề tuần (merged) phía trên bảng: "TUẦN 28/12-03/01" */
+function weekSectionLabel(label) {
+  if (!label) return '';
+  return label === EMPTY_LABEL ? `TUẦN ${EMPTY_LABEL}` : `TUẦN ${label}`;
+}
+
+/**
+ * Tìm dòng tiêu đề tuần phía trên bảng. Có bảng cách dòng tên bảng 1 dòng,
+ * có bảng có thêm dòng trống (vd TUẦN 04) → tìm ngược tối đa 4 dòng.
+ * @returns {number} chỉ số dòng 0-based hoặc -1
+ */
+function findWeekSectionRow(rows, headerRow) {
+  for (let r = headerRow - 1; r >= Math.max(0, headerRow - 4); r--) {
+    const s = String(((rows || [])[r] || [])[0] == null ? '' : ((rows || [])[r] || [])[0]).trim();
+    if (/^(tuần|tuan)\b/i.test(s) || /dự phòng|du phong/i.test(s)) return r;
+  }
+  return -1;
+}
+
 /** "2027-01" → { year, month } | null */
 function parseYearMonth(v) {
   const m = /^(\d{4})-(\d{1,2})$/.exec(String(v == null ? '' : v).trim());
@@ -97,5 +116,7 @@ module.exports = {
   weekRanges,
   weekOfDay,
   weekLabelsForMonth,
+  weekSectionLabel,
+  findWeekSectionRow,
   parseYearMonth
 };

@@ -12,55 +12,12 @@ const {
 const { normalizeCell, colLetter } = require('./tables');
 const { buildTemplate } = require('./sheet-templates');
 const { DATE_ONLY_FORMAT, DATE_TIME_FORMAT } = require('./time');
-
-const VND_FORMAT = { type: 'CURRENCY', pattern: '#,##0 "đ"' };
-const PERCENT_FORMAT = { type: 'PERCENT', pattern: '0%' };
-const HEADER_BG = { red: 0.26, green: 0.35, blue: 0.65 };
-const SECTION_BG = { red: 0.93, green: 0.95, blue: 1 };
-const HEADER_ROW_BG = { red: 0.88, green: 0.92, blue: 0.99 };
-const TOTAL_BG = { red: 0.94, green: 0.98, blue: 0.94 };
-const INPUT_BG = { red: 1, green: 0.97, blue: 0.86 };
-const WHITE = { red: 1, green: 1, blue: 1 };
-
-function repeatCell(sheetId, r1, r2, c1, c2, cell, fields) {
-  return {
-    repeatCell: {
-      range: {
-        sheetId,
-        startRowIndex: r1, endRowIndex: r2,
-        startColumnIndex: c1, endColumnIndex: c2
-      },
-      cell,
-      fields
-    }
-  };
-}
-
-function setValidation(sheetId, r1, r2, c1, c2, rule) {
-  return {
-    setDataValidation: {
-      range: {
-        sheetId,
-        startRowIndex: r1, endRowIndex: r2,
-        startColumnIndex: c1, endColumnIndex: c2
-      },
-      rule
-    }
-  };
-}
-
-function columnWidth(sheetId, index, pixelSize) {
-  return {
-    updateDimensionProperties: {
-      range: {
-        sheetId, dimension: 'COLUMNS',
-        startIndex: index, endIndex: index + 1
-      },
-      properties: { pixelSize },
-      fields: 'pixelSize'
-    }
-  };
-}
+const {
+  VND_FORMAT, PERCENT_FORMAT,
+  HEADER_BG, SECTION_BG, HEADER_ROW_BG, TOTAL_BG, INPUT_BG, WHITE,
+  repeatCell, setValidation, columnWidth
+} = require('./sheet-style');
+const { planFormatRequests } = require('./sheet-plan');
 
 async function deleteSheets(sheets, ids) {
   if (!ids || ids.length === 0) return;
@@ -139,7 +96,7 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
   const s = tpl.summary;
   await sheets.spreadsheets.values.update({
     spreadsheetId: SPREADSHEET_ID,
-    range: `'${tpl.summaryTitle}'!A1:E${s.rows.length}`,
+    range: `'${tpl.summaryTitle}'!A1:H${s.rows.length}`,
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: s.rows }
   });
@@ -258,6 +215,13 @@ async function setupSummarySheet(sheets, sheetId, tpl) {
   requests.push(repeatCell(sheetId, s.noteRow - 1, s.noteRow, 0, 5, {
     userEnteredFormat: { wrapStrategy: 'WRAP' }
   }, 'userEnteredFormat.wrapStrategy'));
+
+  // Khối KẾ HOẠCH CHI TIẾT (A:H): màu, định dạng số, dropdown, độ rộng cột
+  if (s.plan) {
+    requests.push(...planFormatRequests(sheetId, s.plan, {
+      categories: tpl.categories
+    }));
+  }
 
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId: SPREADSHEET_ID,

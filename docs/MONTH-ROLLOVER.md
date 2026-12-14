@@ -32,6 +32,18 @@ npm run backup:tab -- --sheet "THÁNG 12" --yes    # tạo tab backup + JSON
 Tab backup tên `TỔNG KẾT BACKUP …` (app coi là chỉ đọc), JSON nằm trong
 `backups/` (đã gitignore). Vẫn nên **File → Make a copy** toàn bộ file.
 
+## Đồng bộ format từ 1 tab chuẩn
+
+Khi sửa format ở một tab (vd khách sửa `THÁNG 1-2027`), lấy tab đó làm mẫu:
+
+```bash
+npm run sync-month-format -- --from "THÁNG 1-2027"          # xem trước
+npm run sync-month-format -- --from "THÁNG 1-2027" --yes    # tạo lại 11 tab còn lại
+```
+
+Script backup JSON từng tab đích, xoá tab cũ, duplicate tab nguồn (giữ format,
+merge, Table, công thức), rồi cập nhật nhãn tuần + dòng tiêu đề tuần theo tháng.
+
 ## Các bước đầu tháng
 
 Cách nhanh (khuyến nghị, sau khi đã backup):

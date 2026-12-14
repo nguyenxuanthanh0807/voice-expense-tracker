@@ -26,6 +26,14 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
     (vd dự kiến 300.000, thực tế 40.000 → `+260.000`; thực tế 310.000 → `-10.000`.)
   - Dòng **Tổng cộng**: tổng dự kiến, tổng thực tế (= Đã chi), chênh lệch.
   - Cột **Kiểm tra** báo `✓ Khớp` / `⚠ N khoản chưa phân nhóm (số tiền)` / `⚠ Dự kiến còn/vượt`.
+- **KẾ HOẠCH CHI TIẾT** (A–H, nằm giữa THEO NGƯỜI và CHƯA PHÂN NHÓM):
+  `Ngày | Giờ | Hoạt động | Địa điểm | Nhóm | Dự kiến | Ai trả | Ghi chú`.
+  - Cột **Dự kiến** của bảng THEO NHÓM **không nhập tay nữa** mà là
+    `=SUMIF(Nhóm)` trỏ vào bảng này — sửa plan là số dự kiến tự đổi.
+  - Dòng **Tổng plan** cộng cả bảng; ô kiểm tra báo `✓ Đã cộng đủ vào THEO NHÓM`
+    hoặc `⚠ Lệch …` khi có dòng chưa chọn Nhóm.
+  - **Nhóm** lấy đúng danh sách của bảng THEO NHÓM, **Ai trả** chọn `Anh`/`Em` (dropdown).
+  - Khối này phải đứng **trước** CHƯA PHÂN NHÓM vì `QUERY` ở đó tự tràn xuống dưới.
 - **CHƯA PHÂN NHÓM**: bảng nhỏ liệt kê `Ngày | Nội dung | Số tiền` các khoản chưa chọn Nhóm.
 - **THEO NGƯỜI**: Anh/Em theo **Thực tế**; dòng tổng check với **Đã chi**.
 - Trên app, dòng chưa chọn Nhóm được tô cam.
@@ -53,6 +61,11 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 - Chuyến tạo **trước bản sửa dấu** (công thức `=C-B`) thì chạy `npm run fix:travel-sign`
   (xem trước) rồi `npm run fix:travel-sign -- --yes` (ghi) để đảo thành `=B-C`.
   Chỉ đổi cột **D Chênh lệch**, không đụng cột khác.
+- Chuyến tạo **trước bản có bảng kế hoạch** thì chạy
+  `npm run backup:tab -- --sheet "TỔNG KẾT <tên>" --yes` rồi
+  `npm run add-travel-plan -- --sheet "TỔNG KẾT <tên>"` (xem trước) và `-- --yes` (ghi).
+  Script chèn khối plan trước CHƯA PHÂN NHÓM, tạo dòng "mồi" giữ nguyên số dự kiến cũ,
+  rồi đổi cột Dự kiến sang `SUMIF`; chạy lại lần 2 sẽ dừng (không ghi trùng).
 - Thêm dòng tay: kéo ô checkbox `Ai chi` xuống để có checkbox cho dòng mới.
 - App tự chèn dòng mới khi hết dòng trống; công thức tổng kết tự cập nhật.
 
