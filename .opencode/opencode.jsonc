@@ -1,8 +1,28 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "disabled_providers": [],
-  "model": "nus-llm/qwen-3.7-flash",
-  "small_model": "nus-llm/deepseek-v4.1-flash",
+  // TẠM THỜI: provider "nus-llm" đã bật lại nhưng key đang chạm hạn mức $4.00,
+  // nên model chạy thật vẫn là nus-llm-3. Khi tuần sau hạn mức reset, đổi 3 dòng
+  // bên dưới về "nus-llm/qwen-3.7-flash" và "nus-llm/deepseek-v4.1-flash".
+  "model": "nus-llm-3/deepseek-flash",
+  // Model rẻ/nhanh cho việc phụ: đặt tên session, tóm tắt khi compaction.
+  "agents": {
+    "title": { "model": "nus-llm-3/deepseek-flash" },
+    "compaction": { "model": "nus-llm-3/deepseek-flash" }
+  },
+  // Chỉ hỏi lại ở thao tác phá huỷ hoặc đẩy code đi; còn lại chạy luôn.
+  // Rule khớp cuối cùng thắng, nên danh sách này cố ý ngắn.
+  "permissions": [
+    { "action": "shell", "resource": "rm *", "effect": "ask" },
+    { "action": "shell", "resource": "git clean *", "effect": "ask" },
+    { "action": "shell", "resource": "git reset --hard *", "effect": "ask" },
+    { "action": "shell", "resource": "git restore *", "effect": "ask" },
+    { "action": "shell", "resource": "git checkout -- *", "effect": "ask" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" }
+  ],
+  // Checklist bước làm hiện trong TUI khi task nhiều bước.
+  "experimental": {
+    "todo": true
+  },
   "provider": {
     "nus-llm": {
       "name": "NUS LLM",
