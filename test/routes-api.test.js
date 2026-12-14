@@ -133,6 +133,7 @@ after(() => new Promise(r => server.close(r)));
 beforeEach(() => {
   fake.load(fixtures.workbook());
   app.invalidateUsersCache();
+  app.resetSubmitRateLimit();
   if (app.resetGoalRateLimit) app.resetGoalRateLimit();
   if (app.resetSheetRateLimit) app.resetSheetRateLimit();
   if (app.resetCategoryRateLimit) app.resetCategoryRateLimit();
@@ -346,6 +347,24 @@ test('POST /api/submit-expense — type=income tự chọn bảng thu nhập', a
   assert.strictEqual(r.json.tableKey, fixtures.INCOME_TABLE_NAME);
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 10, 1), 50000);
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 10, 6), 'mì cay');
+});
+
+test('POST /api/submit-expense — ghi đúng bảng thu nhập đang chọn dù câu không có từ khoá', async () => {
+  // Ca thật: "AHA 830k" — parser mặc định expense, nhưng client gửi type theo
+  // bảng thu nhập đang chọn → phải ghi vào bảng thu nhập, không đụng Tuần 01.
+  fake.load(fixtures.workbookWithIncome());
+  const r = await api('POST', '/api/submit-expense', submit({
+    type: 'income',
+    tableKey: fixtures.INCOME_TABLE_NAME,
+    note: 'AHA 830k',
+    amount: 830000
+  }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.tableKey, fixtures.INCOME_TABLE_NAME);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 10, 1), 830000);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 10, 6), 'AHA 830k');
+  // bảng chi phí không bị đụng
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 3, 5), 'Xăng');
 });
 
 test('POST /api/submit-expense — chặn ghi nhầm loại bảng', async () => {

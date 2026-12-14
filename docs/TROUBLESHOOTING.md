@@ -36,6 +36,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Không lưu được mục tiêu** | Chưa có tab `MỤC TIÊU` / service account không có quyền ghi | App tự tạo tab lần đầu; kiểm tra quyền Editor của service account |
 | **Mục tiêu không hiện ở tab khác** | Mục tiêu gắn với gid của tab đang đứng | Chọn đúng tab (staging/production) khi đặt mục tiêu; xem `docs/GOALS.md` |
 | **Lưu mục tiêu thành công nhưng app không hiện** | Dòng bị ghi lệch sang cột I–R (Google append + dòng trống giữa header/dữ liệu) | Chạy `npm run fix:goals` (xem trước) rồi `-- --yes`; `saveGoal` đã chuyển sang update A–J |
+| **Voice ghi nhầm vào `TỔNG CHI TUẦN 01` dù đang mở bảng thu nhập** | Câu nói không có từ khoá thu nhập ("AHA 830k") → parser mặc định `expense`; trước đây app tự nhảy sang bảng chi phí đầu tiên | Từ v1.25: không có tín hiệu rõ thì ghi vào **bảng đang chọn**; bấm nút `💰 Thu nhập` để ép loại; form hiện "Sẽ ghi vào: …". Xem `public/js/ui.js` (`autoSelectTable`, `forcedType`) và `typeSource` trong `public/js/parser.js` |
 | **App điện thoại không thấy tiêu đề bảng / tên bảng** | Bản Android vẽ dòng tiêu đề của Bảng rất mờ (chữ trắng cỡ nhỏ trên nền màu) và không hiện nhãn tên bảng, nút lọc ▾ | `npm run sheet-headers -- --sheet="THÁNG 12" --yes` (tô nền + chữ 16pt + dòng 44px, chèn dòng tên bảng). Nhãn tên bảng và nút lọc là tính năng chỉ có trên web — không thêm được |
 
 ## Công cụ chẩn đoán (đều chỉ đọc, trừ khi có `--yes`)

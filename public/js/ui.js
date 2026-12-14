@@ -5,6 +5,12 @@
 function renderParsed(data) {
   if (!data) return;
 
+  // Người dùng bấm nút 💰 Thu nhập / 💸 Chi phí → ép đúng loại đó
+  if (forcedType) {
+    data.type = forcedType;
+    data.typeSource = 'keyword';
+  }
+
   // Điền vào ô cho phép sửa trước khi ghi
   document.getElementById('pDate').value = withTimeVN(data.date) || '';
   document.getElementById('pCategory').value = data.category || '';
@@ -20,8 +26,10 @@ function renderParsed(data) {
   // Ghi chú mặc định = danh mục (đúng như app sẽ ghi), không có thì lấy câu nói gốc
   document.getElementById('pNote').value = data.category || data.note || '';
 
-  // Tự chọn bảng phù hợp (Thu nhập / Chi phí)
-  autoSelectTable(data.type);
+  // Tự chọn bảng phù hợp: chỉ đổi bảng khi người dùng nói rõ "thu nhập",
+  // còn lại giữ nguyên bảng đang mở (tránh ghi nhầm sang Tuần 01).
+  autoSelectTable(data.type, data.typeSource !== 'default');
+  updateTargetPreview();
 
   document.getElementById('parsedResult').style.display = 'block';
   document.getElementById('submitBtn').style.display = 'block';
@@ -82,12 +90,29 @@ function withTimeVN(dateStr) {
 function optionMatchesKind(opt, wantKind) {
   if (!opt) return false;
   if (opt.dataset && opt.dataset.kind) return opt.dataset.kind === wantKind;
+  return optionMatchesKindByText(opt, wantKind);
+}
+
+/** Dự phòng khi option không có data-kind: đoán theo chữ trong nhãn */
+function optionMatchesKindByText(opt, wantKind) {
   const txt = String(opt.textContent || '').toLowerCase();
   return txt.includes(wantKind === 'income' ? 'thu nhập' : 'chi phí');
 }
 
-/** Chọn bảng có kind khớp với loại dữ liệu (income / expense) */
-function autoSelectTable(type) {
+/** Loại dữ liệu của bảng đang chọn trên <select> ('' nếu không rõ) */
+function selectedTableKind(sel) {
+  if (!sel || !sel.options) return '';
+  const opt = sel.options[sel.selectedIndex] || sel.options.find(o => o.value === sel.value);
+  const kind = opt && opt.dataset ? opt.dataset.kind : '';
+  return kind === 'income' || kind === 'expense' ? kind : '';
+}
+
+/**
+ * Chọn bảng có kind khớp với loại dữ liệu (income / expense).
+ * explicit = true (nói rõ "thu nhập" / bấm nút Thu nhập) mới được đổi bảng;
+ * không rõ thì GIỮ bảng người dùng đang mở — tránh ghi nhầm sang Tuần 01.
+ */
+function autoSelectTable(type, explicit) {
   const sel = document.getElementById('tableSelect');
   if (!sel || sel.disabled) return;
   const wantKind = type === 'income' ? 'income' : 'expense';
@@ -95,6 +120,7 @@ function autoSelectTable(type) {
   const current = options[sel.selectedIndex] || options.find(o => o.value === sel.value);
   // Đã chọn đúng loại (vd người dùng đang ở Tuần 03 để ghi chi phí) → giữ nguyên, không nhảy về Tuần 01
   if (optionMatchesKind(current, wantKind)) return;
+  if (explicit === false) return; // không có tín hiệu rõ → tôn trọng bảng đang chọn
 
   const pageKey = (typeof window !== 'undefined' && window.PAGE_TABLE_KEY) || '';
   const pageOpt = pageKey
@@ -105,6 +131,16 @@ function autoSelectTable(type) {
   sel.value = opt.value;
 }
 
+/** Hiện tên bảng sẽ ghi để người dùng soát trước khi bấm Ghi */
+function updateTargetPreview() {
+  const box = document.getElementById('writeTarget');
+  if (!box) return;
+  const sel = document.getElementById('tableSelect');
+  const opt = sel && sel.options ? (sel.options[sel.selectedIndex] || null) : null;
+  const label = opt ? String(opt.textContent || '').trim() : '';
+  box.textContent = label ? `📋 Sẽ ghi vào: ${label}` : '';
+}
+
 function formatVND(n) {
   if (!n || n === 0) return '(chưa nhận ra số tiền)';
   return new Intl.NumberFormat('vi-VN').format(n) + ' đ';
@@ -112,6 +148,8 @@ function formatVND(n) {
 
 let submitting = false;
 let undoTimer = null;
+// Loại dữ liệu người dùng chọn tay bằng nút 💰 Thu nhập / 💸 Chi phí
+let forcedType = '';
 
 // Ghi vào Sheet có thể chậm (cold start + Google API). Quá 30s thì bỏ chờ để
 // nút không bị kẹt "Đang ghi..." mãi; người dùng kiểm tra lịch sử trước khi gửi lại.
@@ -172,7 +210,8 @@ async function submitToSheet() {
       category: groupInput ? groupVal : categoryVal,
       amount: amountVal,
       payer: payerVal,
-      type: parsedData.type,
+      // Gửi đúng loại của bảng đang chọn — tránh server chặn/ghi nhầm bảng
+      type: selectedTableKind(tableSelect) || parsedData.type,
       note: noteVal || categoryVal,
       tableKey: tableSelect ? tableSelect.value : '',
       sheetId: sheetSelect ? sheetSelect.value : ''
@@ -257,6 +296,7 @@ async function submitToSheet() {
 function resetParsedPanel() {
   parsedData = null;
   currentTranscript = '';
+  forcedType = '';
   const submit = document.getElementById('submitBtn');
   submit.style.display = 'none';
   submit.disabled = false;
@@ -596,11 +636,15 @@ function parseManual() {
 }
 
 function quickMode(type) {
+  forcedType = type === 'income' ? 'income' : 'expense';
+  // Bấm nút = người dùng nói rõ → được đổi sang bảng đúng loại
+  autoSelectTable(forcedType, true);
+  updateTargetPreview();
   const examples = {
     expense: 'Ví dụ: "cơm tấm chín lăm k em trả"',
-    income: 'Ví dụ: "thu nhập hôm nay sáu trăm năm mươi nghìn"'
+    income: 'Ví dụ: "AHA 830k" — ghi vào bảng thu nhập đang chọn'
   };
-  setStatus('🎙️ ' + examples[type]);
+  setStatus('🎙️ ' + examples[forcedType]);
   startRecording();
 }
 
@@ -637,5 +681,7 @@ function switchTable(key) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { optionMatchesKind, autoSelectTable };
+  module.exports = {
+    optionMatchesKind, autoSelectTable, selectedTableKind, updateTargetPreview
+  };
 }
