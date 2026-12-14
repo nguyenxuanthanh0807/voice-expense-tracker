@@ -9,10 +9,12 @@
 // =====================================================
 
 const L = require('./e2e-lib');
+const { weekOf } = require('../src/table-options');
+const { weekRanges, parseYearMonth } = require('../src/week-labels');
+const { monthKeyOfTitle } = require('../src/month-tab');
 
 const NOTE = L.TEST_MARKER + ' cong thuc';
 const AMOUNT = 33333;
-const TABLES = ['TỔNG CHI TUẦN 04_2', 'TIỀN CHI CỦA ANH_2'];
 const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
 
 (async () => {
@@ -27,6 +29,23 @@ const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
   if (!sheet) throw new Error('Không tìm thấy tab gid ' + GID);
   const TITLE = sheet.title;
   console.log('Tab test:', TITLE, `(${GID})`);
+
+  // Ngày test + bảng tuần lấy theo đúng tháng của tab
+  const monthKey = monthKeyOfTitle(TITLE);
+  const ym = monthKey ? parseYearMonth(monthKey) : null;
+  const ranges = ym ? weekRanges(ym.year, ym.month, 5) : [];
+  const targetRange = ranges.find(r => r.week === 2) || ranges[0] || null;
+  const targetWeek = targetRange ? targetRange.week : 0;
+  const ENTRY_DATE = targetRange ? `${targetRange.fromDay}/${ym.month}/${ym.year}` : '7/12/2026';
+
+  const rows0 = await app.readAllValues(sheets, TITLE, { fresh: true });
+  const tables0 = app.detectTables(rows0, sheet.tables || []);
+  const weekTable = tables0.find(t => weekOf(t) === targetWeek) ||
+    tables0.filter(t => weekOf(t) > 0).sort((a, b) => weekOf(b) - weekOf(a))[0];
+  const anhTable = tables0.find(t =>
+    /tiền chi của anh/i.test(app.normalizeCell(`${t.key || ''} ${t.label || ''}`)));
+  if (!weekTable || !anhTable) throw new Error('Không tìm thấy bảng tuần/TIỀN CHI CỦA ANH');
+  const TABLES = [weekTable.key, anhTable.key];
 
   const { base, close } = await L.startServer();
   const cookie = L.sessionCookie();
@@ -97,7 +116,7 @@ const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
         `${before.formCount} công thức, tổng ${before.dataSum}`);
 
       const res = await L.api(base, cookie, 'POST', '/api/submit-expense', {
-        sheetId: GID, tableKey: key, date: '7/12/2026', note: NOTE, amount: AMOUNT
+        sheetId: GID, tableKey: key, date: ENTRY_DATE, note: NOTE, amount: AMOUNT
       });
       const row = res.json?.insertedRow;
       if (res.json?.undoToken) tokens.push(res.json.undoToken);

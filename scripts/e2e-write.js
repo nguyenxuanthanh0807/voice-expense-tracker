@@ -10,12 +10,13 @@
 // =====================================================
 
 const L = require('./e2e-lib');
+const { weekOf } = require('../src/table-options');
+const { weekRanges, parseYearMonth } = require('../src/week-labels');
+const { monthKeyOfTitle } = require('../src/month-tab');
 
 const NOTE_WEEK = L.TEST_MARKER + ' tuan';
 const NOTE_ANH = L.TEST_MARKER + ' tien chi';
 const AMOUNT = 11111;
-const WEEK_TABLE = 'TỔNG CHI TUẦN 04_2';
-const ANH_TABLE = 'TIỀN CHI CỦA ANH_2';
 
 const isWhite = bg => !!bg && Math.abs((bg.red || 0) - 1) < 0.05 &&
   Math.abs((bg.green || 0) - 1) < 0.05 && Math.abs((bg.blue || 0) - 1) < 0.05;
@@ -33,6 +34,16 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
   if (!sheet) throw new Error('Không tìm thấy tab gid ' + GID);
   const TITLE = sheet.title;
   console.log('Tab test:', TITLE, `(${GID})`);
+
+  // Ngày test nằm trong tuần 2 của đúng tháng tab (thay vì hardcode 7/12).
+  const monthKey = monthKeyOfTitle(TITLE);
+  const ym = monthKey ? parseYearMonth(monthKey) : null;
+  const ranges = ym ? weekRanges(ym.year, ym.month, 5) : [];
+  const targetRange = ranges.find(r => r.week === 2) || ranges[0] || null;
+  const targetWeek = targetRange ? targetRange.week : 0;
+  const ENTRY_DATE = targetRange ? `${targetRange.fromDay}/${ym.month}/${ym.year}` : '7/12/2026';
+  const [ed, em, ey] = ENTRY_DATE.split('/');
+  const DATE_RE = new RegExp(`^0?${ed}/0?${em}/${ey} \\d{1,2}:\\d{2}`);
 
   const { base, close } = await L.startServer();
   const cookie = L.sessionCookie();
@@ -58,9 +69,16 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
   try {
     // --- T1: ghi vào bảng tuần ---
     const before = await L.api(base, cookie, 'GET', `/api/tables?sheetId=${GID}`);
-    const weekTable = (before.json.tables || []).find(t => t.key === WEEK_TABLE);
-    L.check('T1.0 nhận diện bảng tuần', !!weekTable, weekTable ? `header ${weekTable.headerRow + 1}` : 'không thấy');
-    if (!weekTable) throw new Error('Không thấy bảng ' + WEEK_TABLE);
+    const tables = before.json.tables || [];
+    const weekTable = tables.find(t => weekOf(t) === targetWeek) ||
+      tables.filter(t => weekOf(t) > 0).sort((a, b) => weekOf(b) - weekOf(a))[0];
+    const anhTable = tables.find(t =>
+      /tiền chi của anh/i.test(app.normalizeCell(`${t.key || ''} ${t.label || ''}`)));
+    const WEEK_KEY = weekTable && weekTable.key;
+    const ANH_KEY = anhTable && anhTable.key;
+    L.check('T1.0 nhận diện bảng tuần', !!weekTable, weekTable ? `header ${weekTable.headerRow + 1} (${WEEK_KEY})` : 'không thấy');
+    if (!weekTable) throw new Error('Không thấy bảng tuần');
+    if (!anhTable) throw new Error('Không thấy bảng TIỀN CHI CỦA ANH');
 
     let prevYellow = null;
     for (let r = weekTable.headerRow + 2; r <= weekTable.lastDataRow + 2; r++) {
@@ -68,7 +86,7 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
     }
 
     const t1 = await L.api(base, cookie, 'POST', '/api/submit-expense', {
-      sheetId: GID, tableKey: WEEK_TABLE, date: '7/12/2026', note: NOTE_WEEK, amount: AMOUNT
+      sheetId: GID, tableKey: WEEK_KEY, date: ENTRY_DATE, note: NOTE_WEEK, amount: AMOUNT
     });
     L.check('T1.1 ghi khoản chi thành công', t1.status === 200 && t1.json?.success === true,
       `status ${t1.status} ${t1.json?.error || ''}`);
@@ -79,7 +97,7 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
 
     if (row1) {
       const vals = await readRow(row1);
-      L.check('T1.3 cột NGÀY có ngày + giờ', /^0?7\/12\/2026 \d{1,2}:\d{2}/.test(String(vals[0] || '')),
+      L.check('T1.3 cột NGÀY có ngày + giờ', DATE_RE.test(String(vals[0] || '')),
         JSON.stringify(vals.slice(0, 7)));
       L.check('T1.4 nội dung đúng cột', String(vals[5] || '') === NOTE_WEEK, `F=${vals[5]}`);
       L.check('T1.5 tiền đúng cột "Tiền chi"', String(vals[6] || '') === String(AMOUNT), `G=${vals[6]}`);
@@ -119,7 +137,7 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
 
     // --- T3: bảng TIỀN CHI CỦA ANH (không để tiền đè cột ngày) ---
     const t3 = await L.api(base, cookie, 'POST', '/api/submit-expense', {
-      sheetId: GID, tableKey: ANH_TABLE, date: '7/12/2026', note: NOTE_ANH, amount: 22222
+      sheetId: GID, tableKey: ANH_KEY, date: ENTRY_DATE, note: NOTE_ANH, amount: 22222
     });
     L.check('T3.1 ghi vào bảng TIỀN CHI CỦA ANH', t3.status === 200 && t3.json?.success === true,
       `status ${t3.status} ${t3.json?.error || ''}`);
@@ -129,7 +147,7 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
     if (row3) {
       const vals = await readRow(row3);
       L.check('T3.2 cột A vẫn là NGÀY (không bị tiền đè)',
-        /^0?7\/12\/2026 \d{1,2}:\d{2}/.test(String(vals[0] || '')), `A=${vals[0]}`);
+        DATE_RE.test(String(vals[0] || '')), `A=${vals[0]}`);
       L.check('T3.3 tiền vào cột "Đã chi" (B)',
         String(vals[1] || '').replace(/[^0-9]/g, '') === '22222', `B=${vals[1]}`);
       L.check('T3.4 ghi chú vào cột D', String(vals[3] || '') === NOTE_ANH, `D=${vals[3]}`);
