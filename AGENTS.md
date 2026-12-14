@@ -59,6 +59,8 @@ npm run fix:travel-sign    # xem trước: đảo dấu Chênh lệch (=C-B → 
 npm run backup:tab -- --sheet "THÁNG 12" --yes   # backup tab + JSON trước khi sửa
 npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027"   # xem trước tab tháng mới
 npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes   # tạo tab tháng mới
+npm run fix:week-labels -- --sheet "THÁNG 1-2027"   # xem trước nhãn TUẦN 02..04
+npm run fix:week-labels -- --sheet "THÁNG 1-2027" --yes   # cập nhật nhãn tuần
 ```
 
 ## OpenCode

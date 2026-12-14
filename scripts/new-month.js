@@ -20,6 +20,7 @@ const {
 } = require('../src/sheets-client');
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { parseMonthTab } = require('../src/month-tab');
+const { weekLabelsForMonth } = require('../src/week-labels');
 
 const APPLY = process.argv.includes('--yes');
 const ANY_NAME = process.argv.includes('--any-name');
@@ -42,6 +43,31 @@ function quoteTitle(title) {
 function cellRange(title, col0, r1, r2) {
   const c = colLetter(col0 + 1);
   return `${quoteTitle(title)}!${c}${r1 + 1}:${c}${r2 + 1}`;
+}
+
+/** 4 bảng TỔNG CHI TUẦN, xếp theo dòng header */
+function weeklyTables(tables) {
+  return tables.filter(t => t.kind === 'expense' &&
+    /tổng chi tuần/.test(normalizeCell(t.label + ' ' + t.key)) &&
+    !/tiền chi của anh/.test(normalizeCell(t.label + ' ' + t.key)))
+    .sort((a, b) => a.headerRow - b.headerRow);
+}
+
+/** Data cập nhật nhãn TUẦN 02..04 theo tháng/năm */
+function weekLabelData(title, tables, year, month) {
+  const labels = weekLabelsForMonth(year, month);
+  const list = weeklyTables(tables);
+  if (labels.length < 3 || list.length < 4) return [];
+  const data = [];
+  for (let i = 1; i <= 3; i++) {
+    const t = list[i];
+    const col = t.dateCol || 0;
+    data.push({
+      range: `${quoteTitle(title)}!${colLetter(col + 1)}${t.headerRow + 1}`,
+      values: [[labels[i - 1]]]
+    });
+  }
+  return data;
 }
 
 /** Cột app ghi (không phải công thức) cần xoá giá trị */
@@ -148,20 +174,26 @@ function columnsToClear(t) {
     }
   }
 
+  const targetMonth = parseMonthTab(toTitle);
+  const labelData = targetMonth && targetMonth.year
+    ? weekLabelData(toTitle, tables, targetMonth.year, targetMonth.month)
+    : [];
+
   console.log(`\nNguồn : ${source.title} (gid ${source.sheetId})`);
   console.log(`Đích  : ${toTitle}`);
   console.log(`Bảng  : ${tables.length} · cột cần xoá giá trị: ${plan.length}`);
   plan.slice(0, 12).forEach(p =>
     console.log(`   - ${p.table} · ${p.column}: ${p.rows} dòng`));
   if (plan.length > 12) console.log(`   … và ${plan.length - 12} cột nữa`);
+  if (labelData.length) {
+    console.log('   Nhãn tuần: ' + labelData.map(d => d.values[0][0]).join(' · '));
+  } else {
+    console.log('   Nhãn tuần: bỏ qua (tên tab không có năm) — dùng fix:week-labels.');
+  }
 
   if (!APPLY) {
     console.log('\n(Chỉ xem trước) Thêm --yes để tạo tab mới và xoá các giá trị trên.');
     console.log('KHÔNG có dữ liệu nào bị ghi.\n');
-    return;
-  }
-  if (plan.length === 0) {
-    console.log('\nKhông có giá trị cần xoá — tab nguồn đã trống.\n');
     return;
   }
 
@@ -181,10 +213,24 @@ function columnsToClear(t) {
     });
     newId = dup.data.replies?.[0]?.duplicateSheet?.properties?.sheetId || null;
 
-    await sheets.spreadsheets.values.batchClear({
-      spreadsheetId: SPREADSHEET_ID,
-      requestBody: { ranges: plan.map(p => p.range) }
-    });
+    if (plan.length > 0) {
+      await sheets.spreadsheets.values.batchClear({
+        spreadsheetId: SPREADSHEET_ID,
+        requestBody: { ranges: plan.map(p => p.range) }
+      });
+    }
+
+    // Cập nhật nhãn TUẦN 02..04 theo tháng mới (lỗi ở đây không xoá tab).
+    if (labelData.length) {
+      try {
+        await sheets.spreadsheets.values.batchUpdate({
+          spreadsheetId: SPREADSHEET_ID,
+          requestBody: { valueInputOption: 'RAW', data: labelData }
+        });
+      } catch (e) {
+        console.warn('   ⚠️  Không cập nhật được nhãn tuần:', e.message);
+      }
+    }
   } catch (e) {
     if (newId != null) {
       await sheets.spreadsheets.batchUpdate({

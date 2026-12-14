@@ -42,8 +42,16 @@ npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes    # tạo
 ```
 
 Script duplicate tab rồi chỉ xoá **giá trị** ở các cột app ghi; giữ công thức,
-Table, checkbox, dòng tổng, định dạng. Nhãn tuần ở cột A vẫn là chữ cũ — sửa tay
-nếu muốn.
+Table, checkbox, dòng tổng, định dạng. Nhãn `TUẦN 02..04` tự đổi theo tháng mới.
+
+Nếu tab đã tạo trước đó mà nhãn còn tháng cũ:
+
+```bash
+npm run fix:week-labels -- --sheet "THÁNG 1-2027"          # xem trước
+npm run fix:week-labels -- --sheet "THÁNG 1-2027" --yes    # cập nhật
+```
+
+Tab staging có tiền tố "Bản sao của" thì thêm `--month 2027-01`.
 
 Cách thủ công:
 
