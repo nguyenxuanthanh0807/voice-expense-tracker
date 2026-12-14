@@ -1,39 +1,65 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { weekendPairs, weekLabel, weekLabelsForMonth, parseYearMonth } = require('../src/week-labels');
+const {
+  weekRanges, weekOfDay, weekLabelsForMonth, parseYearMonth, EMPTY_LABEL
+} = require('../src/week-labels');
 
-test('weekendPairs — cuối tuần đầu tiên của tháng 12/2026', () => {
-  assert.deepStrictEqual(weekendPairs(2026, 12, 3), [
-    { start: 5, end: 6 },
-    { start: 12, end: 13 },
-    { start: 19, end: 20 }
+test('weekRanges — tháng 12/2026 (1/12 là Thứ Ba)', () => {
+  const out = weekRanges(2026, 12);
+  assert.deepStrictEqual(out.map(r => r.label), [
+    '30/11-06/12',
+    '07/12-13/12',
+    '14/12-20/12',
+    '21/12-27/12',
+    '28/12-31/12'
+  ]);
+  assert.deepStrictEqual(out.map(r => [r.fromDay, r.toDay]), [
+    [1, 6], [7, 13], [14, 20], [21, 27], [28, 31]
   ]);
 });
 
-test('weekLabelsForMonth — tháng 1/2027 (1/1 là Thứ Sáu)', () => {
-  assert.deepStrictEqual(weekLabelsForMonth(2027, 1), [
-    'TUẦN 02-03/01',
-    'TUẦN 09-10/01',
-    'TUẦN 16-17/01'
+test('weekRanges — tháng 1/2027 (1/1 là Thứ Sáu)', () => {
+  const out = weekRanges(2027, 1);
+  assert.deepStrictEqual(out.map(r => r.label), [
+    '28/12-03/01',
+    '04/01-10/01',
+    '11/01-17/01',
+    '18/01-24/01',
+    '25/01-31/01'
   ]);
 });
 
-test('weekLabelsForMonth — tháng 2/2027', () => {
+test('weekRanges — tháng 2/2027 chỉ có 4 tuần, tuần 5 dự phòng', () => {
+  const out = weekRanges(2027, 2);
+  assert.deepStrictEqual(out.map(r => r.label), [
+    '01/02-07/02',
+    '08/02-14/02',
+    '15/02-21/02',
+    '22/02-28/02'
+  ]);
   assert.deepStrictEqual(weekLabelsForMonth(2027, 2), [
-    'TUẦN 06-07/02',
-    'TUẦN 13-14/02',
-    'TUẦN 20-21/02'
+    '01/02-07/02', '08/02-14/02', '15/02-21/02', '22/02-28/02', EMPTY_LABEL
   ]);
 });
 
-test('weekendPairs — tháng kết thúc đúng Thứ Bảy thì cặp chỉ còn 1 ngày', () => {
-  // 31/01/2026 là Thứ Bảy
-  assert.deepStrictEqual(weekendPairs(2026, 1, 6).slice(-1), [{ start: 31, end: 31 }]);
+test('weekRanges — tháng bắt đầu Chủ nhật (11/2026)', () => {
+  const out = weekRanges(2026, 11);
+  assert.strictEqual(out[0].label, '26/10-01/11');
+  assert.deepStrictEqual([out[0].fromDay, out[0].toDay], [1, 1]);
 });
 
-test('weekLabel / parseYearMonth', () => {
-  assert.strictEqual(weekLabel({ start: 2, end: 3 }, 1), 'TUẦN 02-03/01');
+test('weekOfDay — chọn đúng tuần theo ngày', () => {
+  assert.strictEqual(weekOfDay(2027, 1, 1), 1);
+  assert.strictEqual(weekOfDay(2027, 1, 3), 1);
+  assert.strictEqual(weekOfDay(2027, 1, 4), 2);
+  assert.strictEqual(weekOfDay(2027, 1, 24), 4);
+  assert.strictEqual(weekOfDay(2027, 1, 25), 5);
+  assert.strictEqual(weekOfDay(2027, 2, 28), 4);
+  assert.strictEqual(weekOfDay(2027, 2, 29), 0);
+});
+
+test('parseYearMonth', () => {
   assert.deepStrictEqual(parseYearMonth('2027-01'), { year: 2027, month: 1 });
   assert.deepStrictEqual(parseYearMonth('2027-1'), { year: 2027, month: 1 });
   assert.strictEqual(parseYearMonth('01/2027'), null);

@@ -17,16 +17,19 @@ Cột: `Tháng | Thu nhập (thực tế) | Thu nhập (dự kiến) | Chênh l�
 - Cột A là chữ (tuần/tháng), kiểu **TEXT**.
 - Công thức: `Chênh lệch = B - C`, `Tiền quỹ = E(dòng trên) + B`.
 
-> **Tổng tháng** trên trang Thống kê = cộng các bảng `TỔNG CHI TUẦN 01..04`.
+> **Tổng tháng** trên trang Thống kê = cộng các bảng `TỔNG CHI TUẦN 01..05`.
 > Không cộng `TIỀN CHI CỦA ANH` (tránh đếm đôi) và không cộng `TỔNG KẾT`.
 
-### 2. `TỔNG CHI TUẦN 01..04`
+### 2. `TỔNG CHI TUẦN 01..05`
 Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ) | Đã phê duyệt | Nội dung | Tiền chi | Ai Chi`
 
 - **App ghi**: `NGÀY` (ngày + giờ), `Nội dung`, `Tiền chi`.
 - **Công thức mỗi dòng**: `B = IF(H=TRUE; G; "0")`, `C = IF(H=FALSE; G; "0")`, `E = IF(H=TRUE;"Anh";"Em")`.
 - **Dòng tổng** dùng structured reference: `=SUM(TỔNG_CHI_TUẦN_01[Chi phí (Anh trả)])` → tự mở rộng khi thêm dòng.
 - `Ai Chi` (H) là **checkbox**: TRUE = Anh trả, FALSE = Em trả. App **không copy** cột này khi chèn dòng.
+- **5 bảng tuần**: tuần 1 = mùng 1 → Chủ nhật đầu tiên; tuần 2–4 = Thứ 2 → Chủ nhật;
+  tuần 5 = Thứ 2 tiếp theo → hết tháng. Tháng chỉ có 4 tuần (vd 2/2027) thì bảng
+  `TUẦN 05` để nhãn `DỰ PHÒNG`. App tự chọn bảng tuần theo ngày ghi.
 - Dashboard hiện **dòng TỔNG** dưới bảng lịch sử (tính bằng `src/table-totals.js`) và cho
   **tích `Ai Chi` ngay trên app** (`POST /api/set-payer`): chỉ ghi 1 ô H của dòng có sẵn,
   không thêm/xoá dòng. Tích = Anh trả, bỏ tích = Em trả.

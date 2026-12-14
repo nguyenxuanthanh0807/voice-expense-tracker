@@ -391,7 +391,7 @@
       <% if (tableOptions && tableOptions.length > 0) { %>
         <select class="tab-select" id="tableSelect" onchange="switchTable(this.value)">
           <% tableOptions.forEach(o => { %>
-            <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+            <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" data-week="<%= o.week || 0 %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
           <% }) %>
         </select>
       <% } else { %>
@@ -469,14 +469,14 @@
           <% if (weekOpts.length > 0) { %>
             <optgroup label="Bảng tuần">
               <% weekOpts.forEach(o => { %>
-                <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+                <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" data-week="<%= o.week || 0 %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
               <% }) %>
             </optgroup>
           <% } %>
           <% if (otherOpts.length > 0) { %>
             <optgroup label="Bảng khác">
               <% otherOpts.forEach(o => { %>
-                <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
+                <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" data-week="<%= o.week || 0 %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
               <% }) %>
             </optgroup>
           <% } %>

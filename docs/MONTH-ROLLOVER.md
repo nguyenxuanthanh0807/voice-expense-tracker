@@ -42,7 +42,14 @@ npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes    # tạo
 ```
 
 Script duplicate tab rồi chỉ xoá **giá trị** ở các cột app ghi; giữ công thức,
-Table, checkbox, dòng tổng, định dạng. Nhãn `TUẦN 02..04` tự đổi theo tháng mới.
+Table, checkbox, dòng tổng, định dạng. Nhãn `TUẦN 01..05` tự đổi theo tháng mới.
+
+Tab cũ chỉ có 4 bảng tuần thì thêm bảng thứ 5 (copy block TUẦN 04, tạo Table, sửa công thức):
+
+```bash
+npm run add-week-table -- --sheet "THÁNG 12"          # xem trước
+npm run add-week-table -- --sheet "THÁNG 12" --yes    # thêm
+```
 
 Nếu tab đã tạo trước đó mà nhãn còn tháng cũ:
 

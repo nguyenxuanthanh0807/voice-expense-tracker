@@ -9,13 +9,37 @@ const assert = require('node:assert');
 require('../test-support/env');
 
 const {
-  weekOf, rawName, optionLabel, buildTableOptions
+  weekOf, rawName, optionLabel, buildTableOptions, pickWeekTable
 } = require('../src/table-options');
 
 /** Bảng giả giống kết quả detectTables() */
 function tbl(key, rows, columnNames) {
   return { key, label: `${key} (${rows} dòng)`, rows, columnNames: columnNames || [] };
 }
+
+test('pickWeekTable — đang ở bảng tuần thì chuyển theo ngày', () => {
+  const list = [1, 2, 3, 4, 5].map(n => ({
+    ...tbl(`TỔNG CHI TUẦN 0${n}`, 0), kind: 'expense'
+  }));
+  const out = pickWeekTable(list, list[0], { d: 9, m: 1, y: 2027 }, { month: 1, year: 2027 });
+  assert.strictEqual(out.table.key, 'TỔNG CHI TUẦN 02');
+  assert.deepStrictEqual(out.adjusted, { from: 1, to: 2 });
+
+  // Đã đúng tuần → không đổi
+  const same = pickWeekTable(list, list[1], { d: 9, m: 1, y: 2027 }, { month: 1, year: 2027 });
+  assert.strictEqual(same.adjusted, null);
+
+  // Ngày khác tháng với tab → giữ nguyên
+  const otherMonth = pickWeekTable(list, list[0], { d: 9, m: 12, y: 2026 }, { month: 1, year: 2027 });
+  assert.strictEqual(otherMonth.table.key, 'TỔNG CHI TUẦN 01');
+
+  // Không phải bảng tuần → giữ nguyên
+  const ledger = { key: 'TIỀN CHI CỦA ANH', label: 'TIỀN CHI CỦA ANH', kind: 'expense' };
+  assert.strictEqual(
+    pickWeekTable(list, ledger, { d: 9, m: 1, y: 2027 }, { month: 1, year: 2027 }).table,
+    ledger
+  );
+});
 
 test('weekOf — nhận số tuần từ tên bảng', () => {
   assert.strictEqual(weekOf(tbl('TỔNG CHI TUẦN 01', 12)), 1);

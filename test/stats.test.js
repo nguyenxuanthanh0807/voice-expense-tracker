@@ -79,7 +79,7 @@ test('summarizeMonth — theo ngày và theo tuần', () => {
   assert.strictEqual(w2.total, 20000);
 });
 
-test('summarizeMonth — bảng tuần giữ đúng số tuần trong tên bảng + ngày thật', () => {
+test('summarizeMonth — bảng tuần giữ đúng số tuần + khoảng ngày cố định', () => {
   const rows = [
     HEADER.slice(),
     ['5/12/2026 16:29', '', 15000, '', '', 'xăng', 15000, false],
@@ -98,8 +98,9 @@ test('summarizeMonth — bảng tuần giữ đúng số tuần trong tên bản
   assert.strictEqual(w.week, 2);
   assert.strictEqual(w.total, 259000);
   assert.strictEqual(w.count, 2);
-  assert.strictEqual(w.from, 5);
-  assert.strictEqual(w.to, 6);
+  assert.strictEqual(w.from, 7);
+  assert.strictEqual(w.to, 13);
+  assert.strictEqual(w.label, '07/12-13/12');
 });
 
 test('summarizeMonth — bảng tuần trống vẫn có 1 mục 0 đồng', () => {
@@ -116,7 +117,9 @@ test('summarizeMonth — bảng tuần trống vẫn có 1 mục 0 đồng', () 
   assert.strictEqual(s.byWeek[0].week, 4);
   assert.strictEqual(s.byWeek[0].total, 0);
   assert.strictEqual(s.byWeek[0].count, 0);
-  assert.strictEqual(s.byWeek[0].from, 0);
+  assert.strictEqual(s.byWeek[0].from, 21);
+  assert.strictEqual(s.byWeek[0].to, 27);
+  assert.strictEqual(s.byWeek[0].label, '21/12-27/12');
 });
 
 test('summarizeMonth — top nội dung, nhiều tiền xếp trước', () => {

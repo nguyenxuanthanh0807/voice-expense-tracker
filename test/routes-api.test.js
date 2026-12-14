@@ -151,6 +151,23 @@ test('GET /api/sheets — danh sách tab + gid mặc định + header bảo mậ
   assert.strictEqual(r.headers.get('x-content-type-options'), 'nosniff');
 });
 
+test('GET /api/sheets + /api/stats — tab tháng trả month, stats lấy đúng tháng', async () => {
+  const wb = fixtures.workbook();
+  wb[0].title = 'THÁNG 1-2027';
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  const sheets = await api('GET', '/api/sheets');
+  const sh = sheets.json.sheets.find(s => s.title === 'THÁNG 1-2027');
+  assert.ok(sh);
+  assert.strictEqual(sh.month, '2027-01');
+
+  const stats = await api('GET',
+    `/api/stats?sheetId=${fixtures.TEST_GID}&tableKey=${fixtures.TABLE_NAME}`);
+  assert.strictEqual(stats.status, 200);
+  assert.strictEqual(stats.json.month, '2027-01');
+});
+
 test('GET /api/tables — nhận đúng bảng chi phí trong tab', async () => {
   const r = await api('GET', `/api/tables?sheetId=${fixtures.TEST_GID}`);
   assert.strictEqual(r.status, 200);

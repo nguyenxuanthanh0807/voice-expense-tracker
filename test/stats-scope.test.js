@@ -77,13 +77,16 @@ test('summarizeMonthMany — tuần theo bảng Sheet (không theo tuần lịch
   const w2 = s.byWeek.find(w => w.week === 2);
   assert.strictEqual(w2.total, 20000);
   assert.strictEqual(w2.count, 1);
-  assert.strictEqual(w2.from, 5);
-  assert.strictEqual(w2.to, 5);
+  assert.strictEqual(w2.from, 7);
+  assert.strictEqual(w2.to, 13);
+  assert.strictEqual(w2.label, '07/12-13/12');
 
   const w4 = s.byWeek.find(w => w.week === 4);
   assert.strictEqual(w4.total, 0);
   assert.strictEqual(w4.count, 0);
-  assert.strictEqual(w4.from, 0);
+  assert.strictEqual(w4.from, 21);
+  assert.strictEqual(w4.to, 27);
+  assert.strictEqual(w4.label, '21/12-27/12');
 });
 
 test('summarizeRangeMany — cộng đúng theo khoảng ngày', () => {

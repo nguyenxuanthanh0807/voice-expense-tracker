@@ -4,7 +4,7 @@
 const { getSheetsClient, getSpreadsheetMeta, readAllValues } = require('../sheets-client');
 const { detectTables } = require('../tables');
 const { isReadOnlySheet } = require('../sheet-tabs');
-const { resolveSheetId, sortSheetsForPicker } = require('../month-tab');
+const { resolveSheetId, sortSheetsForPicker, monthKeyOfTitle } = require('../month-tab');
 const { requireLogin } = require('../auth');
 
 module.exports = function register(app) {
@@ -13,7 +13,8 @@ module.exports = function register(app) {
       const meta = await getSpreadsheetMeta(getSheetsClient());
       const sheets = sortSheetsForPicker(meta.map(s => ({
         sheetId: s.sheetId, title: s.title, index: s.index,
-        readOnly: isReadOnlySheet(s.title)
+        readOnly: isReadOnlySheet(s.title),
+        month: monthKeyOfTitle(s.title)
       })));
       res.json({ sheets, defaultSheetId: resolveSheetId(null, meta) });
     } catch (err) {

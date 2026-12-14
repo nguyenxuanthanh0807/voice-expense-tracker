@@ -83,6 +83,21 @@
     });
   }
 
+  /** "YYYY-MM" của tab đang chọn (null nếu tab không phải tab tháng) */
+  function selectedSheetMonth() {
+    const gid = el('sheetSelect').value;
+    const s = state.sheets.find(x => String(x.sheetId) === String(gid));
+    return s && s.month ? s.month : '';
+  }
+
+  /** Đổi tab tháng → đổi ô Tháng theo tab; tab không có tháng thì giữ nguyên */
+  function syncMonthToSheet(force) {
+    const month = selectedSheetMonth();
+    if (!month) return;
+    const input = el('monthInput');
+    if (force || !input.value) input.value = month;
+  }
+
   async function loadSheets() {
     const data = await getJson('/api/sheets');
     // Chỉ tab dữ liệu (bỏ tab hệ thống / tổng hợp / biểu mẫu)
@@ -92,6 +107,7 @@
     if (data.defaultSheetId != null && state.sheets.some(s => s.sheetId === data.defaultSheetId)) {
       el('sheetSelect').value = String(data.defaultSheetId);
     }
+    syncMonthToSheet(true);
   }
 
   async function loadTables() {
@@ -986,8 +1002,10 @@
         sub.textContent = 'chưa có chi tiêu';
         total.textContent = money(0);
       } else {
-        const range = from === to ? `${from}` : `${from}–${to}`;
-        sub.textContent = `${range}/${monthNum} · ${fmt.format(w.count)} lần`;
+        const range = w.label
+          ? w.label
+          : `${from === to ? from : `${from}–${to}`}/${monthNum}`;
+        sub.textContent = `${range} · ${fmt.format(w.count)} lần`;
         total.textContent = money(w.total);
       }
       label.appendChild(sub);
@@ -1112,6 +1130,7 @@
 
     el('sheetSelect').addEventListener('change', async () => {
       try {
+        syncMonthToSheet(true);
         await loadTables();
         await loadStats();
       } catch (err) {

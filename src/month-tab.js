@@ -81,6 +81,46 @@ function isNewer(a, b) {
   return a.month > b.month;
 }
 
+/** "9/1/2027 10:00" → { d, m, y } (thiếu năm thì lấy năm hôm nay) */
+function entryDateParts(v) {
+  const x = /^(\d{1,2})\s*[\/-]\s*(\d{1,2})(?:\s*[\/-]\s*(\d{2,4}))?/
+    .exec(String(v == null ? '' : v).trim());
+  if (!x) return null;
+  let y = x[3] ? Number(x[3]) : null;
+  if (y != null && y < 100) y += 2000;
+  if (y == null) {
+    const t = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(getTodayVN());
+    y = t ? Number(t[3]) : null;
+  }
+  const d = Number(x[1]);
+  const m = Number(x[2]);
+  if (!(m >= 1 && m <= 12) || d < 1 || !y) return null;
+  return { d, m, y };
+}
+
+/**
+ * "YYYY-MM" của tab (kể cả tên có tiền tố như "Bản sao của THÁNG 1-2027").
+ * Tab không có năm (vd "THÁNG 12") → null.
+ */
+function monthKeyOfTitle(title, todayVN) {
+  const today = monthOfDate(todayVN || getTodayVN());
+  const pad = n => String(n).padStart(2, '0');
+  const key = (year, month) =>
+    month >= 1 && month <= 12 && year > 1900 ? `${year}-${pad(month)}` : null;
+
+  const exact = parseMonthTab(title);
+  if (exact) {
+    const year = exact.year || (today && today.year);
+    return key(year, exact.month);
+  }
+
+  // Tìm "THÁNG M[-.]YYYY" ở bất kỳ đâu (vd "Bản sao của THÁNG 1-2027")
+  const m = /thang\s+(\d{1,2})(?:\s*[-.]\s*(\d{4}))?/.exec(foldVN(title));
+  if (!m) return null;
+  const year = m[2] ? Number(m[2]) : (today && today.year);
+  return key(year, Number(m[1]));
+}
+
 /** Tab tháng mới nhất (bỏ qua tab chỉ đọc) */
 function findNewestMonthTab(meta) {
   let best = null;
@@ -277,6 +317,8 @@ module.exports = {
   resolveMonthTab,
   defaultSheetId,
   resolveSheetId,
+  entryDateParts,
+  monthKeyOfTitle,
   sortSheetsForPicker,
   monthMismatch,
   monthMismatchResponse,

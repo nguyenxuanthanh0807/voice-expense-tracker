@@ -61,6 +61,7 @@ npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027"   # xem trước ta
 npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes   # tạo tab tháng mới
 npm run fix:week-labels -- --sheet "THÁNG 1-2027"   # xem trước nhãn TUẦN 02..04
 npm run fix:week-labels -- --sheet "THÁNG 1-2027" --yes   # cập nhật nhãn tuần
+npm run add-week-table -- --sheet "THÁNG 1-2027" --yes    # thêm bảng TUẦN 05
 ```
 
 ## OpenCode
@@ -153,6 +154,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 ## Key Behaviours (dễ làm hỏng)
 
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
+- Mỗi tab tháng có **5 bảng `TỔNG CHI TUẦN 01..05`**: tuần 1 = mùng 1 → CN đầu tiên,
+  tuần 2–4 = Thứ 2 → CN, tuần 5 = Thứ 2 → hết tháng (tháng 4 tuần thì TUẦN 05 `DỰ PHÒNG`).
+  App **tự chọn bảng tuần theo ngày ghi** (cả client và server).
 - Qua tháng mới: production tự mở tab `THÁNG M-YYYY` của tháng hiện tại (giờ VN) khi
   tab pin `SHEET_GID` cũng là tab tháng; tab staging `Bản sao của …` luôn giữ pin.
   Ghi lệch tháng trả 409 `monthMismatch` (app hỏi xác nhận). Xem `docs/MONTH-ROLLOVER.md`.

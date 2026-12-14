@@ -81,8 +81,10 @@ function quoteTitle(title) {
   const anh = byName(/tiền chi của anh/);
 
   if (!income) errors.push('Thiếu bảng thu nhập (TỔNG THU CHẠY SHIP).');
-  if (weekly.length !== 4) {
-    errors.push(`Cần đúng 4 bảng TỔNG CHI TUẦN 01..04, hiện có ${weekly.length}.`);
+  if (weekly.length < 4) {
+    errors.push(`Cần ít nhất 4 bảng TỔNG CHI TUẦN, hiện có ${weekly.length}.`);
+  } else if (weekly.length !== 5) {
+    warnings.push(`Có ${weekly.length} bảng tuần — nên đủ 5 (TUẦN 01..05).`);
   }
   if (!anh) warnings.push('Không thấy bảng TIỀN CHI CỦA ANH (nếu không dùng thì bỏ qua).');
 

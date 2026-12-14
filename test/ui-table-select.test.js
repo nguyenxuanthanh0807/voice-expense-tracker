@@ -6,7 +6,7 @@ function makeSelect(items, initialValue) {
   const options = items.map(it => ({
     value: it.value,
     textContent: it.label,
-    dataset: it.kind ? { kind: it.kind } : {}
+    dataset: { kind: it.kind || '', week: it.week || 0 }
   }));
   let value = initialValue != null ? initialValue : (options[0] ? options[0].value : '');
   return {
@@ -93,6 +93,23 @@ test('autoSelectTable — đang ở bảng Thu nhập mà nói khoản chi thì 
   });
 
   assert.strictEqual(tableSelect.value, 'w1');
+});
+
+test('autoSelectTable — tự chuyển bảng tuần theo ngày', () => {
+  const opts = [
+    { value: 'w1', label: 'Tuần 01 · 28/12-03/01', kind: 'expense', week: 1 },
+    { value: 'w2', label: 'Tuần 02 · 04/01-10/01', kind: 'expense', week: 2 },
+    { value: 'w5', label: 'Tuần 05 · 25/01-31/01', kind: 'expense', week: 5 }
+  ];
+  const tableSelect = makeSelect(opts, 'w1');
+  const win = { PAGE_TABLE_KEY: 'w1' };
+
+  withDom({ tableSelect }, win, () => {
+    autoSelectTable('expense', true, '9/1/2027');
+    assert.strictEqual(tableSelect.value, 'w2');
+    autoSelectTable('expense', true, '25/1/2027');
+    assert.strictEqual(tableSelect.value, 'w5');
+  });
 });
 
 test('autoSelectTable — fallback theo tên bảng khi thiếu data-kind', () => {

@@ -8,7 +8,7 @@ const {
 const {
   detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate, colLetter, amountTypeWarning
 } = require('../tables');
-const { pickTableForSubmit } = require('../table-options');
+const { pickTableForSubmit, pickWeekTable } = require('../table-options');
 const { insertRowInTable } = require('../writer');
 const { signUndo, verifyUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo');
 const { appendLog } = require('../log');
@@ -23,7 +23,9 @@ const { isAiEnabled } = require('../ai-advice');
 const { goalsForMonth } = require('../goals-store');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin, canEditGoals } = require('../auth');
-const { resolveSheetId, monthMismatchResponse } = require('../month-tab');
+const {
+  resolveSheetId, monthMismatchResponse, parseMonthTab, monthKeyOfTitle, entryDateParts
+} = require('../month-tab');
 
 // Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
 const SUBMIT_RATE_LIMIT = 20;
@@ -82,7 +84,12 @@ app.post('/api/submit-expense', requireLogin,
     // type do client gửi lên: income / expense. Chọn đúng loại bảng và chặn ghi nhầm.
     const picked = pickTableForSubmit(tables, tableKey, type);
     if (picked.error) return res.status(400).json({ error: picked.error });
-    const table = picked.table;
+    let table = picked.table;
+
+    // Đang ở bảng tuần → tự chuyển sang đúng tuần của ngày ghi (khớp Sheet).
+    const focused = pickWeekTable(tables, table, entryDateParts(date), parseMonthTab(current.title));
+    table = focused.table;
+    const weekAdjusted = focused.adjusted;
     // Chống ghi trùng: cùng nội dung + số tiền vừa được ghi trong 2 phút
     // (trường hợp mạng lỗi, người dùng bấm ghi lại lần nữa).
     // force=true: người dùng đã xác nhận muốn ghi thêm (2 khoản giống nhau thật).
@@ -146,6 +153,7 @@ app.post('/api/submit-expense', requireLogin,
     console.log('[write]', JSON.stringify(timings));
     res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning,
       payer: (payer === 'anh' || payer === 'em') ? payer : null,
+      ...(weekAdjusted ? { weekAdjusted } : {}),
       ...(process.env.WRITE_TIMING === '1' ? { timings } : {}) });
   } catch (err) {
     console.error('Submit error:', err);
@@ -280,7 +288,9 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       return res.status(400).json({ error: 'Không tìm thấy bảng chi phí nào trong sheet này' });
     }
 
-    const month = isValidMonth(req.query.month) ? String(req.query.month) : currentMonthVN();
+    const month = isValidMonth(req.query.month)
+      ? String(req.query.month)
+      : (monthKeyOfTitle(current.title) || currentMonthVN());
     const summary = summarizeMonthScope(rows, scope, month);
     const prevMonth = shiftMonth(month, -1);
     const prev = prevMonth ? summarizeMonthScope(rows, scope, prevMonth) : null;

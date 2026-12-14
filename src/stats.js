@@ -7,6 +7,7 @@
 
 const { parseMoneyCell, isTotalRowIn, normalizeCell } = require('./tables');
 const { weekOf } = require('./table-options');
+const { weekRanges } = require('./week-labels');
 const { getTodayVN, serialToVN } = require('./time');
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -112,6 +113,9 @@ function summarizeMonth(rows, table, month) {
   const byDay = Array.from({ length: daysInMonth }, (_, i) => ({ day: i + 1, total: 0, count: 0 }));
   const weekMap = new Map();
   const tableWeek = weekOf(table);
+  const fixedRange = tableWeek > 0
+    ? weekRanges(year, monthNum, 5).find(r => r.week === tableWeek) || null
+    : null;
   const noteMap = new Map();
   const payer = { anh: 0, em: 0, unknown: 0 };
 
@@ -146,11 +150,18 @@ function summarizeMonth(rows, table, month) {
     if (day) { day.total += amount; day.count++; }
 
     const week = tableWeek > 0 ? tableWeek : Math.ceil(p.d / 7);
-    const w = weekMap.get(week) || { week, total: 0, count: 0, from: 0, to: 0 };
+    const w = weekMap.get(week) || {
+      week, total: 0, count: 0,
+      from: fixedRange ? fixedRange.fromDay : 0,
+      to: fixedRange ? fixedRange.toDay : 0,
+      label: fixedRange ? fixedRange.label : ''
+    };
     w.total += amount;
     w.count++;
-    if (!w.from || p.d < w.from) w.from = p.d;
-    if (p.d > w.to) w.to = p.d;
+    if (!fixedRange) {
+      if (!w.from || p.d < w.from) w.from = p.d;
+      if (p.d > w.to) w.to = p.d;
+    }
     weekMap.set(week, w);
 
     if (noteCol >= 0) {
@@ -175,7 +186,12 @@ function summarizeMonth(rows, table, month) {
 
   // Bảng tuần chưa có dòng nào trong tháng vẫn hiện 1 mục 0 đồng
   if (tableWeek > 0 && !weekMap.has(tableWeek)) {
-    weekMap.set(tableWeek, { week: tableWeek, total: 0, count: 0, from: 0, to: 0 });
+    weekMap.set(tableWeek, {
+      week: tableWeek, total: 0, count: 0,
+      from: fixedRange ? fixedRange.fromDay : 0,
+      to: fixedRange ? fixedRange.toDay : 0,
+      label: fixedRange ? fixedRange.label : ''
+    });
   }
 
   const topNotes = [...noteMap.values()]

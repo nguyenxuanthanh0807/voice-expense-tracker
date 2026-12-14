@@ -71,20 +71,21 @@ const isWeekly = t => t.kind === 'expense' &&
     .sort((a, b) => a.headerRow - b.headerRow);
 
   if (weeklies.length < 4) {
-    console.error(`\n❌ Cần 4 bảng TỔNG CHI TUẦN, chỉ thấy ${weeklies.length}.`);
+    console.error(`\n❌ Cần ít nhất 4 bảng TỔNG CHI TUẦN, chỉ thấy ${weeklies.length}.`);
     process.exit(1);
   }
 
-  const labels = weekLabelsForMonth(ym.year, ym.month);
+  const maxWeeks = Math.min(weeklies.length, 5);
+  const labels = weekLabelsForMonth(ym.year, ym.month, maxWeeks);
   const plan = [];
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 0; i < maxWeeks; i++) {
     const t = weeklies[i];
     const col = t.dateCol || 0;
     const row = t.headerRow;
     const old = String((rows[row] || [])[col] == null ? '' : (rows[row] || [])[col]).trim();
-    const next = labels[i - 1];
+    const next = labels[i];
     if (old === next) continue;
-    const looksHeader = !old || /^(ngày|ngay|tuần|tuan)\b/i.test(old);
+    const looksHeader = !old || /^(ngày|ngay|tuần|tuan|dự phòng|du phong)\b/i.test(old);
     if (!looksHeader && !FORCE) {
       console.log(`   ⚠️  ${t.label}: ô ${colLetter(col + 1)}${row + 1} đang là "${old}" — bỏ qua (dùng --force để ghi đè).`);
       continue;

@@ -6,6 +6,7 @@
 
 const { normalizeCell } = require('./tables');
 const { payerColumnOf } = require('./table-totals');
+const { weekOfDay } = require('./week-labels');
 
 const WEEK_RE = /tuần\s*0?(\d{1,2})/;
 const MAX_WEEK = 53;
@@ -33,7 +34,11 @@ function optionLabel(table) {
   const week = weekOf(table);
   if (week > 0) {
     const rows = Number(table.dataRows != null ? table.dataRows : table.rows) || 0;
-    return `Tuần ${String(week).padStart(2, '0')} · ${rows} dòng`;
+    const range = String(((table.columnNames || [])[0]) || '').trim();
+    const extra = range && (/^\d{1,2}\/\d{1,2}-/.test(range) || /dự phòng|du phong/i.test(range))
+      ? ` · ${range}`
+      : '';
+    return `Tuần ${String(week).padStart(2, '0')}${extra} · ${rows} dòng`;
   }
   return (table && table.label) || '';
 }
@@ -100,6 +105,26 @@ function pickTableForSubmit(tables, tableKey, type) {
   return { table };
 }
 
+/**
+ * Đang ở bảng tuần → chọn bảng tuần đúng với ngày ghi.
+ * Chỉ đổi khi ngày thuộc đúng tháng/năm của tab và bảng đích tồn tại.
+ */
+function pickWeekTable(tables, table, dateParts, tabMonth) {
+  const fromWeek = weekOf(table);
+  if (!(fromWeek > 0) || !dateParts) return { table, adjusted: null };
+  const sameMonth = !tabMonth ||
+    (dateParts.m === tabMonth.month && (!tabMonth.year || dateParts.y === tabMonth.year));
+  if (!sameMonth) return { table, adjusted: null };
+
+  const toWeek = weekOfDay(dateParts.y, dateParts.m, dateParts.d, 5);
+  if (!toWeek || toWeek === fromWeek) return { table, adjusted: null };
+  const target = (tables || []).find(t => t.kind === 'expense' && weekOf(t) === toWeek);
+  return target
+    ? { table: target, adjusted: { from: fromWeek, to: toWeek } }
+    : { table, adjusted: null };
+}
+
 module.exports = {
-  WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel, buildTableOptions, pickTableForSubmit
+  WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel,
+  buildTableOptions, pickTableForSubmit, pickWeekTable
 };

@@ -53,18 +53,19 @@ function weeklyTables(tables) {
     .sort((a, b) => a.headerRow - b.headerRow);
 }
 
-/** Data cập nhật nhãn TUẦN 02..04 theo tháng/năm */
+/** Data cập nhật nhãn cả 5 bảng tuần theo tháng/năm */
 function weekLabelData(title, tables, year, month) {
-  const labels = weekLabelsForMonth(year, month);
   const list = weeklyTables(tables);
-  if (labels.length < 3 || list.length < 4) return [];
+  if (list.length < 4) return [];
+  const maxWeeks = Math.min(list.length, 5);
+  const labels = weekLabelsForMonth(year, month, maxWeeks);
   const data = [];
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 0; i < maxWeeks; i++) {
     const t = list[i];
     const col = t.dateCol || 0;
     data.push({
       range: `${quoteTitle(title)}!${colLetter(col + 1)}${t.headerRow + 1}`,
-      values: [[labels[i - 1]]]
+      values: [[labels[i]]]
     });
   }
   return data;

@@ -1,43 +1,83 @@
 // =====================================================
-// WEEK-LABELS — nhãn "TUẦN DD-DD/MM" cho bảng tuần
+// WEEK-LABELS — chia tháng thành 5 tuần (Thứ 2 → Chủ nhật)
 //
-// Quy ước hiện có (THÁNG 12): TUẦN 02 = cuối tuần đầu tiên của tháng,
-// TUẦN 03 = cuối tuần thứ 2, TUẦN 04 = cuối tuần thứ 3.
-// TUẦN 01 giữ tiêu đề "NGÀY".
+// Quy ước:
+//  - Tuần 1: mùng 1 → Chủ nhật đầu tiên. Nhãn bắt đầu từ Thứ 2 của tuần đó
+//    (có thể là cuối tháng trước).
+//  - Tuần 2..4: Thứ 2 → Chủ nhật, mỗi tuần 7 ngày.
+//  - Tuần 5 (nếu có): Thứ 2 tiếp theo → hết tháng (gộp 1..11 ngày).
+//  - Tháng chỉ có 4 tuần (vd 2/2027): tuần 5 trống, nhãn "DỰ PHÒNG".
 //
 // Hàm thuần, không I/O.
 // =====================================================
 
+const MAX_WEEK = 5;
+const EMPTY_LABEL = 'DỰ PHÒNG';
+
 const pad2 = n => String(n).padStart(2, '0');
 
+function daysInMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function dm(date) {
+  return `${pad2(date.getUTCDate())}/${pad2(date.getUTCMonth() + 1)}`;
+}
+
 /**
- * Các cặp Thứ Bảy - Chủ Nhật đầu tiên của tháng.
- * @param {number} year
- * @param {number} month 1..12
- * @param {number} count
- * @returns {Array<{start:number,end:number}>}
+ * Các tuần của tháng.
+ * @returns {Array<{week:number,fromDay:number,toDay:number,label:string,
+ *   start:{d:number,m:number,y:number}, end:{d:number,m:number,y:number}}>}
  */
-function weekendPairs(year, month, count = 3) {
+function weekRanges(year, month, maxWeeks = MAX_WEEK) {
   if (!(year > 1900) || !(month >= 1 && month <= 12)) return [];
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const days = daysInMonth(year, month);
+  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0 = CN
+  const firstSunday = firstDow === 0 ? 1 : 1 + (7 - firstDow);
+
   const out = [];
-  for (let day = 1; day <= daysInMonth && out.length < count; day++) {
-    const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 6 = Thứ Bảy
-    if (dow !== 6) continue;
-    out.push({ start: day, end: Math.min(day + 1, daysInMonth) });
+  let day = 1;
+  for (let week = 1; week <= maxWeeks && day <= days; week++) {
+    let to;
+    if (week === 1) to = firstSunday;
+    else if (week === maxWeeks) to = days;              // tuần cuối gộp tới hết tháng
+    else to = Math.min(day + 6, days);
+
+    // Thứ 2 của tuần chứa ngày bắt đầu (có thể thuộc tháng trước)
+    const startDate = week === 1
+      ? new Date(Date.UTC(year, month - 1, 1 - (firstDow === 0 ? 6 : firstDow - 1)))
+      : new Date(Date.UTC(year, month - 1, day));
+    const endDate = new Date(Date.UTC(year, month - 1, to));
+
+    out.push({
+      week,
+      fromDay: day,
+      toDay: to,
+      label: `${dm(startDate)}-${dm(endDate)}`,
+      start: { d: startDate.getUTCDate(), m: startDate.getUTCMonth() + 1, y: startDate.getUTCFullYear() },
+      end: { d: endDate.getUTCDate(), m: endDate.getUTCMonth() + 1, y: endDate.getUTCFullYear() }
+    });
+    day = to + 1;
   }
   return out;
 }
 
-/** "TUẦN 02-03/01" */
-function weekLabel(pair, month) {
-  if (!pair) return '';
-  return `TUẦN ${pad2(pair.start)}-${pad2(pair.end)}/${pad2(month)}`;
+/** Ngày `day` thuộc tuần số mấy (1..5); 0 nếu không hợp lệ */
+function weekOfDay(year, month, day, maxWeeks = MAX_WEEK) {
+  const d = Number(day);
+  if (!(d >= 1 && d <= 31)) return 0;
+  const hit = weekRanges(year, month, maxWeeks).find(r => d >= r.fromDay && d <= r.toDay);
+  return hit ? hit.week : 0;
 }
 
-/** Nhãn cho TUẦN 02, 03, 04 của tháng */
-function weekLabelsForMonth(year, month, count = 3) {
-  return weekendPairs(year, month, count).map(p => weekLabel(p, month));
+/** Nhãn cho đủ `maxWeeks` bảng: tuần không có → "DỰ PHÒNG" */
+function weekLabelsForMonth(year, month, maxWeeks = MAX_WEEK) {
+  const ranges = weekRanges(year, month, maxWeeks);
+  const out = [];
+  for (let i = 0; i < maxWeeks; i++) {
+    out.push(ranges[i] ? ranges[i].label : EMPTY_LABEL);
+  }
+  return out;
 }
 
 /** "2027-01" → { year, month } | null */
@@ -50,5 +90,12 @@ function parseYearMonth(v) {
 }
 
 module.exports = {
-  pad2, weekendPairs, weekLabel, weekLabelsForMonth, parseYearMonth
+  MAX_WEEK,
+  EMPTY_LABEL,
+  pad2,
+  daysInMonth,
+  weekRanges,
+  weekOfDay,
+  weekLabelsForMonth,
+  parseYearMonth
 };

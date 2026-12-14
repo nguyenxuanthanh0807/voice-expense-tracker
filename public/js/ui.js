@@ -28,7 +28,8 @@ function renderParsed(data) {
 
   // Tự chọn bảng phù hợp: chỉ đổi bảng khi người dùng nói rõ "thu nhập",
   // còn lại giữ nguyên bảng đang mở (tránh ghi nhầm sang Tuần 01).
-  autoSelectTable(data.type, data.typeSource !== 'default');
+  autoSelectTable(data.type, data.typeSource !== 'default', data.date);
+  bindDatePreview();
   updateTargetPreview();
 
   document.getElementById('parsedResult').style.display = 'block';
@@ -40,6 +41,17 @@ function renderParsed(data) {
 
   bindAmountPreview();
   updateAmountPreview();
+}
+
+/** Đổi ngày → chọn lại bảng tuần cho khớp */
+function bindDatePreview() {
+  const input = document.getElementById('pDate');
+  if (!input || input.dataset.weekBound) return;
+  input.addEventListener('change', () => {
+    if (parsedData) autoSelectTable(parsedData.type, true, input.value);
+    updateTargetPreview();
+  });
+  input.dataset.weekBound = '1';
 }
 
 /** Gắn listener 1 lần cho ô số tiền (hiện lại số sẽ ghi) */
@@ -107,18 +119,55 @@ function selectedTableKind(sel) {
   return kind === 'income' || kind === 'expense' ? kind : '';
 }
 
+/** Ngày "9/1/2027" → tuần 1..5 (Thứ 2 → CN, tuần cuối gộp tới hết tháng) */
+function weekOfDate(dateStr) {
+  const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(String(dateStr || '').trim());
+  if (!m) return 0;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  let year = m[3] ? Number(m[3]) : null;
+  if (year != null && year < 100) year += 2000;
+  if (!(month >= 1 && month <= 12) || day < 1) return 0;
+  if (year == null) {
+    const today = (window.SERVER_DATES && window.SERVER_DATES.today) || '';
+    const y = /\/(\d{4})$/.exec(today);
+    year = y ? Number(y[1]) : new Date().getFullYear();
+  }
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day > days) return 0;
+  const dow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0 = CN
+  const firstSunday = dow === 0 ? 1 : 1 + (7 - dow);
+  let start = 1;
+  for (let week = 1; week <= 5 && start <= days; week++) {
+    const to = week === 1 ? firstSunday : (week === 5 ? days : Math.min(start + 6, days));
+    if (day >= start && day <= to) return week;
+    start = to + 1;
+  }
+  return 0;
+}
+
 /**
  * Chọn bảng có kind khớp với loại dữ liệu (income / expense).
- * explicit = true (nói rõ "thu nhập" / bấm nút Thu nhập) mới được đổi bảng;
+ * Nếu đang ở bảng tuần → tự chuyển sang đúng tuần của ngày ghi.
+ * explicit = true (nói rõ "thu nhập" / bấm nút Thu nhập) mới được đổi loại;
  * không rõ thì GIỮ bảng người dùng đang mở — tránh ghi nhầm sang Tuần 01.
  */
-function autoSelectTable(type, explicit) {
+function autoSelectTable(type, explicit, dateStr) {
   const sel = document.getElementById('tableSelect');
   if (!sel || sel.disabled) return;
   const wantKind = type === 'income' ? 'income' : 'expense';
   const options = Array.from(sel.options || []);
   const current = options[sel.selectedIndex] || options.find(o => o.value === sel.value);
-  // Đã chọn đúng loại (vd người dùng đang ở Tuần 03 để ghi chi phí) → giữ nguyên, không nhảy về Tuần 01
+
+  // Đang ở bảng tuần → chuyển theo ngày (khớp bảng trong Sheet).
+  const currentWeek = Number((current && current.dataset && current.dataset.week) || 0);
+  const targetWeek = currentWeek > 0 ? weekOfDate(dateStr) : 0;
+  if (targetWeek > 0) {
+    const target = options.find(o => Number((o.dataset && o.dataset.week) || 0) === targetWeek);
+    if (target) { sel.value = target.value; return; }
+  }
+
+  // Đã chọn đúng loại (vd người dùng đang ở Tuần 03 để ghi chi phí) → giữ nguyên
   if (optionMatchesKind(current, wantKind)) return;
   if (explicit === false) return; // không có tín hiệu rõ → tôn trọng bảng đang chọn
 
