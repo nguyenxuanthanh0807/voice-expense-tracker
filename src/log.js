@@ -65,6 +65,14 @@ function logCell(v) {
   return { userEnteredValue: { stringValue: String(v == null ? '' : v) } };
 }
 
+// Cache đọc NHẬT KÝ: dashboard gọi mỗi lần mở trang, tab chỉ dài thêm.
+const LOG_CACHE_MS = 60 * 1000;
+let _logCache = { at: 0, data: null };
+
+function invalidateLogCache() {
+  _logCache = { at: 0, data: null };
+}
+
 /**
  * Ghi 1 dòng nhật ký. Không bao giờ làm hỏng luồng chính.
  * @param {object} entry { user, action, sheet, table, row, content, amount, detail }
@@ -119,6 +127,7 @@ async function appendLog(entry) {
         requestBody: { values: [row] }
       });
     });
+    invalidateLogCache();
   } catch (e) {
     console.warn('Không ghi được nhật ký:', e.message);
   }
@@ -134,19 +143,25 @@ async function readLog(sheets, limit) {
     if (!sh) return [];
     const n = Math.max(1, Number(limit) || 300);
 
-    // Đọc A1:K. KHÔNG cắt theo rowCount của grid: grid thường có hàng nghìn
-    // dòng trống nên đọc phần đuôi sẽ ra rỗng (lỗi "Người nhập" luôn trống).
-    const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${sh.title}'!A1:K`
-    });
-    const rows = (res.data.values || [])
-      .filter(r => (r || []).some(c => String(c == null ? '' : c).trim() !== ''));
-    if (rows.length > 0 && normalizeCell((rows[0] || [])[0]) === 'thời gian') rows.shift();
+    let rows = _logCache.data;
+    if (!rows || Date.now() - _logCache.at >= LOG_CACHE_MS) {
+      // Đọc A1:K. KHÔNG cắt theo rowCount của grid: grid thường có hàng nghìn
+      // dòng trống nên đọc phần đuôi sẽ ra rỗng (lỗi "Người nhập" luôn trống).
+      const res = await sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `'${sh.title}'!A1:K`
+      });
+      rows = (res.data.values || [])
+        .filter(r => (r || []).some(c => String(c == null ? '' : c).trim() !== ''));
+      if (rows.length > 0 && normalizeCell((rows[0] || [])[0]) === 'thời gian') rows.shift();
+      _logCache = { at: Date.now(), data: rows };
+    }
     return rows.slice(-n).reverse();
   } catch (e) {
     return [];
   }
 }
 
-module.exports = { LOG_HEADERS, ensureLogSheet, appendLog, readLog };
+module.exports = {
+  LOG_HEADERS, ensureLogSheet, appendLog, readLog, invalidateLogCache
+};

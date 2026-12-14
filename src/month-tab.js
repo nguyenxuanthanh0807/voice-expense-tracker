@@ -160,6 +160,25 @@ function resolveSheetId(raw, meta, opts = {}) {
 }
 
 /**
+ * Sắp danh sách tab cho ô chọn: tab tháng mới nhất trước, còn lại giữ thứ tự cũ.
+ */
+function sortSheetsForPicker(list, todayVN) {
+  const today = monthOfDate(todayVN || getTodayVN());
+  const fallbackYear = today ? today.year : 0;
+  return (Array.isArray(list) ? list : []).slice().sort((a, b) => {
+    const pa = parseMonthTab(a && a.title);
+    const pb = parseMonthTab(b && b.title);
+    if (pa && !pb) return -1;
+    if (!pa && pb) return 1;
+    if (!pa) return 0;
+    const ya = pa.year || fallbackYear;
+    const yb = pb.year || fallbackYear;
+    if (ya !== yb) return yb - ya;
+    return pb.month - pa.month;
+  });
+}
+
+/**
  * Kiểm tra ngày ghi có lệch tháng với tab không.
  * Trả null nếu khớp / không phải tab tháng / ngày không đọc được.
  */
@@ -235,6 +254,7 @@ module.exports = {
   resolveMonthTab,
   defaultSheetId,
   resolveSheetId,
+  sortSheetsForPicker,
   monthMismatch,
   monthMismatchResponse,
   monthRolloverWarning

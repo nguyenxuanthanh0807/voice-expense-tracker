@@ -70,8 +70,11 @@ app.post('/api/submit-expense', requireLogin,
       if (mismatch) return res.status(409).json(mismatch);
     }
 
-    const rows = await readAllValues(sheets, current.title);
-    timings.read = Date.now() - t0 - timings.meta;
+    // Đọc tươi cho bước chống trùng: cache 10s có thể bỏ sót khoản vừa ghi
+    // ở instance khác trên Vercel.
+    const tRead = Date.now();
+    const rows = await readAllValues(sheets, current.title, { fresh: true });
+    timings.read = Date.now() - tRead;
     const tables = detectTables(rows, current.tables || []);
     if (tables.length === 0) {
       return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });

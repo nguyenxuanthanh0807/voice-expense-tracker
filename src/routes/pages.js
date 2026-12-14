@@ -19,7 +19,7 @@ const {
 const { buildTableOptions, weekOf } = require('../table-options');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID, canManageSheets } = require('../auth');
 const { TEMPLATES, TRAVEL_CATEGORIES } = require('../sheet-templates');
-const { defaultSheetId, monthRolloverWarning } = require('../month-tab');
+const { defaultSheetId, sortSheetsForPicker, monthRolloverWarning } = require('../month-tab');
 
 /** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
 function formatTotal(n) {
@@ -69,10 +69,10 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         !meta.some(m => m.sheetId === requestedSheetId)) {
       meta = await getSpreadsheetMeta(sheets, { fresh: true });
     }
-    sheetList = meta.map(m => ({
+    sheetList = sortSheetsForPicker(meta.map(m => ({
       sheetId: m.sheetId, title: m.title, index: m.index,
       readOnly: isReadOnlySheet(m.title)
-    }));
+    })));
 
     // Không chọn tab cụ thể → mở tab tháng hiện tại (nếu đúng quy ước).
     const autoGid = defaultSheetId(meta);

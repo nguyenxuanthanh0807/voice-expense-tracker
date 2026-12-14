@@ -6,7 +6,8 @@ process.env.SHEET_GID = process.env.SHEET_GID || '470002712';
 
 const {
   parseMonthTab, monthOfDate, monthLabel, isNewer, monthAutoEnabled,
-  resolveMonthTab, defaultSheetId, monthMismatch, monthRolloverWarning
+  resolveMonthTab, defaultSheetId, sortSheetsForPicker,
+  monthMismatch, monthRolloverWarning
 } = require('../src/month-tab');
 
 const PIN = 470002712;
@@ -126,6 +127,20 @@ test('resolveMonthTab — mất tab pin thì chọn tab tháng hiện tại', ()
   const out = resolveMonthTab(meta, { pinnedGid: 123, todayVN: '14/12/2026' });
   assert.strictEqual(out.sheetId, 900);
   assert.strictEqual(defaultSheetId(meta, { pinnedGid: 123, todayVN: '14/12/2026' }), 900);
+});
+
+test('sortSheetsForPicker — tab tháng mới nhất trước, tab khác giữ thứ tự', () => {
+  const list = [
+    tab(1, 'TỔNG KẾT', 0),
+    tab(2, 'THÁNG 12-2026', 1),
+    tab(3, 'THÁNG 2-2027', 2),
+    tab(4, 'NHẬT KÝ', 3),
+    tab(5, 'THÁNG 1-2027', 4)
+  ];
+  const out = sortSheetsForPicker(list, '14/12/2026').map(x => x.title);
+  assert.deepStrictEqual(out, [
+    'THÁNG 2-2027', 'THÁNG 1-2027', 'THÁNG 12-2026', 'TỔNG KẾT', 'NHẬT KÝ'
+  ]);
 });
 
 test('monthMismatch — chặn ghi lệch tháng/năm, bỏ qua tab không phải tab tháng', () => {

@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 require('../test-support/env');
 
-const { readLog, LOG_HEADERS } = require('../src/log');
+const { readLog, invalidateLogCache, LOG_HEADERS } = require('../src/log');
 const { invalidateMetaCache } = require('../src/sheets-client');
 const fixtures = require('../test-support/fixtures');
 
@@ -40,6 +40,7 @@ function fakeSheets(rows, rowCount) {
 
 test('readLog — bỏ dòng tiêu đề, mới nhất trước', async () => {
   invalidateMetaCache();
+  invalidateLogCache();
   const rows = [
     LOG_HEADERS.slice(),
     ['1/12/2026 10:00:00', 'a@b.c', 'A', 'ghi', 'T', 'B', '2', '', 'x', '1000', ''],
@@ -55,6 +56,7 @@ test('readLog — bỏ dòng tiêu đề, mới nhất trước', async () => {
 
 test('readLog — grid 1125 dòng trống vẫn đọc được dữ liệu', async () => {
   invalidateMetaCache();
+  invalidateLogCache();
   const rows = [
     LOG_HEADERS.slice(),
     ['3/12/2026 09:00:00', 'z@z.z', 'Z', 'ghi']
@@ -67,6 +69,7 @@ test('readLog — grid 1125 dòng trống vẫn đọc được dữ liệu', as
 
 test('readLog — bỏ dòng trống, tôn trọng limit', async () => {
   invalidateMetaCache();
+  invalidateLogCache();
   const rows = [
     LOG_HEADERS.slice(),
     ['1/12/2026 10:00:00', 'a@b.c', 'A', 'ghi'],
@@ -84,6 +87,7 @@ test('readLog — bỏ dòng trống, tôn trọng limit', async () => {
 
 test('readLog — thiếu tab NHẬT KÝ thì trả rỗng, không đọc values', async () => {
   invalidateMetaCache();
+  invalidateLogCache();
   const sheets = {
     spreadsheets: {
       get: async () => ({ data: { sheets: [] } }),
@@ -93,4 +97,46 @@ test('readLog — thiếu tab NHẬT KÝ thì trả rỗng, không đọc values
     }
   };
   assert.deepStrictEqual(await readLog(sheets, 10), []);
+});
+
+test('readLog — cache 60s, không đọc lại liên tục', async () => {
+  invalidateMetaCache();
+  invalidateLogCache();
+
+  let calls = 0;
+  const rows = [
+    LOG_HEADERS.slice(),
+    ['1/12/2026 10:00:00', 'a@b.c', 'A', 'ghi', 'T', 'B', '2']
+  ];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({
+        data: {
+          sheets: [{
+            properties: {
+              sheetId: fixtures.LOG_GID,
+              title: fixtures.LOG_TITLE,
+              index: 3,
+              gridProperties: { rowCount: 1000 }
+            },
+            tables: []
+          }]
+        }
+      }),
+      values: {
+        get: async () => {
+          calls++;
+          return { data: { values: rows } };
+        }
+      }
+    }
+  };
+
+  await readLog(sheets, 5);
+  await readLog(sheets, 5);
+  assert.strictEqual(calls, 1, 'lần 2 dùng cache');
+
+  invalidateLogCache();
+  await readLog(sheets, 5);
+  assert.strictEqual(calls, 2, 'xoá cache thì đọc lại');
 });
