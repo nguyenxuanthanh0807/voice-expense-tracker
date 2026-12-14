@@ -203,9 +203,12 @@ function resolveMonthTab(meta, opts = {}) {
     return fallbackNewest();
   }
 
-  // Tab pin kiểu cũ, không có năm
+  // Tab pin kiểu cũ, không có năm: ưu tiên tab CÓ NĂM của đúng tháng/năm hiện tại
+  // (vd tháng 12/2027 phải sang THÁNG 12-2027, không kẹt ở THÁNG 12 cũ).
+  const candidate = findCurrentCandidate(list, today, today.year);
+  if (candidate && Number(candidate.sheetId) !== Number(pinned.sheetId)) return candidate;
   if (pinnedTab.month === today.month) return pinned;
-  return findCurrentCandidate(list, today, today.year) || fallbackNewest();
+  return fallbackNewest();
 }
 
 /** gid tab mặc định (null = không tìm được) */

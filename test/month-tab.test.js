@@ -112,6 +112,15 @@ test('resolveMonthTab — tháng sau nữa tự nhảy tiếp', () => {
   assert.strictEqual(out.sheetId, 901);
 });
 
+test('resolveMonthTab — tháng 12/2027 sang THÁNG 12-2027 (không kẹt tab cũ)', () => {
+  const meta = [
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(777, 'THÁNG 12-2027', 1)
+  ];
+  const out = resolveMonthTab(meta, { pinnedGid: 1194278633, todayVN: '1/12/2027' });
+  assert.strictEqual(out.sheetId, 777);
+});
+
 test('resolveMonthTab — chưa có tab tháng mới thì ở lại tab mới nhất', () => {
   const meta = [
     tab(1194278633, 'THÁNG 12', 0),
