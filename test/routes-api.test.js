@@ -203,6 +203,21 @@ test('GET /api/tables — tab TỔNG KẾT chỉ đọc, không trả bảng', a
   assert.deepStrictEqual(r.json.tables, []);
 });
 
+test('GET /api/sheets — ẩn tab backup, tab Thử chỉ đọc', async () => {
+  const wb = fixtures.workbook();
+  wb[0].title = 'Thử';
+  wb.push({ sheetId: 999, title: 'TỔNG KẾT BACKUP TEST', rows: [] });
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  const r = await api('GET', '/api/sheets');
+  assert.strictEqual(r.status, 200);
+  assert.ok(!r.json.sheets.some(s => s.title === 'TỔNG KẾT BACKUP TEST'));
+  const thu = r.json.sheets.find(s => s.title === 'Thử');
+  assert.ok(thu);
+  assert.strictEqual(thu.readOnly, true);
+});
+
 test('GET /api/sheets — đánh dấu readOnly cho tab tổng hợp', async () => {
   fake.load(fixtures.workbook({ withSummarySheet: true }));
   const r = await api('GET', '/api/sheets');

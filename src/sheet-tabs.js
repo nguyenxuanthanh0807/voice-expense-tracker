@@ -9,6 +9,11 @@ function normalizeTab(v) {
   return (v == null ? '' : String(v)).toLowerCase().trim();
 }
 
+/** Tab backup do npm run backup:tab tạo (TỔNG KẾT BACKUP …) */
+function isBackupSheet(title) {
+  return normalizeTab(title).startsWith('tổng kết backup');
+}
+
 /** Tab hệ thống (quản lý người dùng / nhật ký) — không phải bảng chi tiêu */
 function isSystemSheet(title) {
   const t = normalizeTab(title);
@@ -27,4 +32,4 @@ function isReadOnlySheet(title) {
     READONLY_SHEETS.some(name => normalizeTab(name) === t));
 }
 
-module.exports = { isSystemSheet, isReadOnlySheet };
+module.exports = { isSystemSheet, isReadOnlySheet, isBackupSheet };

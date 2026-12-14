@@ -7,6 +7,8 @@
 //   - dòng dữ liệu mẫu app sẽ ghi
 //
 // Dùng:  npm run check
+//        npm run check -- --sheet "THÁNG 1-2027"
+//        npm run check -- --gid=1120504808
 // =====================================================
 
 require('dotenv').config();
@@ -18,6 +20,13 @@ const {
 
 const cell = v => (v == null ? '' : String(v)).replace(/\u00a0/g, ' ').trim();
 const showRow = r => (r || []).map(cell).join(' | ').replace(/(\s*\|\s*)+$/, '') || '(trống)';
+const arg = name => {
+  const hit = process.argv.find(a => a.startsWith(`--${name}=`));
+  if (hit) return hit.slice(name.length + 3).replace(/^"|"$/g, '');
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')
+    ? process.argv[i + 1].replace(/^"|"$/g, '') : '';
+};
 
 (async () => {
   let meta;
@@ -27,6 +36,17 @@ const showRow = r => (r || []).map(cell).join(' | ').replace(/(\s*\|\s*)+$/, '')
     console.error('\n❌ Không đọc được spreadsheet:', e.message);
     console.error('   → Kiểm tra credentials.json và share Sheet cho service account.\n');
     process.exit(1);
+  }
+
+  const wantSheet = String(arg('sheet')).trim().toLowerCase();
+  const wantGid = Number(arg('gid')) || 0;
+  if (wantSheet || wantGid) {
+    meta = meta.filter(sh => wantGid ? sh.sheetId === wantGid
+      : cell(sh.title).toLowerCase() === wantSheet);
+    if (meta.length === 0) {
+      console.error('\n❌ Không tìm thấy tab cần kiểm tra.\n');
+      process.exit(1);
+    }
   }
 
   for (const sh of meta) {

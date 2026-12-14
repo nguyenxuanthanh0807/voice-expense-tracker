@@ -45,9 +45,10 @@ docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADV
 npm start                  # chạy local (http://localhost:3000)
 npm test                   # unit test (không cần mạng)
 npm run check              # dry-run: đọc Sheet, in bảng + dòng sẽ ghi (KHÔNG ghi)
+npm run check -- --sheet "THÁNG 1-2027"  # chỉ kiểm tra 1 tab
 npm run explain -- --sheet "THÁNG 12"   # giải thích cột ngày/tiền/ghi chú
 npm run month:check -- --sheet "THÁNG 1-2027"   # kiểm tra tab tháng mới (chỉ đọc)
-npm run audit-formulas     # rà công thức, ô lỗi (chỉ đọc)
+npm run audit-formulas -- --sheet "THÁNG 1-2027"  # rà 1 tab (mặc định rà tất cả)
 npm run check:size         # mỗi file <= 350 dòng
 npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
 npm run fix-black-rows     # xem trước dòng bị tô đen

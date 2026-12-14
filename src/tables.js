@@ -4,7 +4,7 @@
 // =====================================================
 
 const { formatVND, buildNoteText, buildRowValues } = require('./row-values');
-const { isSystemSheet, isReadOnlySheet } = require('./sheet-tabs');
+const { isSystemSheet, isReadOnlySheet, isBackupSheet } = require('./sheet-tabs');
 
 // ---------- Nhận diện các BẢNG có trong sheet ----------
 function normalizeCell(v) {
@@ -340,7 +340,7 @@ function amountTypeWarning(table) {
 
 module.exports = {
   normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow, isTotalRowIn,
-  isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet, isReadOnlySheet,
+  isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet, isReadOnlySheet, isBackupSheet,
   formatVND, buildNoteText, buildRowValues, amountTypeWarning,
   parseMoneyCell, parseVNTime, findRecentDuplicate
 };

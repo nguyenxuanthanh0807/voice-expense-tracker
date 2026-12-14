@@ -47,7 +47,7 @@ const {
 } = require('./src/time');
 const {
   normalizeCell, isDateCell, isAmountCell, isHeaderRemnant, isTotalRow,
-  isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet, isReadOnlySheet,
+  isTableHeaderRow, detectTables, buildTable, colLetter, isSystemSheet, isReadOnlySheet, isBackupSheet,
   formatVND, buildNoteText, buildRowValues, findRecentDuplicate, parseVNTime, parseMoneyCell
 } = require('./src/tables');
 const {
@@ -195,6 +195,7 @@ Object.assign(app, {
   NO_FILL_COLOR,
   isSystemSheet,
   isReadOnlySheet,
+  isBackupSheet,
   findRecentDuplicate,
   parseVNTime,
   parseMoneyCell,

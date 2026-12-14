@@ -6,7 +6,7 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, readColumnOptions
 } = require('../sheets-client');
 const {
-  detectTables, isReadOnlySheet, normalizeCell, colLetter, amountTypeWarning
+  detectTables, isReadOnlySheet, isBackupSheet, normalizeCell, colLetter, amountTypeWarning
 } = require('../tables');
 const {
   serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey
@@ -69,10 +69,12 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         !meta.some(m => m.sheetId === requestedSheetId)) {
       meta = await getSpreadsheetMeta(sheets, { fresh: true });
     }
-    sheetList = sortSheetsForPicker(meta.map(m => ({
-      sheetId: m.sheetId, title: m.title, index: m.index,
-      readOnly: isReadOnlySheet(m.title)
-    })));
+    sheetList = sortSheetsForPicker(meta
+      .filter(m => !isBackupSheet(m.title))
+      .map(m => ({
+        sheetId: m.sheetId, title: m.title, index: m.index,
+        readOnly: isReadOnlySheet(m.title)
+      })));
 
     // Không chọn tab cụ thể → mở tab tháng hiện tại (nếu đúng quy ước).
     const autoGid = defaultSheetId(meta);

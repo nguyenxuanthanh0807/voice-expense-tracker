@@ -58,7 +58,7 @@ const GOALS_SHEET = 'MỤC TIÊU';
 
 // Tab CHỈ ĐỌC: tổng hợp / biểu mẫu / cấu hình — app không ghi chi tiêu vào.
 // Thêm tab khác bằng env READONLY_SHEETS (cách nhau dấu phẩy).
-const READONLY_SHEETS = ['TỔNG KẾT', 'Câu trả lời biểu mẫu 1', GOALS_SHEET]
+const READONLY_SHEETS = ['TỔNG KẾT', 'Câu trả lời biểu mẫu 1', GOALS_SHEET, 'Thử']
   .concat(String(process.env.READONLY_SHEETS || '').split(','))
   .map(s => s.trim())
   .filter(Boolean);

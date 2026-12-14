@@ -3,7 +3,7 @@
 // =====================================================
 const { getSheetsClient, getSpreadsheetMeta, readAllValues } = require('../sheets-client');
 const { detectTables } = require('../tables');
-const { isReadOnlySheet } = require('../sheet-tabs');
+const { isReadOnlySheet, isBackupSheet } = require('../sheet-tabs');
 const { resolveSheetId, sortSheetsForPicker, monthKeyOfTitle } = require('../month-tab');
 const { requireLogin } = require('../auth');
 
@@ -11,11 +11,13 @@ module.exports = function register(app) {
   app.get('/api/sheets', requireLogin, async (req, res) => {
     try {
       const meta = await getSpreadsheetMeta(getSheetsClient());
-      const sheets = sortSheetsForPicker(meta.map(s => ({
-        sheetId: s.sheetId, title: s.title, index: s.index,
-        readOnly: isReadOnlySheet(s.title),
-        month: monthKeyOfTitle(s.title)
-      })));
+      const sheets = sortSheetsForPicker(meta
+        .filter(s => !isBackupSheet(s.title))
+        .map(s => ({
+          sheetId: s.sheetId, title: s.title, index: s.index,
+          readOnly: isReadOnlySheet(s.title),
+          month: monthKeyOfTitle(s.title)
+        })));
       res.json({ sheets, defaultSheetId: resolveSheetId(null, meta) });
     } catch (err) {
       res.status(500).json({ error: err.message });

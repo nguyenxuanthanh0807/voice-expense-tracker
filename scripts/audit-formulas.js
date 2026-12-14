@@ -34,10 +34,29 @@ function forwardRefs(formula, row1) {
   return out;
 }
 
+const arg = name => {
+  const hit = process.argv.find(a => a.startsWith(`--${name}=`));
+  if (hit) return hit.slice(name.length + 3).replace(/^"|"$/g, '');
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')
+    ? process.argv[i + 1].replace(/^"|"$/g, '') : '';
+};
+
 (async () => {
   const sheets = getSheetsClient();
   const SID = process.env.SPREADSHEET_ID;
-  const meta = await getSpreadsheetMeta(sheets);
+  let meta = await getSpreadsheetMeta(sheets);
+
+  const wantSheet = String(arg('sheet')).trim().toLowerCase();
+  const wantGid = Number(arg('gid')) || 0;
+  if (wantSheet || wantGid) {
+    meta = meta.filter(sh => wantGid ? sh.sheetId === wantGid
+      : normalizeCell(sh.title) === normalizeCell(wantSheet));
+    if (meta.length === 0) {
+      console.error('\n❌ Không tìm thấy tab cần rà công thức.\n');
+      process.exit(1);
+    }
+  }
 
   let totalFormulas = 0;
   let totalErrors = 0;
