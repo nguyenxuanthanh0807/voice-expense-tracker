@@ -180,6 +180,23 @@ function goalCopyKey(g) {
 }
 
 /**
+ * Chọn mục tiêu nguồn/đích để copy.
+ * - Đích: chỉ mục tiêu của tab hiện tại (prefix gid).
+ * - Nguồn: ưu tiên cùng tab; nếu tab mới (chưa có mục tiêu tháng trước)
+ *   thì lấy mục tiêu tháng trước từ tab khác — phục vụ đổi tháng.
+ */
+function pickGoalsToCopy(all, { month, fromMonth, prefix }) {
+  const list = all || [];
+  const inScope = g => !prefix || String(g.id || '').startsWith(prefix);
+  const target = list.filter(g => inScope(g) && goalOverlapsMonth(g, month));
+  const sameTab = list.filter(g => inScope(g) && goalOverlapsMonth(g, fromMonth));
+  const source = sameTab.length > 0
+    ? sameTab
+    : list.filter(g => goalOverlapsMonth(g, fromMonth));
+  return { source, target };
+}
+
+/**
  * Copy mục tiêu từ tháng `fromMonth` sang `month`.
  * - Giữ loại, số tiền, nhóm, tên.
  * - Dời kỳ theo số tháng chênh lệch, kẹp ngày theo cuối tháng.
@@ -188,11 +205,9 @@ function goalCopyKey(g) {
 async function copyGoalsFromMonth(sheets, { month, fromMonth, email, gid }) {
   const prefix = gid ? `${gid}:` : '';
   const all = await readGoals(sheets, { fresh: true });
-  const inScope = g => !prefix || g.id.startsWith(prefix);
-  const source = all.filter(g => inScope(g) && goalOverlapsMonth(g, fromMonth));
+  const { source, target } = pickGoalsToCopy(all, { month, fromMonth, prefix });
   if (source.length === 0) return { copied: 0, skipped: 0 };
 
-  const target = all.filter(g => inScope(g) && goalOverlapsMonth(g, month));
   const seen = new Set(target.map(goalCopyKey));
   const targetIdx = monthIndex(month);
   let copied = 0;
@@ -280,4 +295,7 @@ async function goalsForMonth(sheets, rows, tables, month, gid) {
   });
 }
 
-module.exports = { ensureGoalsSheet, readGoals, saveGoal, deleteGoal, copyGoalsFromMonth, goalsForMonth };
+module.exports = {
+  ensureGoalsSheet, readGoals, saveGoal, deleteGoal,
+  pickGoalsToCopy, copyGoalsFromMonth, goalsForMonth
+};

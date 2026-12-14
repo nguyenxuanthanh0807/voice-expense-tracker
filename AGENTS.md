@@ -46,6 +46,7 @@ npm start                  # chạy local (http://localhost:3000)
 npm test                   # unit test (không cần mạng)
 npm run check              # dry-run: đọc Sheet, in bảng + dòng sẽ ghi (KHÔNG ghi)
 npm run explain -- --sheet "THÁNG 12"   # giải thích cột ngày/tiền/ghi chú
+npm run month:check -- --sheet "THÁNG 1-2027"   # kiểm tra tab tháng mới (chỉ đọc)
 npm run audit-formulas     # rà công thức, ô lỗi (chỉ đọc)
 npm run check:size         # mỗi file <= 350 dòng
 npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
@@ -75,6 +76,15 @@ Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + comman
 3. Push `staging` → Vercel deploy **Preview** (staging).
 4. Test trên staging; **chỉ deploy production khi được yêu cầu rõ**.
 5. Production: `git push origin staging:master` (fast-forward) → Vercel deploy Production.
+
+## Giải thích khi sửa code (để anh học)
+
+- Trước khi sửa: liệt kê 1–3 dòng — file/hàm sẽ đụng + mục đích.
+- Trong khi sửa: sau mỗi nhóm thay đổi, nói rõ file nào, hàm/dòng nào,
+  trước → sau, vì sao — tiếng Việt dễ hiểu, không dán cả file.
+- Kết thúc: bảng `File | Sửa gì | Lý do` + 1–2 gợi ý chỗ nên đọc thêm.
+- Ưu tiên ví dụ bằng số liệu thật (vd "Tuần 2 = 468.000 đ").
+- Ngắn gọn: mỗi ý 1–2 câu, tránh thuật ngữ khó.
 
 ## Branching
 
@@ -135,6 +145,10 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 ## Key Behaviours (dễ làm hỏng)
 
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
+- Qua tháng mới: production tự mở tab `THÁNG M-YYYY` của tháng hiện tại (giờ VN) khi
+  tab pin `SHEET_GID` cũng là tab tháng; tab staging `Bản sao của …` luôn giữ pin.
+  Ghi lệch tháng trả 409 `monthMismatch` (app hỏi xác nhận). Xem `docs/MONTH-ROLLOVER.md`.
+  Tắt auto bằng `AUTO_MONTH_TAB=0`.
 - Bảng có `Ai chi` + `Tiền chi` cũng là bảng chi (dùng cho tab du lịch).
 - Bảng có cột `Nhóm`: app chọn nhóm khi ghi; đổi nhóm qua `POST /api/set-category` (chỉ 1 ô).
 - Tổng kết du lịch: cảnh báo `N khoản chưa phân nhóm` + bảng `CHƯA PHÂN NHÓM` (QUERY); app tô cam dòng chưa chọn Nhóm.

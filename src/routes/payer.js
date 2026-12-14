@@ -17,6 +17,7 @@ const { withLock } = require('../lock');
 const { appendLog } = require('../log');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
+const { defaultSheetId } = require('../month-tab');
 
 // Đổi "Ai Chi" là thao tác nhẹ nhưng vẫn chặn bấm liên tục
 const PAYER_RATE_LIMIT = 40;               // 40 lần/phút/người
@@ -38,7 +39,7 @@ module.exports = function register(app) {
     async (req, res) => {
       try {
         const body = req.body || {};
-        const gid = Number(body.sheetId) > 0 ? Number(body.sheetId) : SHEET_GID;
+        const requestedGid = Number(body.sheetId) > 0 ? Number(body.sheetId) : null;
         const rowNo = Number(body.row);
         if (!Number.isInteger(rowNo) || rowNo < 2) {
           return res.status(400).json({ error: 'Dòng không hợp lệ.' });
@@ -47,6 +48,7 @@ module.exports = function register(app) {
 
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
+        const gid = requestedGid || defaultSheetId(meta) || SHEET_GID;
         const current = meta.find(m => m.sheetId === gid);
         if (!current) {
           return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });

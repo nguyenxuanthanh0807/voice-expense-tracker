@@ -57,13 +57,19 @@ async function ensureUsersSheet(sheets) {
       requestBody: { values: OWNER_EMAILS.map(e => [e, 'Admin', 'owner', 'hoạt động', 'tự tạo']) }
     });
   }
+  // Danh sách vừa đổi → lần đọc sau thấy owner mới
+  invalidateUsersCache();
   return USERS_SHEET;
 }
 
-let _usersCache = { at: 0, list: null };
+// ok = đã từng đọc thành công (kể cả danh sách rỗng). Dùng để phân biệt
+// "tab không có ai" với "gọi Google bị lỗi tạm thời".
+let _usersCache = { at: 0, list: null, ok: false };
 
-async function getUsers(sheets) {
-  if (_usersCache.list && Date.now() - _usersCache.at < USERS_CACHE_MS) return _usersCache.list;
+async function getUsers(sheets, opts = {}) {
+  if (!opts.fresh && _usersCache.ok && Date.now() - _usersCache.at < USERS_CACHE_MS) {
+    return _usersCache.list;
+  }
 
   let list = [];
   try {
@@ -72,7 +78,7 @@ async function getUsers(sheets) {
     const meta = await getSpreadsheetMeta(sheets);
     const found = meta.find(m => normalizeCell(m.title) === normalizeCell(USERS_SHEET));
     if (!found) {
-      _usersCache = { at: Date.now(), list };
+      _usersCache = { at: Date.now(), list, ok: true };
       return list;
     }
 
@@ -89,13 +95,17 @@ async function getUsers(sheets) {
     })).filter(u => u.email);
   } catch (e) {
     console.warn('Không đọc được tab Người Dùng:', e.message);
+    // Lỗi mạng/quota tạm thời: giữ danh sách tốt gần nhất để không đăng xuất oan.
+    // Chưa từng đọc được lần nào → throw để authContext giữ phiên hiện tại.
+    if (_usersCache.ok) return _usersCache.list;
+    throw e;
   }
-  _usersCache = { at: Date.now(), list };
+  _usersCache = { at: Date.now(), list, ok: true };
   return list;
 }
 
 function invalidateUsersCache() {
-  _usersCache = { at: 0, list: null };
+  _usersCache = { at: 0, list: null, ok: false };
 }
 
 module.exports = {

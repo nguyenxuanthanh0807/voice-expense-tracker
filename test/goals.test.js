@@ -11,6 +11,7 @@ const {
   goalOverlapsMonth, categoryTotal, goalTypeLabel, goalTitle,
   goalProgress, goalProgressList, shiftMonthParts
 } = require('../src/goals');
+const { pickGoalsToCopy } = require('../src/goals-store');
 
 test('monthBounds — đầu/cuối tháng', () => {
   assert.deepStrictEqual(monthBounds('2026-12'), {
@@ -268,4 +269,32 @@ test('goalProgressList — trả đủ danh sách', () => {
 
 test('GOAL_TYPES — đúng 4 loại', () => {
   assert.deepStrictEqual(GOAL_TYPES, ['tiet_kiem', 'chi_tieu', 'thu_nhap', 'nhom']);
+});
+
+test('pickGoalsToCopy — tab mới lấy mục tiêu tháng trước từ tab khác (đổi tháng)', () => {
+  const dec = { d: 1, m: 12, y: 2026 };
+  const decEnd = { d: 31, m: 12, y: 2026 };
+  const jan = { d: 1, m: 1, y: 2027 };
+  const janEnd = { d: 31, m: 1, y: 2027 };
+  const all = [
+    { id: '1194278633:g-1', from: dec, to: decEnd },      // tháng 12, tab production
+    { id: '800:g-2', from: dec, to: decEnd },             // tháng 12, tab khác
+    { id: '900:g-3', from: jan, to: janEnd }              // đã có ở tab mới
+  ];
+
+  const out = pickGoalsToCopy(all, { month: '2027-01', fromMonth: '2026-12', prefix: '900:' });
+  assert.deepStrictEqual(out.target.map(g => g.id), ['900:g-3']);
+  assert.deepStrictEqual(out.source.map(g => g.id).sort(), ['1194278633:g-1', '800:g-2']);
+});
+
+test('pickGoalsToCopy — có mục tiêu cùng tab tháng trước thì chỉ lấy cùng tab', () => {
+  const dec = { d: 1, m: 12, y: 2026 };
+  const decEnd = { d: 31, m: 12, y: 2026 };
+  const all = [
+    { id: '900:g-1', from: dec, to: decEnd },
+    { id: '1194278633:g-2', from: dec, to: decEnd }
+  ];
+  const out = pickGoalsToCopy(all, { month: '2027-01', fromMonth: '2026-12', prefix: '900:' });
+  assert.deepStrictEqual(out.source.map(g => g.id), ['900:g-1']);
+  assert.deepStrictEqual(out.target, []);
 });

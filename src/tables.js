@@ -219,13 +219,31 @@ function buildTable(rows, headerRow, apiTable) {
  */
 function detectTables(rows, apiTables = []) {
   const tables = [];
+  const skipped = [];
   const inApiRange = (i) => apiTables.some(t =>
     t.range && i >= t.range.startRowIndex && i < t.range.endRowIndex);
 
   // 1) Các Table thật (có tên hiển thị trong sheet)
   for (const at of apiTables) {
     if (!at.range) continue;
-    if ((at.range.startColumnIndex || 0) > 9) continue; // bảng nằm ngoài vùng A–J
+    const startCol = at.range.startColumnIndex || 0;
+    const endCol = at.range.endColumnIndex == null ? 0 : at.range.endColumnIndex;
+
+    // App chỉ đọc/ghi vùng A–J (readAllValues đọc A1:J). Bảng lệch cột mà vẫn
+    // nhận diện sẽ bị ghi sai cột (index trong bảng ≠ index trên sheet)
+    // → bỏ qua và báo rõ, KHÔNG đoán bừa.
+    if (startCol !== 0 || endCol > 10) {
+      skipped.push({
+        name: at.name || `Table dòng ${(at.range.startRowIndex || 0) + 1}`,
+        startColumnIndex: startCol,
+        endColumnIndex: endCol,
+        reason: startCol !== 0
+          ? `bắt đầu ở cột ${colLetter(startCol + 1)} (ngoài vùng A–J)`
+          : `kết thúc ở cột ${colLetter(endCol)} (ngoài vùng A–J)`
+      });
+      continue;
+    }
+
     const headerRow = at.range.startRowIndex;
     if (!rows[headerRow]) continue;
     tables.push(buildTable(rows, headerRow, at));
@@ -250,6 +268,9 @@ function detectTables(rows, apiTables = []) {
     t.label = `${label} (${t.dataRows != null ? t.dataRows : t.rows} dòng)`;
   }
 
+  // Gắn kèm danh sách bảng bị bỏ qua để UI / script cảnh báo (array JSON sẽ
+  // bỏ thuộc tính này, nên route cần trả riêng).
+  tables.skipped = skipped;
   return tables;
 }
 

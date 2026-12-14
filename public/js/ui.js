@@ -113,6 +113,10 @@ function formatVND(n) {
 let submitting = false;
 let undoTimer = null;
 
+// Ghi vào Sheet có thể chậm (cold start + Google API). Quá 30s thì bỏ chờ để
+// nút không bị kẹt "Đang ghi..." mãi; người dùng kiểm tra lịch sử trước khi gửi lại.
+const SUBMIT_TIMEOUT_MS = 30 * 1000;
+
 async function submitToSheet() {
   if (submitting) return; // chống ghi trùng khi bấm 2 lần
   if (!parsedData) {
@@ -174,23 +178,40 @@ async function submitToSheet() {
       sheetId: sheetSelect ? sheetSelect.value : ''
     };
 
-    const send = () => fetch('/api/submit-expense', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    const send = async () => {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), SUBMIT_TIMEOUT_MS) : null;
+      try {
+        return await fetch('/api/submit-expense', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
 
     let res = await send();
     if (handleUnauthorized(res)) return;
 
-    // 409 = khoản trùng trong 2 phút → hỏi người dùng có muốn ghi thêm
+    // 409: tab lệch tháng với ngày ghi, hoặc khoản vừa ghi trùng
     if (res.status === 409) {
-      const dup = await res.json().catch(() => ({}));
-      const ok = dup.duplicate && window.confirm(
-        'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền).\n\nVẫn ghi thêm một khoản nữa?'
-      );
-      if (!ok) throw new Error(dup.error || 'Khoản này vừa được ghi.');
-      payload.force = true;
+      const conflict = await res.json().catch(() => ({}));
+      if (conflict.monthMismatch) {
+        const ok = window.confirm(
+          conflict.error + '\n\n' + (conflict.hint || 'Vẫn ghi vào tab này?')
+        );
+        if (!ok) throw new Error('Đã huỷ ghi vì tab và ngày không cùng tháng.');
+        payload.forceMonth = true;
+      } else {
+        const ok = conflict.duplicate && window.confirm(
+          'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền).\n\nVẫn ghi thêm một khoản nữa?'
+        );
+        if (!ok) throw new Error(conflict.error || 'Khoản này vừa được ghi.');
+        payload.force = true;
+      }
       res = await send();
       if (handleUnauthorized(res)) return;
     }
@@ -218,10 +239,13 @@ async function submitToSheet() {
   } catch (err) {
     console.error(err);
     const raw = String((err && err.message) || '');
+    const timedOut = (err && err.name === 'AbortError') || /abort/i.test(raw);
     const network = /load failed|failed to fetch|networkerror|network request failed/i.test(raw);
-    showToast('❌ ' + (network
-      ? 'Mất kết nối mạng. Kiểm tra mạng rồi thử lại; nếu khoản đã ghi, xem lịch sử bên dưới trước.'
-      : raw || 'Gửi thất bại, thử lại nhé.'), 'err');
+    showToast('❌ ' + (timedOut
+      ? 'Máy chủ phản hồi quá lâu. Xem lịch sử bên dưới trước khi bấm gửi lại để tránh ghi trùng.'
+      : network
+        ? 'Mất kết nối mạng. Kiểm tra mạng rồi thử lại; nếu khoản đã ghi, xem lịch sử bên dưới trước.'
+        : raw || 'Gửi thất bại, thử lại nhé.'), 'err');
     btn.textContent = '📤 Ghi vào Google Sheet';
     btn.disabled = false;
   } finally {

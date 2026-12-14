@@ -10,10 +10,13 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | Mở trang bị **500** với cookie lạ | `decodeURIComponent` ném lỗi khi cookie có `%` | `src/auth.js` (`parseCookies` bọc try/catch) |
 | **Nút đăng nhập Google không hiện** | CSP chặn `accounts.google.com` / `gstatic` | `src/security.js` — kiểm tra CSP, tạm đổi sang Report-Only |
 | **Không nhận ra bảng nào** | Tên cột không khớp từ khoá, hoặc bảng nằm ngoài A–J | `npm run explain -- --sheet "..."` → xem `src/tables.js` |
+| **Dashboard báo "Bỏ qua N bảng ngoài vùng cột A–J"** | Table bắt đầu ở cột B trở đi hoặc kết thúc sau cột J; app chỉ đọc/ghi A–J nên không nhận để tránh ghi sai cột | Dời bảng về trong A–J, hoặc chấp nhận bỏ qua; `npm run check` in danh sách bảng bị bỏ qua |
 | **Ghi vào tab hệ thống bị chặn** (400) | Chọn nhầm tab `Người Dùng`/`NHẬT KÝ` | Chọn tab tháng; `isSystemSheet` trong `src/sheet-tabs.js` |
 | **Ghi vào `TỔNG KẾT` / tab biểu mẫu bị chặn** (400) | Tab chỉ đọc, tránh chèn dòng làm hỏng công thức | Chọn tab tháng; thêm/bớt tab qua env `READONLY_SHEETS` (`src/sheet-tabs.js`) |
 | **Mọi người (trừ owner) bị 401 dù đã đăng nhập** | Tab `Người Dùng` bị đổi tên/thiếu — app chỉ đọc, **không tự tạo tab** (fail-closed) | Tạo lại tab đúng tên `Người Dùng` (Email, Tên, Vai trò, Trạng thái, Ghi chú) |
 | **409 "Khoản này vừa được ghi"** | Chống ghi trùng: cùng nội dung + số tiền trong 2 phút | Bấm xác nhận trên app để ghi tiếp (gửi `force: true`), hoặc đổi nội dung/chờ 2 phút (`findRecentDuplicate`) |
+| **409 "Tab ... là Tháng 12/2026, nhưng khoản đang ghi là Tháng 1/2027"** | Tab đang mở lệch tháng với ngày ghi (thường do chưa tạo/chọn tab tháng mới) | Chọn đúng tab tháng ở ô Sheet; hoặc xác nhận trên app để ghi bù vào tab cũ (`forceMonth`). Xem `docs/MONTH-ROLLOVER.md` |
+| **Dashboard báo "Đang mở ... nhưng hôm nay là Tháng ..." / "Chưa có tab Tháng ..."** | App tự chọn tab tháng theo lịch VN; tab tháng mới chưa tạo hoặc đang pin tab cũ | Copy tab tháng trước → đổi tên `THÁNG M-YYYY`, chạy `npm run month:check -- --sheet "THÁNG M-YYYY"`, rồi chọn tab mới. Hoặc tắt auto bằng `AUTO_MONTH_TAB=0` |
 | **Ghi âm báo 413 / dữ liệu quá lớn** | Audio vượt 1MB (`express.raw` trong `src/routes/stt.js`) | Nói ngắn hơn (~30 giây) rồi thử lại |
 | **429 "Bạn ghi quá nhanh"** | Giới hạn 20 lần ghi/phút/người (in-memory) | Chờ ~1 phút; giới hạn reset khi instance khởi động lại |
 | **Vừa ghi xong nhưng danh sách chưa cập nhật** | Cache values 10 giây (`src/sheets-client.js`) | Ghi/hoàn tác tự xoá cache; chờ ~10s hoặc tải lại trang |
@@ -40,6 +43,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 ```bash
 npm run check                              # bảng nhận diện + dòng sẽ ghi
 npm run explain -- --sheet "THÁNG 12"      # giải thích cột được chọn
+npm run month:check -- --sheet "THÁNG 1-2027"  # kiểm tra tab tháng mới (chỉ đọc)
 npm run audit-formulas                     # rà công thức, ô lỗi, tham chiếu lạ
 npm run fix-black-rows                     # xem trước dòng bị tô đen
 npm run sheet-headers                      # xem trước tiêu đề bảng / dòng tên bảng

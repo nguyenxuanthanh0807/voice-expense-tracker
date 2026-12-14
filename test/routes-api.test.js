@@ -202,6 +202,25 @@ test('GET /api/tables — chưa đăng nhập thì 401', async () => {
   assert.match(r.json.error, /Chưa đăng nhập/);
 });
 
+test('POST /api/submit-expense — tab lệch tháng bị chặn, forceMonth mới ghi', async () => {
+  const wb = fixtures.workbook();
+  wb[0].title = 'THÁNG 12-2026';
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  const blocked = await api('POST', '/api/submit-expense',
+    submit({ date: '1/1/2027 10:00' }));
+  assert.strictEqual(blocked.status, 409);
+  assert.strictEqual(blocked.json.monthMismatch, true);
+  assert.match(blocked.json.error, /Tháng 12\/2026/);
+  assert.match(blocked.json.error, /Tháng 1\/2027/);
+
+  const forced = await api('POST', '/api/submit-expense',
+    submit({ date: '1/1/2027 10:00', forceMonth: true }));
+  assert.strictEqual(forced.status, 200);
+  assert.strictEqual(forced.json.success, true);
+});
+
 test('POST /api/submit-expense — Origin lạ bị chặn (CSRF)', async () => {
   const r = await api('POST', '/api/submit-expense', submit(), { origin: 'https://evil.example' });
   assert.strictEqual(r.status, 403);

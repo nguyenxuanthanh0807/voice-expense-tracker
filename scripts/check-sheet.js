@@ -41,6 +41,10 @@ const showRow = r => (r || []).map(cell).join(' | ').replace(/(\s*\|\s*)+$/, '')
     console.log(`\n================ ${sh.title} (gid ${sh.sheetId}) ================`);
     console.log(`Table trong Sheet: ${(sh.tables || []).length} | Nhận diện: ${tables.length}`);
 
+    for (const s of (tables.skipped || [])) {
+      console.log(`  ⚠️  Bỏ qua "${s.name}": ${s.reason}`);
+    }
+
     if (tables.length === 0) {
       console.log('  (không có bảng nào)');
       continue;

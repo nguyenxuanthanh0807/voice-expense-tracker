@@ -390,6 +390,43 @@ test('colLetter — A, Z, AA', () => {
   assert.strictEqual(colLetter(27), 'AA');
 });
 
+test('detectTables — bỏ qua Table bắt đầu ngoài cột A (tránh ghi sai cột)', () => {
+  const rows = [
+    ['', '', 'NGÀY', 'Chi phí (em trả)', 'Tiền chi', 'Ghi chú'],
+    ['', '', '1/12/2026', '10.000 đ', '10000', 'x']
+  ];
+  const apiTable = {
+    name: 'BẢNG LỆCH CỘT',
+    range: { startRowIndex: 0, endRowIndex: 2, startColumnIndex: 2, endColumnIndex: 6 }
+  };
+
+  const tables = detectTables(rows, [apiTable]);
+  assert.strictEqual(tables.length, 0, 'không nhận bảng lệch cột');
+  assert.strictEqual(tables.skipped.length, 1);
+  assert.match(tables.skipped[0].reason, /bắt đầu ở cột C/);
+});
+
+test('detectTables — bỏ qua Table vượt quá cột J (app chỉ đọc A–J)', () => {
+  const rows = [
+    ['NGÀY', 'Chi phí (em trả)', 'Tiền chi', 'Ghi chú'],
+    ['1/12/2026', '10.000 đ', '10000', 'x']
+  ];
+  const apiTable = {
+    name: 'BẢNG QUÁ RỘNG',
+    range: { startRowIndex: 0, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: 12 }
+  };
+
+  const tables = detectTables(rows, [apiTable]);
+  assert.strictEqual(tables.length, 0);
+  assert.strictEqual(tables.skipped.length, 1);
+  assert.match(tables.skipped[0].reason, /kết thúc ở cột L/);
+});
+
+test('detectTables — bảng nằm trọn A–J thì không có cảnh báo bỏ qua', () => {
+  const tables = detectTables(expenseRows);
+  assert.deepStrictEqual(tables.skipped, []);
+});
+
 test('isDateCell / isHeaderRemnant / isTotalRow', () => {
   assert.ok(isDateCell('28/11/2026'));
   assert.ok(isDateCell('24/11'));

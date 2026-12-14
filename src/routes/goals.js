@@ -7,9 +7,10 @@
 
 const { SHEET_GID } = require('../config');
 const { requireLogin, canEditGoals } = require('../auth');
-const { getSheetsClient } = require('../sheets-client');
+const { getSheetsClient, getSpreadsheetMeta } = require('../sheets-client');
 const { validateGoalInput } = require('../goals');
 const { saveGoal, deleteGoal, copyGoalsFromMonth } = require('../goals-store');
+const { defaultSheetId } = require('../month-tab');
 const { isValidMonth, shiftMonth } = require('../stats');
 const { appendLog } = require('../log');
 const { withLock } = require('../lock');
@@ -38,6 +39,9 @@ module.exports = function register(app) {
         const action = String(body.action || 'save').trim();
         const sheets = getSheetsClient();
         const email = (req.user && req.user.email) || '';
+        const meta = await getSpreadsheetMeta(sheets);
+        const requestedGid = Number(body.sheetId) > 0 ? Number(body.sheetId) : null;
+        const gid = requestedGid || defaultSheetId(meta) || SHEET_GID;
 
         if (action === 'delete') {
           const id = String(body.id || '').trim();
@@ -57,7 +61,6 @@ module.exports = function register(app) {
             return res.status(400).json({ error: 'Tháng không hợp lệ (cần dạng YYYY-MM).' });
           }
 
-          const gid = Number(body.sheetId) > 0 ? Number(body.sheetId) : SHEET_GID;
           const result = await withLock('goals', () => copyGoalsFromMonth(sheets, {
             month, fromMonth, email, gid
           }));
@@ -79,7 +82,6 @@ module.exports = function register(app) {
         const checked = validateGoalInput(body);
         if (!checked.ok) return res.status(400).json({ error: checked.error });
 
-        const gid = Number(body.sheetId) > 0 ? Number(body.sheetId) : SHEET_GID;
         const id = await withLock('goals', () => saveGoal(sheets, {
           ...checked.value,
           id: String(body.id || '').trim()

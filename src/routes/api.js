@@ -1,9 +1,9 @@
 // =====================================================
-// ROUTES / API — danh sách tab/bảng, ghi, hoàn tác, lịch sử
+// ROUTES / API — ghi, hoàn tác, lịch sử, thống kê
 // =====================================================
-const { SHEET_GID, SPREADSHEET_ID, NO_FILL_COLOR } = require('../config');
+const { SPREADSHEET_ID, NO_FILL_COLOR } = require('../config');
 const {
-  getSheetsClient, getSpreadsheetMeta, readAllValues, listSheets, invalidateValuesCache
+  getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache
 } = require('../sheets-client');
 const {
   detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate, colLetter, amountTypeWarning
@@ -23,6 +23,7 @@ const { isAiEnabled } = require('../ai-advice');
 const { goalsForMonth } = require('../goals-store');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin, canEditGoals } = require('../auth');
+const { resolveSheetId, monthMismatchResponse } = require('../month-tab');
 
 // Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
 const SUBMIT_RATE_LIMIT = 20;
@@ -33,36 +34,6 @@ const submitLimiter = createLimiter({
 });
 
 module.exports = function register(app) {
-app.get('/api/sheets', requireLogin, async (req, res) => {
-  try {
-    const sheets = getSheetsClient();
-    const list = (await listSheets(sheets)).map(s => ({
-      ...s, readOnly: isReadOnlySheet(s.title)
-    }));
-    res.json({ sheets: list, defaultSheetId: SHEET_GID });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/tables', requireLogin, async (req, res) => {
-  try {
-    const gid = Number(req.query.sheetId) || SHEET_GID;
-    const sheets = getSheetsClient();
-    const meta = await getSpreadsheetMeta(sheets);
-    const current = meta.find(m => m.sheetId === gid);
-    if (!current) {
-      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
-    }
-    const rows = await readAllValues(sheets, current.title);
-    const readOnly = isReadOnlySheet(current.title);
-    const tables = readOnly ? [] : detectTables(rows, current.tables || []);
-    res.json({ sheetTitle: current.title, readOnly, tables });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
 app.post('/api/submit-expense', requireLogin,
   rateLimit(submitLimiter,
     req => (req.user && req.user.email) || 'unknown',
@@ -78,10 +49,10 @@ app.post('/api/submit-expense', requireLogin,
       return res.status(400).json({ error: 'Thiếu dữ liệu cần điền!' });
     }
 
-    const gid = Number(sheetId) > 0 ? Number(sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
     timings.meta = Date.now() - t0;
+    const gid = resolveSheetId(sheetId, meta);
     const current = meta.find(m => m.sheetId === gid);
     if (!current) {
       return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
@@ -91,6 +62,14 @@ app.post('/api/submit-expense', requireLogin,
     if (isReadOnlySheet(current.title)) {
       return res.status(400).json({ error: 'Tab này chỉ đọc, không ghi chi tiêu vào được.' });
     }
+
+    // Chống ghi nhầm tháng: tab "THÁNG 12-2026" mà ngày ghi là 1/1/2027.
+    // Người dùng có thể xác nhận để ghi (forceMonth) — vd ghi bù khoản tháng cũ.
+    if (req.body.forceMonth !== true) {
+      const mismatch = monthMismatchResponse(current.title, date ? String(date) : getTodayVN());
+      if (mismatch) return res.status(409).json(mismatch);
+    }
+
     const rows = await readAllValues(sheets, current.title);
     timings.read = Date.now() - t0 - timings.meta;
     const tables = detectTables(rows, current.tables || []);
@@ -252,9 +231,9 @@ app.post('/api/undo', requireLogin, async (req, res) => {
 
 app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
   try {
-    const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
+    const gid = resolveSheetId(req.query.sheetId, meta);
     const current = meta.find(m => m.sheetId === gid);
     if (!current) {
       return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
@@ -275,9 +254,9 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
 // Thống kê tháng — CHỈ ĐỌC: không ghi/xoá/đổi gì trên Sheet
 app.get('/api/stats', requireLogin, async (req, res) => {
   try {
-    const gid = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : SHEET_GID;
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
+    const gid = resolveSheetId(req.query.sheetId, meta);
     const current = meta.find(m => m.sheetId === gid);
     if (!current) {
       return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });

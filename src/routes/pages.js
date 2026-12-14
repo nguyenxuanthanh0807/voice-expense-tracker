@@ -19,6 +19,7 @@ const {
 const { buildTableOptions, weekOf } = require('../table-options');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID, canManageSheets } = require('../auth');
 const { TEMPLATES, TRAVEL_CATEGORIES } = require('../sheet-templates');
+const { defaultSheetId, monthRolloverWarning } = require('../month-tab');
 
 /** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
 function formatTotal(n) {
@@ -41,6 +42,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let recent = [];
   let sheetTitle = '—';
   let warning = null;
+  let skippedWarning = null;
+  let monthWarning = null;
   let sheetList = [];
   let tables = [];
   let currentSheetId = Number(req.query.sheetId) || SHEET_GID;
@@ -58,10 +61,12 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let currentTableLabel = '';
 
   try {
+    const requestedSheetId = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : null;
     const sheets = getSheetsClient();
     let meta = await getSpreadsheetMeta(sheets);
     // Tab vừa tạo có thể chưa có trong cache 10 giây → đọc lại 1 lần.
-    if (meta.length > 0 && !meta.some(m => m.sheetId === currentSheetId)) {
+    if (requestedSheetId && meta.length > 0 &&
+        !meta.some(m => m.sheetId === requestedSheetId)) {
       meta = await getSpreadsheetMeta(sheets, { fresh: true });
     }
     sheetList = meta.map(m => ({
@@ -69,8 +74,16 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       readOnly: isReadOnlySheet(m.title)
     }));
 
-    if (meta.length > 0 && !meta.some(m => m.sheetId === currentSheetId)) {
-      currentSheetId = meta.some(m => m.sheetId === SHEET_GID) ? SHEET_GID : meta[0].sheetId;
+    // Không chọn tab cụ thể → mở tab tháng hiện tại (nếu đúng quy ước).
+    const autoGid = defaultSheetId(meta);
+    if (requestedSheetId && meta.some(m => m.sheetId === requestedSheetId)) {
+      currentSheetId = requestedSheetId;
+    } else if (autoGid != null && meta.some(m => m.sheetId === autoGid)) {
+      currentSheetId = autoGid;
+    } else if (meta.some(m => m.sheetId === SHEET_GID)) {
+      currentSheetId = SHEET_GID;
+    } else if (meta.length > 0) {
+      currentSheetId = meta[0].sheetId;
     }
 
     const current = meta.find(m => m.sheetId === currentSheetId) || meta[0];
@@ -79,11 +92,17 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     const rows = await readAllValues(sheets, sheetTitle);
     const readOnly = isReadOnlySheet(sheetTitle);
     tables = readOnly ? [] : detectTables(rows, current.tables || []);
+    monthWarning = readOnly ? null : monthRolloverWarning(meta, currentSheetId, getTodayVN());
+
+    if (!readOnly && tables.skipped && tables.skipped.length > 0) {
+      skippedWarning = `Bỏ qua ${tables.skipped.length} bảng ngoài vùng cột A–J: ` +
+        tables.skipped.map(t => `${t.name} (${t.reason})`).join('; ') + '.';
+    }
 
     if (readOnly) {
       warning = `Tab "${sheetTitle}" chỉ đọc — chọn tab tháng để ghi chi tiêu.`;
     } else if (tables.length === 0) {
-      warning = `Không nhận ra bảng nào trong sheet "${sheetTitle}".`;
+      warning = skippedWarning || `Không nhận ra bảng nào trong sheet "${sheetTitle}".`;
     } else {
       let table = tables.find(t => t.key === String(currentTableKey));
       if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
@@ -93,7 +112,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       headerRowValues = rows[table.headerRow] || [];
 
       // Cảnh báo nếu cột tiền của Table đang là TEXT (không cộng được)
-      warning = amountTypeWarning(table);
+      warning = [amountTypeWarning(table), skippedWarning].filter(Boolean).join(' ') || null;
 
       // Cột hiển thị: chỉ cột có tiêu đề thật, ẩn cột "Đã phê duyệt" (để trống chờ duyệt)
       const cols = [];
@@ -225,7 +244,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     sheetTemplates: TEMPLATES,
     todayVN: getTodayVN(),
     yesterdayVN: getYesterdayVN(),
-    warning
+    warning,
+    monthWarning
   });
 });
 

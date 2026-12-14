@@ -1,5 +1,8 @@
 # 🔗 Đổi Google Sheet (đổi file / đổi tab)
 
+> Qua tháng mới không cần đổi `SHEET_GID` mỗi lần: app tự mở tab
+> `THÁNG M-YYYY` của tháng hiện tại. Xem `docs/MONTH-ROLLOVER.md`.
+
 Khi chuyển sang một Google Sheet khác (hoặc đổi tab mặc định), cần sửa **2 nơi**:
 biến môi trường trên **Vercel** (app thật) và file **`.env`** (khi chạy ở máy).
 

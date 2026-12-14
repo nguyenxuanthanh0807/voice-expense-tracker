@@ -3,7 +3,7 @@
 //
 // An toàn:
 //  - Chỉ chạy trên tab TEST (mặc định gid 470002712), KHÔNG BAO GIỜ chạy trên
-//    tab production (SHEET_GID trong .env).
+//    tab production (gid 1194278633 — cố định, không phụ thuộc SHEET_GID).
 //  - Phải có --yes mới chạy (vì script ghi dữ liệu test rồi hoàn tác).
 //  - Luôn dọn dữ liệu test còn sót, kể cả khi test lỗi giữa chừng.
 //  - Dọn bằng cách XOÁ GIÁ TRỊ (không xoá dòng) để không làm hỏng công thức.
@@ -16,6 +16,8 @@ const app = require('../server');
 
 const TEST_MARKER = 'E2E TEST';
 const DEFAULT_TEST_GID = 470002712;      // tab "Bản sao của THÁNG 12"
+// gid tab dữ liệu thật — chặn tuyệt đối, dù .env local trỏ staging hay production
+const PROD_GID = Number(process.env.PROD_SHEET_GID || 1194278633);
 const LOG_GID = 1126465873;
 
 const results = [];
@@ -44,9 +46,8 @@ function requireYes() {
 function targetGid() {
   const arg = process.argv.find(a => a.startsWith('--gid='));
   const gid = Number(arg ? arg.split('=')[1] : (process.env.E2E_GID || DEFAULT_TEST_GID));
-  const prod = Number(process.env.SHEET_GID || 0);
   if (!gid) throw new Error('Không xác định được gid tab test.');
-  if (prod && gid === prod) {
+  if (gid === PROD_GID) {
     throw new Error(`gid ${gid} là tab PRODUCTION — E2E không được ghi vào đây. Dùng tab test.`);
   }
   return gid;
