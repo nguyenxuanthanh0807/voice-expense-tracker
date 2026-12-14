@@ -151,6 +151,10 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   Tắt auto bằng `AUTO_MONTH_TAB=0`.
 - Bảng có `Ai chi` + `Tiền chi` cũng là bảng chi (dùng cho tab du lịch).
 - Bảng có cột `Nhóm`: app chọn nhóm khi ghi; đổi nhóm qua `POST /api/set-category` (chỉ 1 ô).
+- Chọn bảng khi ghi: chỉ tự đổi bảng khi câu nói có từ khoá thu nhập (`typeSource: 'keyword'`)
+  hoặc người dùng bấm `💰 Thu nhập` / `💸 Chi phí`. Câu không rõ loại → ghi vào **bảng đang chọn**
+  (trước đây tự nhảy sang `TỔNG CHI TUẦN 01`). Client gửi `type` theo `data-kind` của bảng đang chọn;
+  form luôn hiện "Sẽ ghi vào: …" (`public/js/ui.js`: `autoSelectTable`, `forcedType`, `updateTargetPreview`).
 - Tổng kết du lịch: cảnh báo `N khoản chưa phân nhóm` + bảng `CHƯA PHÂN NHÓM` (QUERY); app tô cam dòng chưa chọn Nhóm.
 - Tab bắt đầu bằng `TỔNG KẾT` là **chỉ đọc** (app không ghi vào).
 - Tab du lịch: `DU LỊCH <tên>` + `TỔNG KẾT <tên>`; tạo bằng `npm run create:trip`.

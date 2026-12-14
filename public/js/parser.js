@@ -458,6 +458,9 @@ const Parser = (function () {
       category: extractCategory(text),
       note: text, // giữ nguyên câu nói làm ghi chú
       type: isIncome ? 'income' : 'expense',
+      // 'keyword': người dùng nói rõ thu nhập — được phép đổi bảng đang chọn.
+      // 'default': app đoán là chi phí — KHÔNG được tự đổi bảng người dùng đang mở.
+      typeSource: isIncome ? 'keyword' : 'default',
       tab: isIncome ? 'income_tracking' : 'expense_detail'
     };
   }

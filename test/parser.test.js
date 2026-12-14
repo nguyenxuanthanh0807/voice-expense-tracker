@@ -144,6 +144,16 @@ test('parse — thu nhập', () => {
   const r = Parser.parse('thu nhập hôm nay sáu trăm năm mươi nghìn');
   assert.strictEqual(r.amount, 650000);
   assert.strictEqual(r.type, 'income');
+  assert.strictEqual(r.typeSource, 'keyword');
+});
+
+test('parse — câu không có từ khoá thu nhập thì chỉ là mặc định (không đổi bảng)', () => {
+  for (const t of ['AHA 830k', 'Aha 830 ca']) {
+    const r = Parser.parse(t);
+    assert.strictEqual(r.amount, 830000);
+    assert.strictEqual(r.type, 'expense');
+    assert.strictEqual(r.typeSource, 'default');
+  }
 });
 
 test('parse — ngày hôm qua', () => {

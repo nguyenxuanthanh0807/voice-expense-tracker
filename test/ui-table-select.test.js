@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { autoSelectTable } = require('../public/js/ui.js');
+const { autoSelectTable, selectedTableKind } = require('../public/js/ui.js');
 
 function makeSelect(items, initialValue) {
   const options = items.map(it => ({
@@ -110,4 +110,39 @@ test('autoSelectTable — fallback theo tên bảng khi thiếu data-kind', () =
     autoSelectTable('income');
     assert.strictEqual(tableSelect.value, 't3');
   });
+});
+
+test('autoSelectTable — câu không nói rõ thu nhập thì GIỮ bảng thu nhập đang mở', () => {
+  // Ca thật: "AHA 830k" không có từ khoá thu nhập → type=expense mặc định,
+  // nhưng người dùng đang mở bảng thu nhập nên phải ghi vào bảng đó.
+  const tableSelect = makeSelect(SAMPLE_OPTIONS, 'inc');
+  const win = { PAGE_TABLE_KEY: 'inc', CURRENT_TABLE_KEY: 'inc' };
+
+  withDom({ tableSelect }, win, () => {
+    autoSelectTable('expense', false);
+  });
+
+  assert.strictEqual(tableSelect.value, 'inc');
+});
+
+test('autoSelectTable — bấm nút Thu nhập (explicit) thì đổi sang bảng thu nhập', () => {
+  const tableSelect = makeSelect(SAMPLE_OPTIONS, 'w1');
+  const win = { PAGE_TABLE_KEY: 'w1', CURRENT_TABLE_KEY: 'w1' };
+
+  withDom({ tableSelect }, win, () => {
+    autoSelectTable('income', true);
+  });
+
+  assert.strictEqual(tableSelect.value, 'inc');
+});
+
+test('selectedTableKind — đọc đúng kind của option đang chọn', () => {
+  const sel = makeSelect(SAMPLE_OPTIONS, 'inc');
+  assert.strictEqual(selectedTableKind(sel), 'income');
+  sel.value = 'w2';
+  assert.strictEqual(selectedTableKind(sel), 'expense');
+
+  const bare = makeSelect([{ value: 'x', label: 'Không rõ loại' }], 'x');
+  assert.strictEqual(selectedTableKind(bare), '');
+  assert.strictEqual(selectedTableKind(null), '');
 });
