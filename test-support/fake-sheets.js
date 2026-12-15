@@ -17,6 +17,10 @@
 const Module = require('module');
 
 let state = { sheets: [], batchLog: [], valueWrites: [], appends: [] };
+// Số lần app xoá cache metadata (writer gọi sau khi chèn dòng) — dùng cho test.
+let metaInvalidations = 0;
+// Lỗi giả để test nhánh 500/503 (xem test/routes-api.test.js)
+let forcedError = null;
 
 // ---------- A1 notation ----------
 function colToIndex(letters) {
@@ -383,9 +387,10 @@ const fakeSheetsClient = {
   loadServiceAccount: () => null,
   getServiceAccountEmail: () => null,
   getSheetsClient: () => fakeClient,
-  invalidateMetaCache() {},
+  invalidateMetaCache() { metaInvalidations++; },
   invalidateValuesCache() {},
   async getSpreadsheetMeta() {
+    if (forcedError) throw forcedError;
     return state.sheets.map(s => ({
       sheetId: s.sheetId,
       title: s.title,
@@ -421,6 +426,8 @@ function install() {
 
 // ---------- API cho test ----------
 function load(sheets) {
+  metaInvalidations = 0;
+  forcedError = null;
   state = {
     sheets: (sheets || []).map((s, i) => ({
       sheetId: s.sheetId,
@@ -444,6 +451,8 @@ module.exports = {
   install,
   load,
   getState: () => state,
+  metaInvalidationCount: () => metaInvalidations,
+  forceError: err => { forcedError = err; },
   sheet: title => sheetByTitle(title),
   cell: (title, r, c) => cellValue(requireSheet(title), r + 1, c + 1),
   setCell: (title, r, c, v) => setCell(requireSheet(title), r + 1, c + 1, v),

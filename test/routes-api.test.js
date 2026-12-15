@@ -134,6 +134,7 @@ beforeEach(() => {
   fake.load(fixtures.workbook());
   app.invalidateUsersCache();
   app.resetSubmitRateLimit();
+  if (app.resetHealthCache) app.resetHealthCache();
   if (app.resetGoalRateLimit) app.resetGoalRateLimit();
   if (app.resetSheetRateLimit) app.resetSheetRateLimit();
   if (app.resetCategoryRateLimit) app.resetCategoryRateLimit();
@@ -149,6 +150,52 @@ test('GET /api/sheets — danh sách tab + gid mặc định + header bảo mậ
   assert.ok(r.json.sheets.some(s => s.title === fixtures.USERS_TITLE));
   assert.ok(r.headers.get('content-security-policy'));
   assert.strictEqual(r.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('GET /api/health — 200 khi đọc được Sheet, không lộ dữ liệu nội bộ', async () => {
+  const r = await api('GET', '/api/health', null, { cookie: false });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.ok, true);
+  assert.match(r.json.version, /^v\d+\.\d+\.\d+/);
+  assert.strictEqual(r.json.sheet.reachable, true);
+  assert.ok(r.json.sheet.tabs > 0);
+  assert.ok(r.json.features && typeof r.json.features.stt === 'boolean');
+
+  const raw = JSON.stringify(r.json);
+  assert.ok(!raw.includes('client_email'), 'không được lộ email service account');
+  assert.ok(!raw.includes('fake-spreadsheet'), 'không được lộ spreadsheet id');
+});
+
+test('GET /api/health — 503 khi không đọc được Sheet', async () => {
+  fake.forceError(new Error('Google API tạm lỗi'));
+  const r = await api('GET', '/api/health', null, { cookie: false });
+  assert.strictEqual(r.status, 503);
+  assert.strictEqual(r.json.ok, false);
+  assert.strictEqual(r.json.sheet.reachable, false);
+});
+
+test('GET /api/stats — lỗi 500 ở production không lộ chi tiết, có requestId', async () => {
+  const old = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  fake.forceError(new Error('Google API: range A1:J chi tiết nội bộ'));
+  try {
+    const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}`);
+    assert.strictEqual(r.status, 500);
+    assert.ok(r.json.requestId, 'phải trả requestId để tra log');
+    assert.strictEqual(r.json.requestId, r.headers.get('x-request-id'));
+    assert.strictEqual(r.json.detail, undefined);
+    assert.ok(!JSON.stringify(r.json).includes('chi tiết nội bộ'));
+  } finally {
+    process.env.NODE_ENV = old;
+  }
+});
+
+test('GET /api/stats — lỗi 500 ở môi trường dev vẫn kèm detail để gỡ lỗi', async () => {
+  fake.forceError(new Error('Google API: range A1:J chi tiết nội bộ'));
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(r.status, 500);
+  assert.ok(r.json.requestId);
+  assert.match(String(r.json.detail), /chi tiết nội bộ/);
 });
 
 test('GET /api/sheets + /api/stats — tab tháng trả month, stats lấy đúng tháng', async () => {

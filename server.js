@@ -19,6 +19,7 @@ const {
   OWNER_EMAILS, APP_VERSION
 } = require('./src/config');
 const { securityHeaders, isSameOrigin, isHttps } = require('./src/security');
+const { apiErrorBody } = require('./src/http-error');
 const {
   getSheetsClient, getServiceAccountEmail, invalidateMetaCache,
   getSpreadsheetMeta, listSheets, resolveSheetTitle, readAllValues
@@ -109,6 +110,7 @@ app.use((req, res, next) => {
 
 // ---------- Routes ----------
 require('./src/routes/pages')(app);
+require('./src/routes/health')(app);
 require('./src/routes/auth')(app);
 require('./src/routes/stt')(app);
 require('./src/routes/advice')(app);
@@ -129,7 +131,7 @@ app.use((err, req, res, next) => {
   if (err && (err.type === 'entity.too.large' || err.status === 413)) {
     console.warn(`Payload quá lớn [${req.id || '-'}]:`, req.method, req.originalUrl);
     const msg = 'Dữ liệu gửi lên quá lớn (tối đa 1MB). Thử ngắn hơn rồi gửi lại.';
-    if (isApi) return res.status(413).json({ error: msg });
+    if (isApi) return res.status(413).json({ error: msg, requestId: req.id || null });
     return res.status(413).type('text/plain; charset=utf-8').send(msg);
   }
 
@@ -137,7 +139,7 @@ app.use((err, req, res, next) => {
   const detail = process.env.NODE_ENV === 'production'
     ? 'Lỗi máy chủ, thử lại sau.'
     : (err && err.message) || 'Lỗi máy chủ.';
-  if (isApi) return res.status(500).json({ error: detail });
+  if (isApi) return res.status(500).json(apiErrorBody(req, 'Lỗi máy chủ, thử lại sau.', err));
   res.status(500).type('text/plain; charset=utf-8').send('Có lỗi xảy ra: ' + detail);
 });
 

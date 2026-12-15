@@ -8,6 +8,7 @@
 const { SPREADSHEET_ID } = require('./config');
 const { colLetter, normalizeCell, isTotalRowIn } = require('./tables');
 const { pickDateFormat } = require('./time');
+const { invalidateMetaCache } = require('./sheets-client');
 const {
   clearPreviousHighlight, ensureDateTimeColumn, isProtectedCell
 } = require('./format');
@@ -216,6 +217,8 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
         }]
       }
     });
+    // Chèn dòng làm range Table giãn ra → xoá cache để lần ghi sau thấy range mới.
+    invalidateMetaCache();
   }
   t.insertDimension = Date.now() - tInsert;
 

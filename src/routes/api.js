@@ -27,6 +27,7 @@ const {
   resolveSheetId, monthMismatchResponse, parseMonthTab, monthKeyOfTitle, entryDateParts
 } = require('../month-tab');
 const { findVisibleSheet } = require('../sheet-meta');
+const { apiErrorBody } = require('../http-error');
 
 // Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
 const SUBMIT_RATE_LIMIT = 20;
@@ -164,9 +165,9 @@ app.post('/api/submit-expense', requireLogin,
       ...(weekAdjusted ? { weekAdjusted } : {}),
       ...(process.env.WRITE_TIMING === '1' ? { timings } : {}) });
   } catch (err) {
-    console.error('Submit error:', err);
+    console.error('[api]', req.id || '-', 'submit', err && err.message);
     await appendLog({ user: req.user, action: 'lỗi', detail: err.message });
-    res.status(500).json({ error: 'Lỗi khi ghi vào Google Sheet!', detail: err.message });
+    res.status(500).json(apiErrorBody(req, 'Lỗi khi ghi vào Google Sheet!', err));
   }
 });
 
@@ -243,8 +244,8 @@ app.post('/api/undo', requireLogin, async (req, res) => {
     });
     return res.json({ success: true, clearedRow: payload.row });
   } catch (err) {
-    console.error('Undo error:', err);
-    res.status(500).json({ error: 'Không xoá được dòng.', detail: err.message });
+    console.error('[api]', req.id || '-', 'undo', err && err.message);
+    res.status(500).json(apiErrorBody(req, 'Không xoá được dòng.', err));
   }
 });
 
@@ -266,7 +267,8 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
     for (let i = table.lastDataRow; i > table.headerRow; i--) data.push(rows[i] || []);
     res.json({ sheetTitle: current.title, table, rows: data });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[api]', req.id || '-', 'history', err && err.message);
+    res.status(500).json(apiErrorBody(req, 'Không đọc được lịch sử.', err));
   }
 });
 
@@ -330,7 +332,8 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       aiEnabled: isAiEnabled()
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[api]', req.id || '-', 'stats', err && err.message);
+    res.status(500).json(apiErrorBody(req, 'Không đọc được số liệu tháng.', err));
   }
 });
 
