@@ -13,7 +13,7 @@ const RETRYABLE_ERRNO = new Set([
 ]);
 
 // Mỗi lời gọi Google có timeout riêng: request treo không được giữ function
-// tới khi Vercel cắt (maxDuration 30s). Đọc thử lại 3 lần, ghi 2 lần để tổng
+// tới khi Vercel cắt (maxDuration 60s). Đọc thử lại 3 lần, ghi 2 lần để tổng
 // thời gian của cả đường ghi vẫn nằm dưới ngưỡng.
 const DEFAULT_REQUEST_TIMEOUT_MS = 8000;
 const READ_ATTEMPTS = 3;
