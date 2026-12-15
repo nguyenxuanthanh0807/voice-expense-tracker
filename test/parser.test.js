@@ -203,6 +203,52 @@ test('parse — ưu tiên ngày do server cấp (window.SERVER_DATES)', () => {
   }
 });
 
+test('parse — tab tháng khác hôm nay: ngày mặc định theo tháng của tab', () => {
+  // Hôm nay 15/12/2026, mở tab THÁNG 3-2027 để ghi trước
+  global.window = {
+    SERVER_DATES: { today: '15/12/2026', yesterday: '14/12/2026' },
+    SHEET_MONTH: { month: 3, year: 2027 }
+  };
+  try {
+    // Không nói ngày → cùng ngày, theo tháng của tab (không phải 15/12/2026)
+    assert.strictEqual(Parser.parse('mì cay 50k').date, '15/3/2027');
+    // Ghi "15/3" thiếu năm → năm của tab (2027), không phải năm nay (2026)
+    assert.strictEqual(Parser.parse('mì cay 50k ngày 15/3').date, '15/3/2027');
+    // Ghi đủ năm thì tôn trọng năm khách ghi
+    assert.strictEqual(Parser.parse('mì cay 50k ngày 15/3/2026').date, '15/3/2026');
+    // Nói rõ "hôm nay" vẫn là hôm nay
+    assert.strictEqual(Parser.parse('mì cay 50k hôm nay').date, '15/12/2026');
+  } finally {
+    delete global.window;
+  }
+});
+
+test('parse — ngày mặc định theo tab bị kẹp theo số ngày của tháng', () => {
+  global.window = {
+    SERVER_DATES: { today: '31/12/2026', yesterday: '30/12/2026' },
+    SHEET_MONTH: { month: 2, year: 2027 }
+  };
+  try {
+    // Tháng 2/2027 chỉ có 28 ngày → mặc định 28/2/2027, không phải 31/2
+    assert.strictEqual(Parser.parse('mì cay 50k').date, '28/2/2027');
+  } finally {
+    delete global.window;
+  }
+});
+
+test('parse — tab không phải tab tháng (du lịch/staging) giữ ngày hôm nay', () => {
+  global.window = {
+    SERVER_DATES: { today: '15/12/2026', yesterday: '14/12/2026' },
+    SHEET_MONTH: null
+  };
+  try {
+    assert.strictEqual(Parser.parse('mì cay 50k').date, '15/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k ngày 2/1').date, '2/1/2026');
+  } finally {
+    delete global.window;
+  }
+});
+
 test('correctText — sửa lỗi nhận diện hay gặp', () => {
   assert.strictEqual(Parser.correctText('Sang 100.000'), 'xăng 100.000');
   assert.strictEqual(Parser.correctText('com tam 30k'), 'cơm tấm 30k');

@@ -165,6 +165,10 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   `tableManual: true`) — khi đó ghi đúng bảng đã chọn và hiện nhắc "⚠️ ngày … thuộc Tuần …".
   Ô chọn ở phần lịch sử chỉ để xem, không ép bảng ghi. Nhãn tuần trên app luôn kèm
   khoảng ngày (`Tuần 03 · 14/12-20/12`) tính theo tháng của tab.
+- Ghi cho **tháng khác** (tab tương lai/tháng cũ): ngày mặc định **theo tháng của tab**
+  (hôm nay 15/12 mở `THÁNG 3-2027` → `15/3/2027`); thiếu năm thì lấy năm của tab;
+  tuần tự chọn theo ngày. Tổng tháng tính theo **NGÀY ghi**, không theo tên tab.
+  Xem `docs/MONTH-ROLLOVER.md`.
 - Qua tháng mới: production tự mở tab `THÁNG M-YYYY` của tháng hiện tại (giờ VN) khi
   tab pin `SHEET_GID` cũng là tab tháng; tab staging `Bản sao của …` luôn giữ pin.
   Ghi lệch tháng trả 409 `monthMismatch` (app hỏi xác nhận). Xem `docs/MONTH-ROLLOVER.md`.

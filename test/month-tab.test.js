@@ -7,7 +7,7 @@ process.env.SHEET_GID = process.env.SHEET_GID || '470002712';
 const {
   parseMonthTab, monthOfDate, monthLabel, isNewer, monthAutoEnabled,
   resolveMonthTab, defaultSheetId, resolveSheetId, sortSheetsForPicker, monthKeyOfTitle,
-  monthMismatch, monthRolloverWarning
+  monthMismatch, monthRolloverWarning, entryDateParts
 } = require('../src/month-tab');
 
 const PIN = 470002712;
@@ -223,6 +223,39 @@ test('monthMismatch — chặn ghi lệch tháng/năm, bỏ qua tab không phả
   // Không phải tab tháng / ngày không đọc được
   assert.strictEqual(monthMismatch('Bản sao của THÁNG 12', '1/1/2027'), null);
   assert.strictEqual(monthMismatch('THÁNG 12-2026', 'mì cay'), null);
+});
+
+test('monthRolloverWarning — tab tương lai: báo thông tin, không bảo tạo tab', () => {
+  const meta = [
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(850116597, 'THÁNG 3-2027', 1)
+  ];
+  const w = monthRolloverWarning(meta, 850116597, '15/12/2026');
+  assert.match(w, /THÁNG 3-2027/);
+  assert.match(w, /Tháng 3\/2027/);
+  assert.match(w, /Tháng 12\/2026/);
+  assert.match(w, /THÁNG 12/);              // chỉ đường về tab tháng hiện tại
+  assert.doesNotMatch(w, /Chưa có tab/);     // không doạ "chưa có tab"
+  assert.doesNotMatch(w, /copy tab/);        // không bảo copy/xoá giá trị
+});
+
+test('resolveMonthTab — mất tab pin thì mở tab tháng hiện tại (tên không năm)', () => {
+  const meta = [
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(901, 'THÁNG 2-2027', 1)
+  ];
+  const out = resolveMonthTab(meta, { pinnedGid: 123, todayVN: '15/12/2026' });
+  assert.strictEqual(out.sheetId, 1194278633);
+});
+
+test('entryDateParts — thiếu năm dùng năm của tab', () => {
+  assert.deepStrictEqual(entryDateParts('15/3', 2027), { d: 15, m: 3, y: 2027 });
+  assert.deepStrictEqual(entryDateParts('15/3/2026', 2027), { d: 15, m: 3, y: 2026 });
+  // Không truyền năm tab → vẫn lấy năm hôm nay (giờ VN)
+  const noYear = entryDateParts('15/3');
+  assert.ok(noYear && noYear.y >= 2000);
+  // Ngày không đọc được → null
+  assert.strictEqual(entryDateParts('mì cay', 2027), null);
 });
 
 test('monthRolloverWarning — chỉ nhắc khi tab đúng quy ước và lệch/thiếu', () => {

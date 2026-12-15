@@ -82,16 +82,23 @@ function isNewer(a, b) {
   return a.month > b.month;
 }
 
-/** "9/1/2027 10:00" → { d, m, y } (thiếu năm thì lấy năm hôm nay) */
-function entryDateParts(v) {
+/**
+ * "9/1/2027 10:00" → { d, m, y }
+ * Thiếu năm → `fallbackYear` (năm của tab) nếu hợp lệ, không thì năm hôm nay.
+ */
+function entryDateParts(v, fallbackYear) {
   const x = /^(\d{1,2})\s*[\/-]\s*(\d{1,2})(?:\s*[\/-]\s*(\d{2,4}))?/
     .exec(String(v == null ? '' : v).trim());
   if (!x) return null;
   let y = x[3] ? Number(x[3]) : null;
   if (y != null && y < 100) y += 2000;
   if (y == null) {
-    const t = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(getTodayVN());
-    y = t ? Number(t[3]) : null;
+    const fy = Number(fallbackYear);
+    if (fy > 1900) y = fy;
+    else {
+      const t = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(getTodayVN());
+      y = t ? Number(t[3]) : null;
+    }
   }
   const d = Number(x[1]);
   const m = Number(x[2]);
@@ -135,7 +142,11 @@ function findNewestMonthTab(meta) {
   return best;
 }
 
-/** Tab tháng hiện tại: ưu tiên tab có năm; chỉ xét tab không chỉ đọc, đang hiện */
+/**
+ * Tab tháng hiện tại: ưu tiên tab có năm; chỉ xét tab không chỉ đọc, đang hiện.
+ * Tab kiểu cũ "THÁNG 12" (không năm) vẫn được nhận (xếp sau) để app không báo
+ * oan "chưa có tab tháng này" khi tab thật tên không năm.
+ */
 function findCurrentCandidate(meta, today, year) {
   const list = Array.isArray(meta) ? meta : [];
   const hits = [];
@@ -143,7 +154,7 @@ function findCurrentCandidate(meta, today, year) {
     if (!sh || isHiddenSheet(sh) || isReadOnlySheet(sh.title)) continue;
     const p = parseMonthTab(sh.title);
     if (!p || p.month !== today.month) continue;
-    if (year != null && p.year !== year) continue;
+    if (year != null && p.year != null && p.year !== year) continue;
     hits.push({ sh, p });
   }
   hits.sort((a, b) => (b.p.year || 0) - (a.p.year || 0) ||
@@ -279,7 +290,8 @@ function monthMismatchResponse(tabTitle, dateStr) {
     monthMismatch: true,
     tab: { month: mm.tabMonth, year: mm.tabYear },
     entry: { month: mm.entryMonth, year: mm.entryYear },
-    hint: 'Đổi sang tab đúng tháng, hoặc xác nhận để ghi vào tab này.'
+    hint: 'Đổi sang tab đúng tháng, hoặc xác nhận để ghi vào tab này. ' +
+      'Tổng tháng tính theo NGÀY ghi, không theo tên tab.'
   };
 }
 
@@ -295,13 +307,20 @@ function monthRolloverWarning(meta, activeGid, todayVN) {
   const active = list.find(m => Number(m.sheetId) === Number(activeGid)) || null;
   const activeTab = active ? parseMonthTab(active.title) : null;
   if (!activeTab) return null; // staging copy / du lịch → không nhắc
-
   const activeMatches = activeTab.month === today.month &&
     (!activeTab.year || activeTab.year === today.year);
   if (activeMatches) return null;
 
   const target = findCurrentCandidate(list, today, today.year);
   const label = monthLabel(today);
+  const activeLabel = monthLabel(activeTab);
+
+  // Tab TƯƠNG LAI (tháng 3/2027 khi hôm nay là 12/2026): ghi trước vẫn được → báo thông tin.
+  if (isNewer(activeTab, today)) {
+    const back = target ? ` Muốn ghi tháng này thì chọn tab "${target.title}".` : '';
+    return `Đang mở "${active.title}" (${activeLabel}) — khoản ghi vào đây sẽ tính cho ${activeLabel}. Hôm nay là ${label}.${back}`;
+  }
+
   if (target) {
     return `Đang mở "${active.title}" nhưng hôm nay là ${label}. ` +
       `Chọn tab "${target.title}" ở ô Sheet để ghi đúng tháng.`;
