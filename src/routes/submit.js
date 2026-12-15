@@ -1,0 +1,207 @@
+// =====================================================
+// ROUTES / SUBMIT — ghi 1 khoản vào Sheet
+//
+// Tách khỏi routes/api.js để có chỗ cho chống ghi trùng (idempotency key):
+//  - clientRequestId + isRetry → nếu khoản đã ghi thành công trước đó thì trả
+//    lại kết quả cũ, KHÔNG ghi thêm dòng.
+//  - force: true → bỏ qua bước trên (user xác nhận muốn ghi thêm khoản giống).
+// =====================================================
+const {
+  getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache
+} = require('../sheets-client');
+const {
+  detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate,
+  amountTypeWarning, normalizeCell
+} = require('../tables');
+const { pickTableForSubmit, pickWeekTable } = require('../table-options');
+const { insertRowInTable } = require('../writer');
+const { signUndo, rowFingerprint, UNDO_TTL_MS } = require('../undo');
+const { appendLog } = require('../log');
+const { withLock } = require('../lock');
+const { vnNowMs, getTodayVN } = require('../time');
+const { createLimiter, rateLimit } = require('../rate-limit');
+const { requireLogin } = require('../auth');
+const {
+  resolveSheetId, monthMismatchResponse, parseMonthTab, entryDateParts
+} = require('../month-tab');
+const { findVisibleSheet } = require('../sheet-meta');
+const { apiErrorBody } = require('../http-error');
+const {
+  normalizeRequestId, findLogByRequestId, rowStillMatches
+} = require('../idempotency');
+
+// Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
+const SUBMIT_RATE_LIMIT = 20;
+const SUBMIT_RATE_WINDOW_MS = 60 * 1000;
+const submitLimiter = createLimiter({
+  limit: SUBMIT_RATE_LIMIT,
+  windowMs: SUBMIT_RATE_WINDOW_MS
+});
+
+module.exports = function register(app) {
+app.post('/api/submit-expense', requireLogin,
+  rateLimit(submitLimiter,
+    req => (req.user && req.user.email) || 'unknown',
+    `Bạn ghi quá nhanh (tối đa ${SUBMIT_RATE_LIMIT} lần/phút). Chờ chút rồi thử lại.`),
+  async (req, res) => {
+  try {
+    const t0 = Date.now(), timings = {};
+    // payer: parser tách "anh/em trả" → app ghi thẳng vào cột checkbox "Ai Chi"
+    const { date, category, amount, payer, note, sheetId, tableKey, type,
+      tableManual } = req.body;
+    const amountNum = Number(amount) || 0;
+    // force=true: user đã xác nhận muốn ghi thêm (2 khoản giống nhau thật)
+    const force = req.body.force === true;
+
+    if (!amountNum && !category && !note) {
+      return res.status(400).json({ error: 'Thiếu dữ liệu cần điền!' });
+    }
+
+    const sheets = getSheetsClient();
+    const meta = await getSpreadsheetMeta(sheets);
+    timings.meta = Date.now() - t0;
+    const gid = resolveSheetId(sheetId, meta);
+    const current = findVisibleSheet(meta, gid);
+    if (!current) {
+      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+    }
+
+    // Tab hệ thống / tổng hợp / biểu mẫu là chỉ đọc → không ghi chi tiêu
+    if (isReadOnlySheet(current.title)) {
+      return res.status(400).json({ error: 'Tab này chỉ đọc, không ghi chi tiêu vào được.' });
+    }
+
+    // Chống ghi nhầm tháng: tab "THÁNG 12-2026" mà ngày ghi là 1/1/2027.
+    // Người dùng có thể xác nhận để ghi (forceMonth) — vd ghi bù khoản tháng cũ.
+    if (req.body.forceMonth !== true) {
+      const mismatch = monthMismatchResponse(current.title, date ? String(date) : getTodayVN());
+      if (mismatch) return res.status(409).json(mismatch);
+    }
+
+    // Đọc tươi cho bước chống trùng: cache 10s có thể bỏ sót khoản vừa ghi
+    // ở instance khác trên Vercel.
+    const tRead = Date.now();
+    const rows = await readAllValues(sheets, current.title, { fresh: true });
+    timings.read = Date.now() - tRead;
+    const tables = detectTables(rows, current.tables || []);
+    if (tables.length === 0) {
+      return res.status(400).json({ error: 'Không tìm thấy bảng nào trong sheet này' });
+    }
+    // type do client gửi lên: income / expense. Chọn đúng loại bảng và chặn ghi nhầm.
+    const picked = pickTableForSubmit(tables, tableKey, type);
+    if (picked.error) return res.status(400).json({ error: picked.error });
+    let table = picked.table;
+
+    // Đang ở bảng tuần → tự chuyển sang đúng tuần của ngày ghi (khớp Sheet).
+    // tableManual=true: khách đã tự chọn bảng/tuần trên app → ghi đúng bảng đó,
+    // KHÔNG tự nhảy tuần (tránh "chọn Tuần 04 mà vào Tuần 03").
+    const tabParts = parseMonthTab(current.title);
+    const focused = tableManual === true
+      ? { table, adjusted: null }
+      : pickWeekTable(tables, table,
+        entryDateParts(date, tabParts && tabParts.year), tabParts);
+    table = focused.table;
+    const weekAdjusted = focused.adjusted;
+
+    // Chống ghi trùng do RETRY: lần ghi trước có thể đã thành công nhưng client
+    // mất phản hồi (timeout/mất mạng). Cùng clientRequestId + đúng tab + dòng
+    // vẫn còn nội dung đó → trả kết quả cũ, không ghi thêm.
+    const requestId = normalizeRequestId(req.body.clientRequestId);
+    const isRetry = req.body.isRetry === true;
+    if (requestId && isRetry && !force) {
+      // Lỗi khi đọc log (tab đổi tên, mạng…) không được chặn việc ghi:
+      // cứ ghi bình thường, bước chống trùng 2 phút phía dưới vẫn bảo vệ.
+      try {
+        const hit = await findLogByRequestId(sheets, requestId);
+        if (hit && normalizeCell(hit.sheet) === normalizeCell(current.title) &&
+            await rowStillMatches(sheets, hit, table)) {
+          return res.json({
+            success: true,
+            duplicated: true,
+            sheetTitle: current.title,
+            tableKey: table.key,
+            label: table.label,
+            insertedRow: hit.row
+          });
+        }
+      } catch (e) {
+        console.warn('[submit] bỏ qua kiểm tra trùng:', e.message);
+      }
+    }
+
+    // Chống ghi trùng: cùng nội dung + số tiền vừa được ghi trong 2 phút
+    // (trường hợp mạng lỗi, người dùng bấm ghi lại lần nữa).
+    const dupRow = force ? -1 : findRecentDuplicate(rows, table, note || category, amountNum, vnNowMs());
+    if (dupRow >= 0) {
+      return res.status(409).json({
+        error: 'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền). ' +
+          'Kiểm tra lại bảng trước khi ghi tiếp.',
+        duplicate: true,
+        row: dupRow + 1
+      });
+    }
+    let rowValues;
+    try {
+      rowValues = buildRowValues(table, { date, amount: amountNum, payer, category,
+        note: note || (table.categoryCol >= 0 ? '' : category) });
+    } catch (e) { return res.status(400).json({ error: e.message }); }
+
+    // Hai request cùng lúc vào cùng TAB sẽ chạy tuần tự (khoá theo tab để
+    // cũng khoá chung với /api/undo); bên trong insertRowInTable còn đọc lại
+    // dòng đích trước khi ghi.
+    const result = await withLock(`tab:${gid}`, () =>
+      insertRowInTable(sheets, current.title, gid, table, rowValues, rows, current.protectedRanges, timings));
+
+    // Dữ liệu vừa đổi → bỏ cache values để lần đọc sau thấy dòng mới
+    invalidateValuesCache(current.title);
+
+    const tLog = Date.now();
+    await appendLog({
+      user: req.user,
+      action: 'ghi',
+      sheet: current.title,
+      table: table.key,
+      row: result.insertedRow,
+      date: String(rowValues[table.dateCol || 0] || ''),
+      content: note || category || '',
+      amount: amountNum,
+      requestId,
+      detail: (result.mode === 'fill' ? 'điền dòng trống' : 'chèn dòng mới') +
+        (force ? ' (xác nhận trùng)' : '')
+    });
+    timings.log = Date.now() - tLog;
+
+    // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
+    const warning = amountTypeWarning(table);
+
+    // Token hoàn tác (5 phút) — gắn với đúng dòng vừa ghi
+    // mode=fill: chỉ so các ô app đã ghi (công thức/checkbox có thể đổi mà không sao)
+    const fpValues = result.mode === 'fill'
+      ? result.writtenCols.map(c => (result.readBack || [])[c])
+      : result.readBack;
+    const undoToken = signUndo({
+      gid,
+      row: result.insertedRow,
+      mode: result.mode,
+      cols: result.writtenCols,
+      fp: rowFingerprint(fpValues),
+      exp: Date.now() + UNDO_TTL_MS
+    });
+
+    timings.total = Date.now() - t0;
+    console.log('[write]', JSON.stringify(timings));
+    res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning,
+      payer: (payer === 'anh' || payer === 'em') ? payer : null,
+      ...(weekAdjusted ? { weekAdjusted } : {}),
+      ...(process.env.WRITE_TIMING === '1' ? { timings } : {}) });
+  } catch (err) {
+    console.error('[api]', req.id || '-', 'submit', err && err.message);
+    await appendLog({ user: req.user, action: 'lỗi', detail: err.message });
+    res.status(500).json(apiErrorBody(req, 'Lỗi khi ghi vào Google Sheet!', err));
+  }
+});
+
+// Dùng cho test / giám sát (không phải API công khai)
+app.SUBMIT_RATE_LIMIT = SUBMIT_RATE_LIMIT;
+app.resetSubmitRateLimit = () => submitLimiter.reset();
+};

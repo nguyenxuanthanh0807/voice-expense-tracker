@@ -83,6 +83,10 @@ async function appendLog(entry) {
     const log = await ensureLogSheet(sheets);
     const title = log.title;
     const u = entry.user || {};
+    // requestId (nếu có) để lần retry sau tìm lại đúng khoản đã ghi
+    const reqId = String(entry.requestId || '').replace(/[^A-Za-z0-9_-]/g, '');
+    const detail = [entry.detail || '', reqId ? `req:${reqId}` : '']
+      .filter(Boolean).join(' ');
     const row = [
       getTimestampVN(),
       normalizeEmail(u.email),
@@ -94,7 +98,7 @@ async function appendLog(entry) {
       entry.date || '',
       entry.content || '',
       entry.amount == null ? '' : String(entry.amount),
-      entry.detail || ''
+      detail
     ];
 
     // KHÔNG dùng values.append: với tab có dòng trống / bảng lệch, Google Sheets

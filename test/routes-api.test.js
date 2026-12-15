@@ -121,6 +121,12 @@ function lastLog() {
   return grid[grid.length - 1] || [];
 }
 
+/** Các dòng trong tab test có cột Nội dung (index 5) đúng bằng `note` */
+function rowsWithNote(note) {
+  return fake.sheet(fixtures.TEST_TITLE).grid
+    .filter(r => String((r || [])[5] == null ? '' : r[5]).trim() === note);
+}
+
 before(async () => {
   server = http.createServer(app);
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -657,6 +663,65 @@ test('POST /api/submit-expense — force: true cho phép ghi dù trùng 2 phút'
   assert.match(lastLog()[10], /xác nhận trùng/);
 });
 
+// ---------- Chống ghi trùng khi RETRY (idempotency key) ----------
+
+test('POST /api/submit-expense — retry cùng clientRequestId thì KHÔNG ghi thêm dòng', async () => {
+  const id = 'req-test-0001';
+  const body = submit({ note: 'trà đá', amount: 10000, clientRequestId: id });
+
+  const first = await api('POST', '/api/submit-expense', body);
+  assert.strictEqual(first.status, 200);
+  assert.ok(!first.json.duplicated);
+  assert.match(String(lastLog()[10]), /req:req-test-0001/);
+  assert.strictEqual(rowsWithNote('trà đá').length, 1);
+
+  const second = await api('POST', '/api/submit-expense',
+    submit({ note: 'trà đá', amount: 10000, clientRequestId: id, isRetry: true }));
+  assert.strictEqual(second.status, 200);
+  assert.strictEqual(second.json.duplicated, true);
+  assert.strictEqual(second.json.insertedRow, first.json.insertedRow);
+  assert.strictEqual(rowsWithNote('trà đá').length, 1, 'không được ghi thêm dòng');
+});
+
+test('POST /api/submit-expense — cùng id + force: true vẫn ghi thêm (user xác nhận)', async () => {
+  const id = 'req-test-0002';
+  const body = submit({ note: 'bánh mì', amount: 20000, clientRequestId: id });
+  const first = await api('POST', '/api/submit-expense', body);
+  assert.strictEqual(first.status, 200);
+
+  const second = await api('POST', '/api/submit-expense',
+    submit({ note: 'bánh mì', amount: 20000, clientRequestId: id, isRetry: true, force: true }));
+  assert.strictEqual(second.status, 200);
+  assert.ok(!second.json.duplicated);
+  assert.strictEqual(rowsWithNote('bánh mì').length, 2);
+});
+
+test('POST /api/submit-expense — clientRequestId sai định dạng thì bỏ qua, vẫn ghi', async () => {
+  const r = await api('POST', '/api/submit-expense',
+    submit({ note: 'nước mía', amount: 15000, clientRequestId: 'bad id!', isRetry: true }));
+  assert.strictEqual(r.status, 200);
+  assert.ok(!r.json.duplicated);
+  assert.strictEqual(rowsWithNote('nước mía').length, 1);
+});
+
+test('POST /api/submit-expense — dòng đã bị xoá tay thì retry ghi lại (không coi là đã ghi)', async () => {
+  const id = 'req-test-0003';
+  const first = await api('POST', '/api/submit-expense',
+    submit({ note: 'gửi xe 2', amount: 5000, clientRequestId: id }));
+  assert.strictEqual(first.status, 200);
+
+  // Giả lập user xoá tay đúng các ô app đã ghi
+  for (const c of first.json.writtenCols) {
+    fake.setCell(fixtures.TEST_TITLE, first.json.insertedRow - 1, c, '');
+  }
+
+  const again = await api('POST', '/api/submit-expense',
+    submit({ note: 'gửi xe 2', amount: 5000, clientRequestId: id, isRetry: true }));
+  assert.strictEqual(again.status, 200);
+  assert.ok(!again.json.duplicated);
+  assert.strictEqual(rowsWithNote('gửi xe 2').length, 1);
+});
+
 test('POST /api/submit-expense — giới hạn số lần ghi mỗi phút', async () => {
   app.resetSubmitRateLimit();
   const limit = app.SUBMIT_RATE_LIMIT;
@@ -726,6 +791,18 @@ test('POST /api/undo — dòng bị sửa tay sau khi ghi thì 409', async () =>
   const r = await api('POST', '/api/undo', { token: s.json.undoToken });
   assert.strictEqual(r.status, 409);
   assert.match(r.json.error, /đã thay đổi/);
+});
+
+test('POST /api/undo — tab chỉ đọc thì 400 (không xoá gì)', async () => {
+  fake.load(fixtures.workbook({ withSummarySheet: true }));
+  app.invalidateUsersCache();
+  const token = app.signUndo({
+    gid: fixtures.SUMMARY_GID, row: 2, mode: 'fill', cols: [0],
+    fp: 'x', exp: Date.now() + 60 * 1000
+  });
+  const r = await api('POST', '/api/undo', { token });
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /chỉ đọc/);
 });
 
 // ---------- Lịch sử ----------

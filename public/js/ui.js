@@ -235,6 +235,21 @@ let undoTimer = null;
 // Loại dữ liệu người dùng chọn tay bằng nút 💰 Thu nhập / 💸 Chi phí
 let forcedType = '';
 
+// Chống ghi trùng khi RETRY: giữ 1 request id cho mỗi khoản.
+// Chỉ sinh id mới khi form đổi (signature khác) hoặc sau khi ghi xong.
+let pendingRequestId = '';
+let pendingSignature = '';
+let lastSubmitAmbiguous = false;
+
+function newRequestId() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch (e) { /* trình duyệt cũ: dùng fallback */ }
+  return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
 // Ghi vào Sheet có thể chậm (cold start + Google API). Quá 30s thì bỏ chờ để
 // nút không bị kẹt "Đang ghi..." mãi; người dùng kiểm tra lịch sử trước khi gửi lại.
 const SUBMIT_TIMEOUT_MS = 30 * 1000;
@@ -289,18 +304,35 @@ async function submitToSheet() {
       throw new Error('Số tiền không được âm.');
     }
 
+    const typeVal = pickTypeForSubmit(parsedData, tableSelect);
+    const tableVal = tableSelect ? tableSelect.value : '';
+    const sheetVal = sheetSelect ? sheetSelect.value : '';
+
+    // Cùng khoản → giữ nguyên request id khi bấm gửi lại.
+    // Form đổi (ngày/tiền/nội dung/bảng/tab) → sinh id mới để không nhận nhầm.
+    const signature = JSON.stringify([dateVal, amountVal, noteVal, categoryVal,
+      groupVal, payerVal, typeVal, tableVal, sheetVal]);
+    if (!pendingRequestId || pendingSignature !== signature) {
+      pendingRequestId = newRequestId();
+      pendingSignature = signature;
+      lastSubmitAmbiguous = false;
+    }
+
     const payload = {
       date: withTimeVN(dateVal),
       category: groupInput ? groupVal : categoryVal,
       amount: amountVal,
       payer: payerVal,
       // Gửi đúng loại của bảng đang chọn — tránh server chặn/ghi nhầm bảng
-      type: pickTypeForSubmit(parsedData, tableSelect),
+      type: typeVal,
       note: noteVal || categoryVal,
-      tableKey: tableSelect ? tableSelect.value : '',
-      sheetId: sheetSelect ? sheetSelect.value : '',
+      tableKey: tableVal,
+      sheetId: sheetVal,
       // Khách tự chọn bảng/tuần → server ghi đúng bảng đó (không tự nhảy tuần)
-      tableManual: typeof window !== 'undefined' && window.TABLE_PICKED === true
+      tableManual: typeof window !== 'undefined' && window.TABLE_PICKED === true,
+      // Chống ghi trùng khi lần trước lỗi mơ hồ (timeout/mất mạng/500)
+      clientRequestId: pendingRequestId,
+      isRetry: lastSubmitAmbiguous
     };
 
     const send = async () => {
@@ -335,6 +367,11 @@ async function submitToSheet() {
           'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền).\n\nVẫn ghi thêm một khoản nữa?'
         );
         if (!ok) throw new Error(conflict.error || 'Khoản này vừa được ghi.');
+        // User xác nhận ghi thêm → khoản mới, dùng request id mới để log sạch
+        pendingRequestId = newRequestId();
+        pendingSignature = signature;
+        payload.clientRequestId = pendingRequestId;
+        payload.isRetry = false;
         payload.force = true;
       }
       res = await send();
@@ -343,7 +380,16 @@ async function submitToSheet() {
 
     const result = await res.json();
     if (!res.ok || !result.success) {
+      if (res.status >= 500) lastSubmitAmbiguous = true;
       throw new Error(result.detail || result.error || 'Gửi thất bại');
+    }
+
+    // Server tìm thấy khoản đã ghi trước đó với CÙNG request id → không ghi thêm.
+    if (result.duplicated) {
+      showToast(`✅ Khoản này đã ghi trước đó — dòng ${result.insertedRow}. Không ghi thêm.`, 'ok');
+      resetParsedPanel();
+      setTimeout(() => location.reload(), 1200);
+      return;
     }
 
     showToast(`✅ Đã ghi vào "${result.label || 'Sheet'}" — dòng ${result.insertedRow}`, 'ok');
@@ -391,10 +437,12 @@ async function submitToSheet() {
     const raw = String((err && err.message) || '');
     const timedOut = (err && err.name === 'AbortError') || /abort/i.test(raw);
     const network = /load failed|failed to fetch|networkerror|network request failed/i.test(raw);
+    // Timeout / mất mạng: khoản có thể ĐÃ ghi → lần gửi sau dùng cùng request id
+    if (timedOut || network) lastSubmitAmbiguous = true;
     showToast('❌ ' + (timedOut
-      ? 'Máy chủ phản hồi quá lâu. Xem lịch sử bên dưới trước khi bấm gửi lại để tránh ghi trùng.'
+      ? 'Máy chủ phản hồi quá lâu. Bấm gửi lại — nếu khoản đã ghi, app sẽ không ghi thêm.'
       : network
-        ? 'Mất kết nối mạng. Kiểm tra mạng rồi thử lại; nếu khoản đã ghi, xem lịch sử bên dưới trước.'
+        ? 'Mất kết nối mạng. Kiểm tra mạng rồi gửi lại — app sẽ không ghi trùng nếu khoản đã ghi.'
         : raw || 'Gửi thất bại, thử lại nhé.'), 'err');
     btn.textContent = '📤 Ghi vào Google Sheet';
     btn.disabled = false;
@@ -408,6 +456,9 @@ function resetParsedPanel() {
   parsedData = null;
   currentTranscript = '';
   forcedType = '';
+  pendingRequestId = '';
+  pendingSignature = '';
+  lastSubmitAmbiguous = false;
   const submit = document.getElementById('submitBtn');
   submit.style.display = 'none';
   submit.disabled = false;
