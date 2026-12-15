@@ -322,8 +322,69 @@ test('POST /api/submit-expense — tab lệch tháng bị chặn, forceMonth m�
   assert.strictEqual(forced.json.success, true);
 });
 
-test('POST /api/submit-expense — Origin lạ bị chặn (CSRF)', async () => {
-  const r = await api('POST', '/api/submit-expense', submit(), { origin: 'https://evil.example' });
+/** Tab tháng có 2 bảng tuần (Tuần 03 + Tuần 04) để test tự chuyển/tôn trọng tuần */
+function weekWorkbook() {
+  const H = fixtures.HEADER.slice();
+  const rows = [
+    ['TỔNG CHI TUẦN 03'],
+    H.slice(),
+    ['14/12/2026 10:00', '', 20000, '', 'Em', 'Cà phê', 20000, false],
+    ['', '', '', '', '', '', '', false],
+    ['TỔNG', '=SUM(B3:B4)', '=SUM(C3:C4)', '', '', '', '', ''],
+    [],
+    ['TỔNG CHI TUẦN 04'],
+    H.slice(),
+    ['', '', '', '', '', '', '', false],
+    ['TỔNG', '=SUM(B9:B9)', '=SUM(C9:C9)', '', '', '', '', '']
+  ];
+  const meta = (name, startRowIndex, endRowIndex) => ({
+    name,
+    tableId: 'tbl-' + name,
+    range: { startRowIndex, endRowIndex, startColumnIndex: 0, endColumnIndex: H.length },
+    columnProperties: H.map((columnName, columnIndex) => ({
+      columnIndex,
+      columnName,
+      columnType: columnIndex === 0 ? 'DATE'
+        : columnIndex === 7 ? 'BOOLEAN'
+          : columnIndex === 6 ? 'CURRENCY' : 'TEXT'
+    }))
+  });
+  const wb = fixtures.workbook();
+  wb[0].title = 'THÁNG 12-2026';
+  wb[0].rows = rows;
+  wb[0].tables = [meta('TỔNG CHI TUẦN 03', 1, 5), meta('TỔNG CHI TUẦN 04', 7, 10)];
+  wb[0].protectedRanges = [];
+  return wb;
+}
+
+test('POST /api/submit-expense — khách tự chọn bảng tuần thì ghi đúng bảng đó', async () => {
+  fake.load(weekWorkbook());
+  app.invalidateUsersCache();
+
+  // Chọn Tuần 04, ghi ngày 15/12 (thuộc Tuần 03) → phải vào Tuần 04
+  const manual = await api('POST', '/api/submit-expense', submit({
+    tableKey: 'TỔNG CHI TUẦN 04', tableManual: true,
+    date: '15/12/2026 12:27', note: 'Test 60k', amount: 60000
+  }));
+  assert.strictEqual(manual.status, 200);
+  assert.strictEqual(manual.json.tableKey, 'TỔNG CHI TUẦN 04');
+  assert.strictEqual(manual.json.weekAdjusted, undefined);
+  assert.strictEqual(fake.cell('THÁNG 12-2026', 8, 5), 'Test 60k');
+  assert.strictEqual(fake.cell('THÁNG 12-2026', 8, 6), 60000);
+
+  // Không gửi tableManual → tự chuyển sang tuần của ngày (Tuần 03)
+  fake.load(weekWorkbook());
+  const auto = await api('POST', '/api/submit-expense', submit({
+    tableKey: 'TỔNG CHI TUẦN 04',
+    date: '15/12/2026 12:27', note: 'Test 60k', amount: 60000
+  }));
+  assert.strictEqual(auto.status, 200);
+  assert.strictEqual(auto.json.tableKey, 'TỔNG CHI TUẦN 03');
+  assert.deepStrictEqual(auto.json.weekAdjusted, { from: 4, to: 3 });
+  assert.strictEqual(fake.cell('THÁNG 12-2026', 3, 6), 60000);
+});
+
+test('POST /api/submit-expense — Origin lạ bị chặn (CSRF)', async () => {  const r = await api('POST', '/api/submit-expense', submit(), { origin: 'https://evil.example' });
   assert.strictEqual(r.status, 403);
   assert.match(r.json.error, /Origin/);
 });

@@ -6,10 +6,11 @@
 
 const { normalizeCell } = require('./tables');
 const { payerColumnOf } = require('./table-totals');
-const { weekOfDay } = require('./week-labels');
+const { weekOfDay, weekRanges } = require('./week-labels');
 
 const WEEK_RE = /tuần\s*0?(\d{1,2})/;
 const MAX_WEEK = 53;
+const MONTH_WEEKS = 5;
 
 /** Số tuần của bảng (1..53), 0 nếu không phải bảng tuần */
 function weekOf(table) {
@@ -29,15 +30,40 @@ function rawName(table) {
     .trim();
 }
 
-/** Nhãn 1 option: "Tuần 01 · 12 dòng", bảng khác giữ nguyên tên */
-function optionLabel(table) {
+/**
+ * Khoảng ngày của tuần theo tháng của tab (vd "14/12-20/12").
+ * Tính từ số tuần + tháng nên KHÔNG phụ thuộc ô tiêu đề trong Sheet
+ * (tiêu đề cũ có thể còn của tháng trước → gây hiểu nhầm).
+ * @param {number} week  1..5
+ * @param {{month:number, year:number}|null} month
+ */
+function weekRangeOf(week, month) {
+  if (!(week > 0) || !month || !(month.month >= 1 && month.month <= 12)) return '';
+  const year = Number(month.year);
+  if (!(year > 1900)) return '';
+  const hit = weekRanges(year, month.month, MONTH_WEEKS).find(r => r.week === week);
+  return hit ? hit.label : '';
+}
+
+/** Khoảng ngày ghi sẵn trong ô tiêu đề (bỏ tiền tố "TUẦN ") — dự phòng khi thiếu tháng */
+function headerRangeOf(table) {
+  const raw = String(((table && table.columnNames) || [])[0] || '').trim()
+    .replace(/^tuần\s+/i, '');
+  if (/^\d{1,2}\/\d{1,2}\s*-\s*\d{1,2}\/\d{1,2}$/.test(raw)) return raw;
+  return /dự phòng|du phong/i.test(raw) ? raw : '';
+}
+
+/**
+ * Nhãn 1 option: "Tuần 03 · 14/12-20/12 · 12 dòng", bảng khác giữ nguyên tên.
+ * @param {object} table kết quả detectTables()
+ * @param {{month:number, year:number}} [month] tháng của tab (để tính khoảng ngày)
+ */
+function optionLabel(table, month) {
   const week = weekOf(table);
   if (week > 0) {
     const rows = Number(table.dataRows != null ? table.dataRows : table.rows) || 0;
-    const range = String(((table.columnNames || [])[0]) || '').trim();
-    const extra = range && (/^\d{1,2}\/\d{1,2}-/.test(range) || /dự phòng|du phong/i.test(range))
-      ? ` · ${range}`
-      : '';
+    const range = weekRangeOf(week, month) || headerRangeOf(table);
+    const extra = range ? ` · ${range}` : '';
     return `Tuần ${String(week).padStart(2, '0')}${extra} · ${rows} dòng`;
   }
   return (table && table.label) || '';
@@ -47,15 +73,16 @@ function optionLabel(table) {
  * Danh sách option cho select chọn bảng / tuần.
  * @param {Array}  tables     kết quả detectTables()
  * @param {string} currentKey bảng đang xem
+ * @param {{month:number, year:number}} [month] tháng của tab (để hiện khoảng ngày)
  * @returns {Array<{key:string,label:string,week:number,rows:number,kind:string,hasPayer:boolean,selected:boolean}>}
  */
-function buildTableOptions(tables, currentKey) {
+function buildTableOptions(tables, currentKey, month) {
   const list = Array.isArray(tables) ? tables : [];
   const key = currentKey == null ? '' : String(currentKey);
 
   const opts = list.map(t => ({
     key: String(t.key),
-    label: optionLabel(t),
+    label: optionLabel(t, month),
     week: weekOf(t),
     rows: Number(t.rows) || 0,
     kind: t.kind || '',
@@ -125,6 +152,6 @@ function pickWeekTable(tables, table, dateParts, tabMonth) {
 }
 
 module.exports = {
-  WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel,
+  WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel, weekRangeOf, headerRangeOf,
   buildTableOptions, pickTableForSubmit, pickWeekTable
 };

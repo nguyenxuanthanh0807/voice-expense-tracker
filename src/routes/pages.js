@@ -20,7 +20,8 @@ const {
 const { buildTableOptions, weekOf } = require('../table-options');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID, canManageSheets } = require('../auth');
 const { TEMPLATES, TRAVEL_CATEGORIES } = require('../sheet-templates');
-const { defaultSheetId, sortSheetsForPicker, monthRolloverWarning } = require('../month-tab');
+const { defaultSheetId, sortSheetsForPicker, monthRolloverWarning,
+  parseMonthTab, monthOfDate } = require('../month-tab');
 
 /** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
 function formatTotal(n) {
@@ -60,6 +61,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let totalText = {};
   let tableOptions = [];
   let currentTableLabel = '';
+  let tablePicked = false;
 
   try {
     const requestedSheetId = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : null;
@@ -98,6 +100,18 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     const current = requested || autoSheet || pinnedSheet || firstVisible || meta[0];
     sheetTitle = current.title;
 
+    // Khách tự chọn bảng/tuần ở ô chọn → tôn trọng lựa chọn đó (không tự
+    // nhảy tuần theo ngày). "picked=1" do switchTable() gắn vào URL.
+    tablePicked = String(req.query.picked || '') === '1';
+
+    // Tháng của tab để tính khoảng ngày từng tuần (tab "THÁNG 12" không có năm
+    // → lấy năm hiện tại theo giờ VN).
+    const tabMonth = parseMonthTab(sheetTitle);
+    const todayMonth = monthOfDate(getTodayVN());
+    const sheetMonth = tabMonth
+      ? { month: tabMonth.month, year: tabMonth.year || (todayMonth && todayMonth.year) }
+      : null;
+
     const rows = await readAllValues(sheets, sheetTitle);
     const readOnly = isReadOnlySheet(sheetTitle);
     tables = readOnly ? [] : detectTables(rows, current.tables || []);
@@ -116,7 +130,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       let table = tables.find(t => t.key === String(currentTableKey));
       if (!table) table = tables.find(t => t.kind === 'expense') || tables[0];
       currentTableKey = table.key;
-      tableOptions = buildTableOptions(tables, currentTableKey);
+      tableOptions = buildTableOptions(tables, currentTableKey, sheetMonth);
       currentTableLabel = (tableOptions.find(o => o.selected) || {}).label || table.label;
       headerRowValues = rows[table.headerRow] || [];
 
@@ -238,6 +252,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     currentTableKey,
     tableOptions,
     currentTableLabel,
+    tablePicked,
     historyCols,
     recent,
     recentBy,

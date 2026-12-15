@@ -45,7 +45,8 @@ app.post('/api/submit-expense', requireLogin,
   try {
     const t0 = Date.now(), timings = {};
     // payer: parser tách "anh/em trả" → app ghi thẳng vào cột checkbox "Ai Chi"
-    const { date, category, amount, payer, note, sheetId, tableKey, type } = req.body;
+    const { date, category, amount, payer, note, sheetId, tableKey, type,
+      tableManual } = req.body;
     const amountNum = Number(amount) || 0;
 
     if (!amountNum && !category && !note) {
@@ -88,7 +89,11 @@ app.post('/api/submit-expense', requireLogin,
     let table = picked.table;
 
     // Đang ở bảng tuần → tự chuyển sang đúng tuần của ngày ghi (khớp Sheet).
-    const focused = pickWeekTable(tables, table, entryDateParts(date), parseMonthTab(current.title));
+    // tableManual=true: khách đã tự chọn bảng/tuần trên app → ghi đúng bảng đó,
+    // KHÔNG tự nhảy tuần (tránh "chọn Tuần 04 mà vào Tuần 03").
+    const focused = tableManual === true
+      ? { table, adjusted: null }
+      : pickWeekTable(tables, table, entryDateParts(date), parseMonthTab(current.title));
     table = focused.table;
     const weekAdjusted = focused.adjusted;
     // Chống ghi trùng: cùng nội dung + số tiền vừa được ghi trong 2 phút

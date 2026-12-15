@@ -176,8 +176,10 @@ function autoSelectTable(type, explicit, dateStr) {
   const current = options[sel.selectedIndex] || options.find(o => o.value === sel.value);
 
   // Đang ở bảng tuần → chuyển theo ngày (khớp bảng trong Sheet).
+  // Khách đã tự chọn bảng/tuần (TABLE_PICKED) → giữ đúng bảng khách chọn.
+  const picked = typeof window !== 'undefined' && window.TABLE_PICKED === true;
   const currentWeek = Number((current && current.dataset && current.dataset.week) || 0);
-  const targetWeek = currentWeek > 0 ? weekOfDate(dateStr) : 0;
+  const targetWeek = (!picked && currentWeek > 0) ? weekOfDate(dateStr) : 0;
   if (targetWeek > 0) {
     const target = options.find(o => Number((o.dataset && o.dataset.week) || 0) === targetWeek);
     if (target) { sel.value = target.value; return; }
@@ -204,7 +206,23 @@ function updateTargetPreview() {
   if (!sel || sel.disabled) { box.textContent = ''; return; }
   const opt = sel.options ? (sel.options[sel.selectedIndex] || null) : null;
   const label = opt ? String(opt.textContent || '').trim() : '';
-  box.textContent = label ? `📋 Sẽ ghi vào: ${label}` : '';
+  if (!label) { box.textContent = ''; return; }
+
+  let text = `📋 Sẽ ghi vào: ${label}`;
+
+  // Khách tự chọn tuần nhưng ngày lại thuộc tuần khác → nhắc nhẹ, vẫn ghi
+  // đúng bảng khách chọn (không chặn, không tự đổi).
+  const picked = typeof window !== 'undefined' && window.TABLE_PICKED === true;
+  const week = Number((opt && opt.dataset && opt.dataset.week) || 0);
+  const dateInput = document.getElementById('pDate');
+  const dateVal = (dateInput && dateInput.value) || '';
+  const dateWeek = weekOfDate(dateVal);
+  if (picked && week > 0 && dateWeek > 0 && dateWeek !== week) {
+    const day = String(dateVal).split(' ')[0];
+    text += ` · ⚠️ ngày ${day} thuộc Tuần ${String(dateWeek).padStart(2, '0')}`;
+  }
+
+  box.textContent = text;
 }
 
 function formatVND(n) {
@@ -280,7 +298,9 @@ async function submitToSheet() {
       type: pickTypeForSubmit(parsedData, tableSelect),
       note: noteVal || categoryVal,
       tableKey: tableSelect ? tableSelect.value : '',
-      sheetId: sheetSelect ? sheetSelect.value : ''
+      sheetId: sheetSelect ? sheetSelect.value : '',
+      // Khách tự chọn bảng/tuần → server ghi đúng bảng đó (không tự nhảy tuần)
+      tableManual: typeof window !== 'undefined' && window.TABLE_PICKED === true
     };
 
     const send = async () => {
@@ -327,12 +347,27 @@ async function submitToSheet() {
     }
 
     showToast(`✅ Đã ghi vào "${result.label || 'Sheet'}" — dòng ${result.insertedRow}`, 'ok');
+    // Ghi xong → khoản kế tiếp quay lại tự chọn tuần theo ngày (không dính
+    // lựa chọn cũ). Bảng vừa ghi vẫn đang hiện trên màn hình.
+    window.TABLE_PICKED = false;
+    try {
+      const url = new URL(location.href);
+      if (url.searchParams.has('picked')) {
+        url.searchParams.delete('picked');
+        history.replaceState(null, '', url.pathname + url.search);
+      }
+    } catch (e) { /* trình duyệt cũ / test: bỏ qua */ }
+    if (result.weekAdjusted) {
+      setTimeout(() => showToast(
+        `📅 Ngày ${String(dateVal).split(' ')[0]} thuộc Tuần ` +
+        `${String(result.weekAdjusted.to).padStart(2, '0')} — đã tự chuyển bảng.`, 'ok'), 700);
+    }
     if (result.warning) {
       setTimeout(() => showToast('⚠️ ' + result.warning, 'err'), 1500);
     }
 
-    // Vừa ghi sang bảng khác bảng đang xem (auto chọn thu/chi) → tải lại để
-    // lịch sử + cột "Ai Chi" đúng bảng, tránh append nhầm cột.
+    // Vừa ghi sang bảng khác bảng đang xem (tự chọn thu/chi hoặc tự chuyển
+    // tuần) → mở đúng bảng vừa ghi để lịch sử + cột "Ai Chi" khớp Sheet.
     const pageTableKey = window.PAGE_TABLE_KEY || window.CURRENT_TABLE_KEY || '';
     const added = (!result.tableKey || !pageTableKey || result.tableKey === pageTableKey)
       ? appendHistoryRow(result)
@@ -340,7 +375,17 @@ async function submitToSheet() {
     showUndo(result);
     resetParsedPanel();
 
-    if (!added) setTimeout(() => location.reload(), 1200); // chưa có bảng lịch sử → tải lại
+    if (!added) {
+      setTimeout(() => {
+        if (result.tableKey) {
+          location.href = '/dashboard?sheetId=' +
+            encodeURIComponent(window.CURRENT_SHEET_ID || '') +
+            '&tableKey=' + encodeURIComponent(result.tableKey);
+        } else {
+          location.reload();
+        }
+      }, 1200);
+    }
   } catch (err) {
     console.error(err);
     const raw = String((err && err.message) || '');
@@ -738,12 +783,16 @@ function switchSheet(gid) {
   location.href = '/dashboard?sheetId=' + encodeURIComponent(gid);
 }
 
-/** Chuyển sang bảng khác trong cùng sheet */
-function switchTable(key) {
+/**
+ * Chuyển sang bảng khác trong cùng sheet.
+ * picked=true: khách chọn ở ô "Bảng dữ liệu" của form ghi → ghi đúng bảng này
+ * (không tự nhảy tuần theo ngày). Ô chọn ở phần lịch sử chỉ để XEM → picked=false.
+ */
+function switchTable(key, picked) {
   if (key == null || key === '') return;
   const gid = window.CURRENT_SHEET_ID || '';
   location.href = '/dashboard?sheetId=' + encodeURIComponent(gid) +
-    '&tableKey=' + encodeURIComponent(key);
+    '&tableKey=' + encodeURIComponent(key) + (picked ? '&picked=1' : '');
 }
 
 if (typeof module !== 'undefined' && module.exports) {
