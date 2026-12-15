@@ -389,7 +389,7 @@
 
       <label class="field-label" for="tableSelect">📋 Bảng dữ liệu trong sheet</label>
       <% if (tableOptions && tableOptions.length > 0) { %>
-        <select class="tab-select" id="tableSelect" onchange="switchTable(this.value)">
+        <select class="tab-select" id="tableSelect" onchange="switchTable(this.value, true)">
           <% tableOptions.forEach(o => { %>
             <option value="<%= o.key %>" data-kind="<%= o.kind || '' %>" data-week="<%= o.week || 0 %>" <%= o.selected ? 'selected' : '' %>><%= o.label %></option>
           <% }) %>
@@ -607,6 +607,9 @@
     window.CURRENT_SHEET_ID = '<%= currentSheetId %>';
     window.CURRENT_TABLE_KEY = '<%= currentTableKey || "" %>';
     window.PAGE_TABLE_KEY = '<%= currentTableKey || "" %>';
+    // true = khách tự chọn bảng/tuần (bấm ô chọn) → app ghi đúng bảng đó,
+    // không tự nhảy tuần theo ngày.
+    window.TABLE_PICKED = <%= tablePicked ? 'true' : 'false' %>;
     window.HISTORY_COLS = <%- JSON.stringify(historyCols || []).replace(/</g, '\\u003c') %>;
     window.PAYER_COL = <%= (payerCol == null ? -1 : payerCol) %>;
     window.CATEGORY_COL = <%= (categoryCol == null ? -1 : categoryCol) %>;

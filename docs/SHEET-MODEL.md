@@ -29,7 +29,13 @@ Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ
 - `Ai Chi` (H) là **checkbox**: TRUE = Anh trả, FALSE = Em trả. App **không copy** cột này khi chèn dòng.
 - **5 bảng tuần**: tuần 1 = mùng 1 → Chủ nhật đầu tiên; tuần 2–4 = Thứ 2 → Chủ nhật;
   tuần 5 = Thứ 2 tiếp theo → hết tháng. Tháng chỉ có 4 tuần (vd 2/2027) thì bảng
-  `TUẦN 05` để nhãn `DỰ PHÒNG`. App tự chọn bảng tuần theo ngày ghi.
+  `TUẦN 05` để nhãn `DỰ PHÒNG`.
+- **Chọn tuần**: bình thường app tự chọn bảng tuần theo ngày ghi (client + server).
+  Nếu khách **tự chọn bảng/tuần** ở ô "Bảng dữ liệu trong sheet" của form ghi thì app
+  ghi đúng bảng đó (kèm nhắc "⚠️ ngày … thuộc Tuần …" khi ngày khác tuần đang chọn).
+  Ô chọn ở phần lịch sử chỉ để **xem** + tích `Ai Chi`, không ép bảng ghi.
+  Nhãn tuần trên app luôn hiện khoảng ngày (`Tuần 03 · 14/12-20/12`) tính theo tháng
+  của tab, không phụ thuộc ô tiêu đề trong Sheet.
 - Dashboard hiện **dòng TỔNG** dưới bảng lịch sử (tính bằng `src/table-totals.js`) và cho
   **tích `Ai Chi` ngay trên app** (`POST /api/set-payer`): chỉ ghi 1 ô H của dòng có sẵn,
   không thêm/xoá dòng. Tích = Anh trả, bỏ tích = Em trả.

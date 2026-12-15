@@ -160,7 +160,11 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
 - Mỗi tab tháng có **5 bảng `TỔNG CHI TUẦN 01..05`**: tuần 1 = mùng 1 → CN đầu tiên,
   tuần 2–4 = Thứ 2 → CN, tuần 5 = Thứ 2 → hết tháng (tháng 4 tuần thì TUẦN 05 `DỰ PHÒNG`).
-  App **tự chọn bảng tuần theo ngày ghi** (cả client và server).
+  App **tự chọn bảng tuần theo ngày ghi** (cả client và server), **trừ khi** khách tự
+  chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" của form ghi (`?picked=1` → client gửi
+  `tableManual: true`) — khi đó ghi đúng bảng đã chọn và hiện nhắc "⚠️ ngày … thuộc Tuần …".
+  Ô chọn ở phần lịch sử chỉ để xem, không ép bảng ghi. Nhãn tuần trên app luôn kèm
+  khoảng ngày (`Tuần 03 · 14/12-20/12`) tính theo tháng của tab.
 - Qua tháng mới: production tự mở tab `THÁNG M-YYYY` của tháng hiện tại (giờ VN) khi
   tab pin `SHEET_GID` cũng là tab tháng; tab staging `Bản sao của …` luôn giữ pin.
   Ghi lệch tháng trả 409 `monthMismatch` (app hỏi xác nhận). Xem `docs/MONTH-ROLLOVER.md`.

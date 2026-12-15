@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { autoSelectTable, selectedTableKind, pickTypeForSubmit } = require('../public/js/ui.js');
+const { autoSelectTable, selectedTableKind, pickTypeForSubmit,
+  updateTargetPreview } = require('../public/js/ui.js');
 
 function makeSelect(items, initialValue) {
   const options = items.map(it => ({
@@ -110,6 +111,51 @@ test('autoSelectTable — tự chuyển bảng tuần theo ngày', () => {
     autoSelectTable('expense', true, '25/1/2027');
     assert.strictEqual(tableSelect.value, 'w5');
   });
+});
+
+test('autoSelectTable — khách tự chọn bảng thì KHÔNG tự nhảy tuần theo ngày', () => {
+  const opts = [
+    { value: 'w3', label: 'Tuần 03 · 14/12-20/12 · 15 dòng', kind: 'expense', week: 3 },
+    { value: 'w4', label: 'Tuần 04 · 21/12-27/12 · 0 dòng', kind: 'expense', week: 4 }
+  ];
+  const tableSelect = makeSelect(opts, 'w4');
+  const win = { PAGE_TABLE_KEY: 'w4', TABLE_PICKED: true };
+
+  withDom({ tableSelect }, win, () => {
+    // Ngày 15/12 thuộc Tuần 03, nhưng khách đang chọn Tuần 04 → giữ Tuần 04
+    autoSelectTable('expense', true, '15/12/2026');
+  });
+
+  assert.strictEqual(tableSelect.value, 'w4');
+});
+
+test('updateTargetPreview — nhắc nhẹ khi ngày khác tuần đang chọn (vẫn ghi bảng đang chọn)', () => {
+  const tableSelect = makeSelect([
+    { value: 'w4', label: 'Tuần 04 · 21/12-27/12 · 0 dòng', kind: 'expense', week: 4 }
+  ], 'w4');
+  const box = { textContent: '' };
+  const win = { TABLE_PICKED: true };
+
+  withDom({ tableSelect, writeTarget: box, pDate: { value: '15/12/2026 12:27' } }, win, () => {
+    updateTargetPreview();
+  });
+
+  assert.match(box.textContent, /Tuần 04/);
+  assert.match(box.textContent, /thuộc Tuần 03/);
+});
+
+test('updateTargetPreview — không nhắc khi ngày đúng tuần đang chọn', () => {
+  const tableSelect = makeSelect([
+    { value: 'w4', label: 'Tuần 04 · 21/12-27/12 · 0 dòng', kind: 'expense', week: 4 }
+  ], 'w4');
+  const box = { textContent: '' };
+  const win = { TABLE_PICKED: true };
+
+  withDom({ tableSelect, writeTarget: box, pDate: { value: '22/12/2026 12:27' } }, win, () => {
+    updateTargetPreview();
+  });
+
+  assert.strictEqual(box.textContent, '📋 Sẽ ghi vào: Tuần 04 · 21/12-27/12 · 0 dòng');
 });
 
 test('autoSelectTable — fallback theo tên bảng khi thiếu data-kind', () => {

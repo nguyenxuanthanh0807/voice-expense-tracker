@@ -9,7 +9,7 @@ const assert = require('node:assert');
 require('../test-support/env');
 
 const {
-  weekOf, rawName, optionLabel, buildTableOptions, pickWeekTable
+  weekOf, rawName, optionLabel, weekRangeOf, buildTableOptions, pickWeekTable
 } = require('../src/table-options');
 
 /** Bảng giả giống kết quả detectTables() */
@@ -121,6 +121,42 @@ test('optionLabel — ưu tiên dataRows (bỏ dòng trắng) nếu có', () => 
     optionLabel({ key: 'TỔNG CHI TUẦN 04', rows: 2, dataRows: 0 }),
     'Tuần 04 · 0 dòng'
   );
+});
+
+test('weekRangeOf — tính khoảng ngày từ số tuần + tháng của tab', () => {
+  assert.strictEqual(weekRangeOf(3, { month: 12, year: 2026 }), '14/12-20/12');
+  assert.strictEqual(weekRangeOf(4, { month: 12, year: 2026 }), '21/12-27/12');
+  assert.strictEqual(weekRangeOf(1, { month: 2, year: 2027 }), '01/02-07/02');
+  // Thiếu năm / số tuần sai → rỗng (để dùng khoảng ghi trong ô tiêu đề)
+  assert.strictEqual(weekRangeOf(3, { month: 12, year: null }), '');
+  assert.strictEqual(weekRangeOf(0, { month: 12, year: 2026 }), '');
+  assert.strictEqual(weekRangeOf(3, null), '');
+});
+
+test('optionLabel — khoảng ngày đúng tháng kể cả khi ô tiêu đề Sheet bị cũ', () => {
+  // THÁNG 12/2026: tuần 3 = 14/12-20/12, nhưng ô A trong Sheet còn "TUẦN 12-13/12"
+  const stale = tbl('TỔNG CHI TUẦN 03', 15, ['TUẦN 12-13/12', 'Chi phí (Anh trả)']);
+  assert.strictEqual(
+    optionLabel(stale, { month: 12, year: 2026 }),
+    'Tuần 03 · 14/12-20/12 · 15 dòng'
+  );
+  // Không truyền tháng → ô tiêu đề kiểu cũ "12-13/12" không phải khoảng tuần → bỏ
+  assert.strictEqual(optionLabel(stale), 'Tuần 03 · 15 dòng');
+  // Ô tiêu đề đúng dạng "14/12-20/12" (các tab 2027) → dùng được khi thiếu tháng
+  const proper = tbl('TỔNG CHI TUẦN 01', 5, ['01/02-07/02', 'Chi phí (Anh trả)']);
+  assert.strictEqual(optionLabel(proper), 'Tuần 01 · 01/02-07/02 · 5 dòng');
+});
+
+test('buildTableOptions — mỗi tuần kèm khoảng ngày để khách khỏi nhầm', () => {
+  const opts = buildTableOptions([
+    tbl('TỔNG CHI TUẦN 03', 15, ['TUẦN 12-13/12']),
+    tbl('TỔNG CHI TUẦN 04', 0, ['TUẦN 19-20/12'])
+  ], 'TỔNG CHI TUẦN 03', { month: 12, year: 2026 });
+
+  assert.deepStrictEqual(opts.map(o => o.label), [
+    'Tuần 03 · 14/12-20/12 · 15 dòng',
+    'Tuần 04 · 21/12-27/12 · 0 dòng'
+  ]);
 });
 
 test('buildTableOptions — rỗng / null an toàn', () => {
