@@ -91,9 +91,11 @@ app.post('/api/submit-expense', requireLogin,
     // Đang ở bảng tuần → tự chuyển sang đúng tuần của ngày ghi (khớp Sheet).
     // tableManual=true: khách đã tự chọn bảng/tuần trên app → ghi đúng bảng đó,
     // KHÔNG tự nhảy tuần (tránh "chọn Tuần 04 mà vào Tuần 03").
+    const tabParts = parseMonthTab(current.title);
     const focused = tableManual === true
       ? { table, adjusted: null }
-      : pickWeekTable(tables, table, entryDateParts(date), parseMonthTab(current.title));
+      : pickWeekTable(tables, table,
+        entryDateParts(date, tabParts && tabParts.year), tabParts);
     table = focused.table;
     const weekAdjusted = focused.adjusted;
     // Chống ghi trùng: cùng nội dung + số tiền vừa được ghi trong 2 phút

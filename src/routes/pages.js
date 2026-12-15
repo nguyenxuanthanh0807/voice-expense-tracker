@@ -62,6 +62,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let tableOptions = [];
   let currentTableLabel = '';
   let tablePicked = false;
+  let sheetMonth = null;
 
   try {
     const requestedSheetId = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : null;
@@ -104,11 +105,11 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     // nhảy tuần theo ngày). "picked=1" do switchTable() gắn vào URL.
     tablePicked = String(req.query.picked || '') === '1';
 
-    // Tháng của tab để tính khoảng ngày từng tuần (tab "THÁNG 12" không có năm
-    // → lấy năm hiện tại theo giờ VN).
+    // Tháng của tab để tính khoảng ngày từng tuần + ngày mặc định khi ghi
+    // (tab "THÁNG 12" không có năm → lấy năm hiện tại theo giờ VN).
     const tabMonth = parseMonthTab(sheetTitle);
     const todayMonth = monthOfDate(getTodayVN());
-    const sheetMonth = tabMonth
+    sheetMonth = tabMonth
       ? { month: tabMonth.month, year: tabMonth.year || (todayMonth && todayMonth.year) }
       : null;
 
@@ -253,6 +254,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     tableOptions,
     currentTableLabel,
     tablePicked,
+    sheetMonth,
     historyCols,
     recent,
     recentBy,

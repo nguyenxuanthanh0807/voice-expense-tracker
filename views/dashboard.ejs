@@ -620,6 +620,9 @@
       today: '<%= todayVN %>',
       yesterday: '<%= yesterdayVN %>'
     };
+    // Tháng của tab đang mở (vd {month:3, year:2027}) — để ngày mặc định khi
+    // ghi theo đúng tháng của tab. null = tab không phải tab tháng (du lịch…).
+    window.SHEET_MONTH = <%- JSON.stringify(sheetMonth || null) %>;
 
     // PWA: đăng ký service worker để cài được lên màn hình chính
     if ('serviceWorker' in navigator) {
@@ -641,7 +644,7 @@
     });
   </script>
   <script src="/js/nav.js?v=1"></script>
-  <script src="/js/parser.js?v=29"></script>
+  <script src="/js/parser.js?v=30"></script>
   <script src="/js/recognition.js?v=27"></script>
   <script src="/js/ui.js?v=37"></script>
   <script src="/js/sheets.js?v=1"></script>

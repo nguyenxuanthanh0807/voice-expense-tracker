@@ -295,6 +295,23 @@ const Parser = (function () {
     return `${p.d}/${p.mo}/${p.y}`;
   }
 
+  /**
+   * Tháng của tab đang mở (server render `window.SHEET_MONTH`).
+   * null = tab không phải tab tháng (du lịch, bản sao staging…).
+   */
+  function tabMonth() {
+    const v = (typeof window !== 'undefined' && window.SHEET_MONTH) || null;
+    if (!v) return null;
+    const month = Number(v.month);
+    const year = Number(v.year);
+    if (!(month >= 1 && month <= 12) || !(year > 1900)) return null;
+    return { month, year };
+  }
+
+  function daysInMonth(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+
   /** Cộng/trừ ngày trên {d,m,y} (dùng UTC để qua tháng/năm vẫn đúng) */
   function shiftDateParts(p, days) {
     const d = new Date(Date.UTC(p.y, p.mo - 1, p.d + days));
@@ -304,6 +321,7 @@ const Parser = (function () {
   function extractDate(text) {
     const t = text.toLowerCase();
     const { today, yesterday } = serverDates();
+    const tab = tabMonth();
 
     // Ngày kiểu nói vùng miền
     if (/\bhôm kia\b/.test(t)) {
@@ -324,11 +342,20 @@ const Parser = (function () {
     if (m) {
       const d = parseInt(m[1], 10);
       const mo = parseInt(m[2], 10);
-      let y = m[3] ? parseInt(m[3], 10) : today.y;
+      // Thiếu năm → năm của tab đang mở (vd ghi "15/3" trong tab THÁNG 3-2027
+      // phải ra 15/3/2027, không phải 2026)
+      let y = m[3] ? parseInt(m[3], 10) : (tab ? tab.year : today.y);
       if (y < 100) y += 2000;
       if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
         return `${d}/${mo}/${y}`;
       }
+    }
+
+    // Không nói ngày → đang mở tab tháng khác tháng hiện tại (ghi trước/ghi bù)
+    // thì mặc định cùng ngày trong tháng của tab (kẹp theo số ngày của tháng).
+    if (tab && (tab.month !== today.mo || tab.year !== today.y)) {
+      const d = Math.min(today.d, daysInMonth(tab.year, tab.month));
+      return `${d}/${tab.month}/${tab.year}`;
     }
     return partsToDate(today);
   }

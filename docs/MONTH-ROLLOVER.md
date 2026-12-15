@@ -22,6 +22,21 @@ nhầm vào tab tháng cũ.
   sẽ bị **hỏi xác nhận** (409 `monthMismatch`).
 - Tắt tự chọn: `AUTO_MONTH_TAB=0` (dùng đúng `SHEET_GID`).
 
+## Ghi trước / ghi bù tháng khác (tab tương lai hoặc tháng cũ)
+
+Mở đúng tab tháng muốn ghi (vd `THÁNG 3-2027` dù chưa tới tháng 3) — app vẫn ghi bình thường:
+
+- **Ngày mặc định theo tháng của tab**: hôm nay 15/12/2026, mở `THÁNG 3-2027` mà không
+  nói ngày → app điền `15/3/2027` (cùng ngày, kẹp theo số ngày của tháng; tháng 2 → 28).
+- **Thiếu năm → lấy năm của tab**: "15/3" trong `THÁNG 3-2027` → `15/3/2027`.
+  Ghi đủ năm thì tôn trọng năm khách ghi (`15/3/2026` vẫn là 2026).
+- Bảng tuần tự chọn theo ngày: `15/3/2027` → `TUẦN 03` của tháng 3.
+- Banner dashboard báo *"Đang mở THÁNG 3-2027 — khoản ghi vào đây sẽ tính cho Tháng 3/2027"*
+  và chỉ đường về tab tháng hiện tại.
+- **Tổng tháng tính theo NGÀY ghi**, không theo tên tab. Cố ghi ngày tháng 12 vào tab
+  tháng 3 → app hỏi xác nhận; nếu vẫn ghi, khoản đó **không** vào tổng tháng 3.
+- Tab tháng đang **ẩn** trong Google Sheets không hiện trong ô chọn → unhide trước khi ghi.
+
 ## Backup trước khi sửa tab thật
 
 ```bash
