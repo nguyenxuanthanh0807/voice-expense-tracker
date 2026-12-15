@@ -9,6 +9,7 @@
     "check": "node scripts/check-sheet.js",
     "verify": "node scripts/verify-credentials.js",
     "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage",
     "format-dates": "node scripts/format-dates.js",
     "date-column-text": "node scripts/date-column-to-text.js",
     "fix-black-rows": "node scripts/fix-black-rows.js",

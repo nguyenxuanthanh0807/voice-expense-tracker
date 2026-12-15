@@ -44,6 +44,7 @@ docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADV
 ```bash
 npm start                  # chạy local (http://localhost:3000)
 npm test                   # unit test (không cần mạng)
+npm run test:coverage      # đo độ phủ (Node built-in, không cần cài thêm)
 npm run check              # dry-run: đọc Sheet, in bảng + dòng sẽ ghi (KHÔNG ghi)
 npm run check -- --sheet "THÁNG 1-2027"  # chỉ kiểm tra 1 tab
 npm run explain -- --sheet "THÁNG 12"   # giải thích cột ngày/tiền/ghi chú
