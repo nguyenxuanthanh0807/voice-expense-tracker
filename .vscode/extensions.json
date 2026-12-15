@@ -1,0 +1,27 @@
+{
+  "recommendations": [
+    "sst-dev.opencode",
+    "eamodio.gitlens",
+    "esbenp.prettier-vscode",
+    "vscode-icons-team.vscode-icons",
+    "github.vscode-github-actions",
+    "redhat.vscode-yaml"
+  ],
+  "unwantedRecommendations": [
+    "redhat.java",
+    "vscjava.vscode-java-pack",
+    "vscjava.vscode-maven",
+    "vscjava.vscode-gradle",
+    "vscjava.vscode-spring-boot-dashboard",
+    "vmware.vscode-boot-dev-pack",
+    "ms-kubernetes-tools.vscode-kubernetes-tools",
+    "ms-azuretools.vscode-docker",
+    "ms-azuretools.vscode-containers",
+    "ms-vscode-remote.remote-containers",
+    "docker.docker",
+    "mtxr.sqltools",
+    "vinicioslc.adb-interface-vscode",
+    "cucumberopen.cucumber-official",
+    "google.google-antigravity"
+  ]
+}
