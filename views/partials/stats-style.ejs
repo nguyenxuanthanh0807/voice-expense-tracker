@@ -1,0 +1,330 @@
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #eef1f6; min-height: 100vh; color: #1f2430;
+    }
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white; padding: 16px 22px;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px;
+    }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .nav-btn {
+      color: #fff; text-decoration: none; font-size: 12px;
+      background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.45);
+      padding: 6px 10px; border-radius: 8px;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,.3); }
+
+    /* Menu ☰ cho điện thoại */
+    .menu-btn {
+      display: none; background: rgba(255,255,255,.16); color: #fff;
+      border: 1px solid rgba(255,255,255,.45); border-radius: 8px;
+      font-size: 18px; line-height: 1; padding: 6px 10px; cursor: pointer;
+    }
+    .menu-btn:hover { background: rgba(255,255,255,.3); }
+    .nav-menu { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    @media (max-width: 640px) {
+      .header { position: relative; }
+      .menu-btn { display: inline-flex; }
+      .nav-menu {
+        display: none; position: absolute; top: 100%; left: 12px; right: 12px;
+        background: #fff; border-radius: 12px; padding: 10px; gap: 8px;
+        flex-direction: column; align-items: stretch; z-index: 45;
+        box-shadow: 0 14px 34px rgba(20, 30, 60, .22);
+      }
+      .nav-menu.open { display: flex; }
+      .nav-menu .nav-btn {
+        color: #4c5bd4; background: #f3f5ff; border-color: #dfe3ff;
+        text-align: left; font-size: 13px; padding: 10px 12px;
+      }
+      .nav-menu .nav-btn:hover { background: #eceeff; }
+      .nav-menu .user-chip {
+        color: #2a2f3c; justify-content: flex-start; flex-wrap: wrap;
+        border-top: 1px solid #eef1f6; padding-top: 8px;
+      }
+      .nav-menu .user-name { color: #5b6478; max-width: 100%; }
+      .nav-menu .avatar { border-color: #dfe3ff; }
+      .nav-menu .avatar-text { background: #eef1f6; color: #4c5bd4; }
+      .nav-menu .logout-btn { color: #c0392b; background: #fff; border-color: #f3c9c5; }
+    }
+
+    .user-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+      border: 2px solid rgba(255,255,255,.75); flex: none;
+    }
+    .avatar-text {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,.22); font-weight: 700;
+    }
+    .user-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .logout-btn {
+      background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.45);
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
+    }
+    .logout-btn:hover { background: rgba(255,255,255,.3); }
+
+    .main { max-width: 640px; margin: 0 auto; padding: 20px 20px 60px; }
+
+    .card {
+      background: white; border-radius: 16px; padding: 22px;
+      box-shadow: 0 4px 18px rgba(20,30,60,.07); margin-bottom: 18px;
+    }
+    .card h2 { font-size: 16px; margin-bottom: 14px; color: #2a2f3c; }
+
+    .field-label {
+      display: block; font-size: 12px; font-weight: 600; color: #6b7280;
+      margin-bottom: 6px; text-transform: uppercase; letter-spacing: .3px;
+    }
+    .tab-select, .month-input {
+      box-sizing: border-box; display: block;
+      width: 100%; max-width: 100%; min-width: 0;
+      height: 44px; padding: 0 12px; border-radius: 10px;
+      border: 2px solid #e2e6ef; font-family: inherit;
+      font-size: 14px; line-height: normal; margin-bottom: 14px;
+      background: #fafbff; color: #333; text-align: left;
+    }
+    .month-input { text-align: center; }
+    .month-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .month-row .month-input { flex: 1; min-width: 0; margin-bottom: 0; }
+    .month-nav {
+      flex: none; width: 44px; height: 44px; border-radius: 10px;
+      border: 2px solid #e2e6ef; background: #fafbff; color: #4c5bd4;
+      font-size: 20px; line-height: 1; cursor: pointer;
+    }
+    .month-nav:hover { background: #eef1ff; }
+    /* iOS/Safari vẽ chữ trong shadow DOM của input ngày/tháng →
+       chỉ text-align không đủ, phải căn giữa cả phần ruột này. */
+    .month-input::-webkit-date-and-time-value {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 1.5em; text-align: center;
+    }
+    input.tab-select[type="date"]::-webkit-date-and-time-value {
+      display: flex; align-items: center; justify-content: flex-start;
+      min-height: 1.5em; text-align: left;
+    }
+    /* iOS/Safari: ô ngày & tháng là control native → tự cao/rộng hơn.
+       Trên mobile tắt giao diện native để chúng bằng đúng các ô còn lại.
+       Font 16px để Safari không tự zoom trang khi bấm vào ô nhập. */
+    @media (max-width: 640px) {
+      .tab-select, .month-input { font-size: 16px; }
+      input.month-input,
+      input.tab-select[type="date"] {
+        -webkit-appearance: none;
+        appearance: none;
+        height: 44px;
+        padding: 0 12px;
+      }
+      input.month-input { text-align: center; }
+      input.tab-select[type="date"] { text-align: left; }
+    }
+    .tab-select:focus, .month-input:focus { outline: none; border-color: #667eea; }
+
+    .hint { font-size: 13px; color: #5b6478; min-height: 18px; }
+    .hint.error { color: #c0392b; }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 18px;
+    }
+    .stat {
+      background: white; border-radius: 14px; padding: 16px;
+      box-shadow: 0 4px 18px rgba(20,30,60,.07); min-width: 0;
+    }
+    .stat span { display: block; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+    .stat strong { font-size: 20px; color: #2a2f3c; overflow-wrap: anywhere; }
+    .stat .delta { display: block; font-size: 12px; margin-top: 6px; color: #7a8194; }
+    .stat .delta.up { color: #c0392b; }
+    .stat .delta.down { color: #1e8e5a; }
+
+    .profit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .profit-grid .stat { background: #f7f8fc; box-shadow: none; padding: 12px; }
+    .profit-grid .stat strong { font-size: 17px; }
+    .profit-net.profit { color: #1e8e5a; }
+    .profit-net.loss { color: #c0392b; }
+    .profit-net.even { color: #7a8194; }
+
+    .goals-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .goals-head h2 { margin-bottom: 0; }
+    .goal-add {
+      flex: none; border: 1px solid #dfe3ff; background: #f5f6ff; color: #4c5bd4;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .goal-add:hover { background: #eceeff; }
+    .goal-copy {
+      margin-top: 10px; border: 1px solid #e2e6ef; background: #fff; color: #4b5563;
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .goal-copy:hover { background: #f6f7fb; }
+
+    .goal-item { padding: 12px 0; border-bottom: 1px dashed #e7ebf3; }
+    .goal-item:last-child { border-bottom: none; }
+    .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .goal-title { font-weight: 600; color: #2a2f3c; font-size: 14px; }
+    .goal-item.over .goal-title { color: #c0392b; }
+    .goal-sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .goal-actions { display: flex; gap: 6px; flex: none; }
+    .goal-actions button {
+      background: none; border: 1px solid #e2e6ef; border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; color: #667eea; cursor: pointer;
+      min-height: 32px;
+    }
+    .goal-actions button:hover { background: #f3f5ff; }
+    .goal-bar {
+      height: 8px; background: #eef1f6; border-radius: 999px;
+      overflow: hidden; margin: 8px 0 6px;
+    }
+    .goal-bar > div {
+      height: 100%; width: 0; background: #e3342f;
+      border-radius: 999px; transition: width .3s;
+    }
+    .goal-bar > div.done { background: #22a04a; }
+    .goal-bar > div.warn { background: #f0a500; }
+    .goal-bar > div.over { background: #e3342f; }
+    .goal-meta { font-size: 13px; color: #5b6478; line-height: 1.45; white-space: pre-line; }
+
+    .goal-form { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e7ebf3; }
+    .goal-presets { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 10px; }
+    .goal-presets button {
+      border: 1px solid #dfe3ff; background: #f5f6ff; color: #4c5bd4;
+      border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+    }
+    .goal-presets button:hover { background: #eceeff; }
+    .goal-hint { font-size: 12px; color: #7a8194; margin-top: 4px; }
+.goal-error { color: #c0392b; font-weight: 500; }
+.goal-warn { color: #b26a00; }
+    .goal-actions-row { display: flex; gap: 8px; margin-top: 10px; }
+    .goal-save {
+      flex: 1; padding: 12px; background: #22a04a; color: white; border: none;
+      border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .goal-save:disabled { opacity: .55; cursor: not-allowed; }
+    .goal-cancel {
+      padding: 12px 16px; background: #fff; border: 1px solid #d1d5db;
+      border-radius: 10px; color: #6b7280; font-size: 14px; cursor: pointer;
+    }
+
+    /* Popup (modal) cho thêm/sửa mục tiêu + xác nhận xoá */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; display: none;
+      background: rgba(20, 24, 38, .55); padding: 16px;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .modal-backdrop.show { display: block; }
+    .modal {
+      background: #fff; border-radius: 14px; max-width: 520px;
+      margin: 32px auto; padding: 16px 18px 18px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .25);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .modal-title { margin: 0; font-size: 16px; font-weight: 600; color: #2a2f3c; }
+    .modal-close {
+      border: none; background: none; color: #6b7280; font-size: 18px;
+      line-height: 1; padding: 6px 8px; min-width: 36px; min-height: 36px;
+      cursor: pointer; border-radius: 8px;
+    }
+    .modal-close:hover { background: #f3f5ff; }
+    .modal .goal-form { margin-top: 0; padding-top: 0; border-top: none; }
+    .confirm-box { max-width: 400px; }
+    .confirm-text {
+      font-size: 14px; color: #5b6478; line-height: 1.5;
+      margin: 4px 0 14px; white-space: pre-line;
+    }
+    .btn-danger { background: #e3342f; }
+    /* iOS/Safari không tôn trọng overflow:hidden trên body → phải position: fixed */
+    body.modal-open {
+      position: fixed; left: 0; right: 0; width: 100%;
+      overflow: hidden;
+    }
+    .toast-stats {
+      position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 70;
+      transform: translateX(-50%) translateY(12px);
+      background: #1f2533; color: #fff; padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; max-width: 90vw; text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast-stats.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    @media (max-width: 560px) { .modal { margin: 8px auto; } }
+
+    .chart-scroll {
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin; padding-bottom: 2px;
+    }
+    .chart-wrap { position: relative; height: 260px; min-width: 100%; }
+    .empty { font-size: 14px; color: #6b7280; text-align: center; padding: 10px 0; }
+
+    .notes { list-style: none; }
+    .notes li {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 0; border-bottom: 1px dashed #e7ebf3; font-size: 14px;
+    }
+    .notes li:last-child { border-bottom: none; }
+    .notes .note-name {
+      flex: 1 1 auto; min-width: 0; color: #2a2f3c;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .notes .note-count {
+      flex: none; color: #6b7280; font-size: 12px;
+      background: #f3f5fa; border-radius: 999px; padding: 2px 8px;
+    }
+    .notes .note-money { flex: none; color: #4c5bd4; font-weight: 600; text-align: right; }
+
+    .payer-row {
+      display: flex; justify-content: space-between; padding: 9px 0;
+      border-bottom: 1px dashed #e7ebf3; font-size: 14px;
+    }
+    .payer-row:last-child { border-bottom: none; }
+    .payer-row .week-label { color: #2a2f3c; }
+    .payer-row .week-sub { color: #6b7280; font-size: 12px; margin-left: 6px; }
+    .payer-row.week-empty .week-label,
+    .payer-row.week-empty strong { color: #6b7280; font-weight: 500; }
+
+    .insights { list-style: none; }
+    .insights li {
+      display: flex; gap: 10px; padding: 10px 0;
+      border-bottom: 1px dashed #e7ebf3; font-size: 14px;
+    }
+    .insights li:last-child { border-bottom: none; }
+    .insights .ico { flex: none; font-size: 18px; line-height: 1.3; }
+    .insights .body { min-width: 0; }
+    .insights .ttl { font-weight: 600; color: #2a2f3c; }
+    .insights .txt { color: #5b6478; font-size: 13px; line-height: 1.45; margin-top: 2px; }
+    .insights li.warn .ttl { color: #b35a00; }
+    .insights li.good .ttl { color: #1e8e5a; }
+
+    .ai-box {
+      margin-top: 14px; padding: 12px; border-radius: 10px;
+      background: #f5f6ff; border: 1px solid #dfe3ff;
+    }
+    .ai-box .ai-title {
+      font-size: 12px; font-weight: 700; color: #4c5bd4;
+      margin-bottom: 6px; text-transform: uppercase; letter-spacing: .3px;
+    }
+    .ai-box p { font-size: 13px; line-height: 1.55; color: #3a4152; white-space: pre-line; }
+
+    .readonly { font-size: 12px; color: #6b7280; text-align: center; }
+    .app-footer { text-align: center; font-size: 12px; color: #6b7280; margin-top: 8px; }
+
+    @media (max-width: 640px) {
+      .goal-add { padding: 8px 14px; min-height: 36px; }
+      .goal-actions button { min-height: 36px; padding: 6px 12px; }
+    }
+
+    @media (max-width: 420px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .profit-grid { grid-template-columns: 1fr 1fr; }
+      .profit-grid .stat:last-child { grid-column: 1 / -1; }
+      .stat strong { font-size: 17px; }
+    }

@@ -4,12 +4,7 @@
 // =====================================================
 
 const { withTime } = require('./time');
-
-/** Format số → "50.000 đ" (kiểu VN) */
-function formatVND(num) {
-  if (!num && num !== 0) return '';
-  return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
-}
+const { formatVND } = require('../shared/format');
 
 /** Gộp nội dung chi tiêu + số tiền vào 1 chuỗi ghi chú */
 function buildNoteText(note, category, amount) {

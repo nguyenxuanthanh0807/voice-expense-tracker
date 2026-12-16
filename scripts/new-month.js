@@ -21,7 +21,8 @@ const {
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { parseMonthTab } = require('../src/month-tab');
 const {
-  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow
+  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, MAX_WEEK,
+  WEEK_TABLE_RE, ANH_TABLE_RE
 } = require('../src/week-labels');
 
 const APPLY = process.argv.includes('--yes');
@@ -50,8 +51,8 @@ function cellRange(title, col0, r1, r2) {
 /** 4 bảng TỔNG CHI TUẦN, xếp theo dòng header */
 function weeklyTables(tables) {
   return tables.filter(t => t.kind === 'expense' &&
-    /tổng chi tuần/.test(normalizeCell(t.label + ' ' + t.key)) &&
-    !/tiền chi của anh/.test(normalizeCell(t.label + ' ' + t.key)))
+    WEEK_TABLE_RE.test(normalizeCell(t.label + ' ' + t.key)) &&
+    !ANH_TABLE_RE.test(normalizeCell(t.label + ' ' + t.key)))
     .sort((a, b) => a.headerRow - b.headerRow);
 }
 
@@ -59,7 +60,7 @@ function weeklyTables(tables) {
 function weekLabelData(title, tables, year, month, sourceRows) {
   const list = weeklyTables(tables);
   if (list.length < 4) return [];
-  const maxWeeks = Math.min(list.length, 5);
+  const maxWeeks = Math.min(list.length, MAX_WEEK);
   const labels = weekLabelsForMonth(year, month, maxWeeks);
   const data = [];
   for (let i = 0; i < maxWeeks; i++) {

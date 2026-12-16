@@ -23,10 +23,7 @@ const { TEMPLATES, TRAVEL_CATEGORIES } = require('../sheet-templates');
 const { defaultSheetId, sortSheetsForPicker, monthRolloverWarning,
   parseMonthTab, monthOfDate } = require('../month-tab');
 
-/** 125000 → "125.000" (dòng TỔNG dưới bảng lịch sử) */
-function formatTotal(n) {
-  return new Intl.NumberFormat('vi-VN').format(Number(n) || 0);
-}
+const { formatNumber: formatTotal } = require('../../shared/format');
 
 module.exports = function register(app) {
 app.get('/', (req, res) => {

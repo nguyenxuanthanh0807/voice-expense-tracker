@@ -18,6 +18,7 @@ const {
 } = require('../src/tables');
 const { isReadOnlySheet } = require('../src/sheet-tabs');
 const { parseMonthTab, monthOfDate, monthLabel } = require('../src/month-tab');
+const { WEEK_TABLE_RE, ANH_TABLE_RE, INCOME_TABLE_RE } = require('../src/week-labels');
 
 function argValue(names) {
   const argv = process.argv.slice(2);
@@ -76,9 +77,9 @@ function quoteTitle(title) {
   }
 
   const byName = re => tables.find(t => re.test(normalizeCell(t.label + ' ' + t.key)));
-  const weekly = tables.filter(t => /tổng chi tuần/.test(normalizeCell(t.label + ' ' + t.key)));
-  const income = tables.find(t => t.kind === 'income') || byName(/tổng thu/);
-  const anh = byName(/tiền chi của anh/);
+  const weekly = tables.filter(t => WEEK_TABLE_RE.test(normalizeCell(t.label + ' ' + t.key)));
+  const income = tables.find(t => t.kind === 'income') || byName(INCOME_TABLE_RE);
+  const anh = byName(ANH_TABLE_RE);
 
   if (!income) errors.push('Thiếu bảng thu nhập (TỔNG THU CHẠY SHIP).');
   if (weekly.length < 4) {

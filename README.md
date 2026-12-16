@@ -173,7 +173,7 @@ push / pull request
    └─ GitHub Actions (ci.yml)
         ├─ npm ci
         ├─ node --check (server, api, public/js, scripts)
-        ├─ npm test            → 22 test (parser, nhận diện bảng, ghi dòng)
+        ├─ npm test            → unit test + route test (không cần credentials)
         └─ khởi động app + gọi thử trang chủ
 
 push lên master
@@ -189,7 +189,7 @@ push lên master
 Chạy test ở máy:
 
 ```bash
-npm test        # 22 test, không cần credentials
+npm test        # toàn bộ test, không cần credentials
 npm run check   # dry-run trên Sheet thật (không ghi)
 npm run verify  # kiểm tra credentials + kết nối
 ```
@@ -220,10 +220,17 @@ voice-expense-tracker/
 │   └── js/
 │       ├── recognition.js # Web Speech API handler
 │       ├── parser.js      # Parse tiếng Việt → structured data
-│       └── ui.js          # Giao diện tương tác
+│       ├── ui-*.js        # Giao diện: bảng/form/ghi/lịch sử/tiện ích
+│       ├── stats-*.js     # Trang thống kê: core/render/goals/form/popups
+│       └── sw.js          # Service worker (PWA)
+├── shared/                # Module dùng chung server + browser (week.js, format.js)
+├── src/                   # Logic server (hàm thuần + routes)
+├── test/                  # Unit test + test route (Sheets giả)
 ├── views/
 │   ├── welcome.ejs        # Trang giới thiệu (không có login)
-│   └── dashboard.ejs      # Trang chính (mic + gõ tay + lịch sử)
+│   ├── dashboard.ejs      # Trang chính (mic + gõ tay + lịch sử)
+│   ├── stats.ejs          # Trang thống kê
+│   └── partials/          # CSS tách riêng của dashboard/stats
 └── README.md
 ```
 

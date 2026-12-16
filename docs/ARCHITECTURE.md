@@ -32,8 +32,9 @@ src/
     api.js                # /api/sheets, /api/tables, /api/submit-expense, /api/undo, /api/history
     payer.js              # /api/set-payer (tích "Ai Chi" ngay trên app)
     stt.js                # /api/transcribe, /api/stt-status
-views/                    # EJS (welcome, dashboard, stats)
-public/                   # JS/CSS/PWA (parser, recognition, ui, sw.js)
+views/                    # EJS (welcome, dashboard, stats) + partials/ (CSS)
+public/                   # JS/CSS/PWA (parser, recognition, ui-*, stats-*, sw.js)
+shared/                   # module thuần dùng chung server + browser (week.js, format.js)
 scripts/                  # công cụ chạy tay (check, audit, E2E)
 test/                     # node:test
 test-support/             # Sheets giả in-memory + fixtures (test route không cần credentials)
@@ -64,7 +65,10 @@ Google Sheets API
 ## Quy ước code
 
 1. **1 file = 1 việc**, không file nào quá **350 dòng** (có script kiểm tra).
+   Client/views/test có file cũ vượt nằm trong danh sách `DEBT` của
+   `scripts/check-file-size.js`: không được phình thêm, tách bớt thì hạ trần.
 2. Hàm **thuần** (không gọi mạng) nằm ở `tables.js`, `time.js` → test được không cần credentials.
+   Module thuần dùng chung **client + server** (tuần, format số) nằm ở `shared/`.
 3. Hàm gọi Google API chỉ nằm trong `sheets-client.js`, `writer.js`, `format.js`, `users.js`, `log.js`.
 4. **Refactor ≠ fix**: commit refactor không đổi hành vi; sửa lỗi là commit riêng.
 5. Mọi ngày giờ phải đi qua `src/time.js` (giờ VN), không dùng `new Date()` rải rác.
@@ -80,10 +84,12 @@ Xem `.env.example`. Trên Vercel, các biến bắt buộc: `SPREADSHEET_ID`, `S
 `npm test` chạy 2 lớp test, đều không cần mạng:
 
 1. **Hàm thuần** (`test/*.test.js`): `tables.js`, `time.js`, `undo.js`, `auth.js`…
-2. **Route + middleware thật** (`test/routes-api.test.js`): dựng app từ `server.js` nhưng
-   thay `src/sheets-client` bằng **Sheets giả in-memory** (`test-support/fake-sheets.js`).
-   Nhờ vậy test được ghi/hoàn tác/chống trùng/CSRF/401 mà không cần credentials và
-   **không thể chạm Sheet thật** (mọi lời gọi Google API đều đi qua client giả).
+2. **Route + middleware thật** (`test/routes-*.test.js`, tách theo domain): dựng app từ
+   `server.js` nhưng thay `src/sheets-client` bằng **Sheets giả in-memory**
+   (`test-support/fake-sheets.js`). Phần dựng server + helper dùng chung nằm ở
+   `test-support/route-harness.js`. Nhờ vậy test được ghi/hoàn tác/chống trùng/CSRF/401
+   mà không cần credentials và **không thể chạm Sheet thật** (mọi lời gọi Google API đều
+   đi qua client giả).
 
 Cơ chế thay thế: `fake.install()` ghi đè `require.cache` của `src/sheets-client`
 **trước khi** `require('../server')`. Env trong test là giá trị giả

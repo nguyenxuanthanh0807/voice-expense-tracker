@@ -270,7 +270,7 @@ CI chạy: `node --check` các file JS, validate `manifest.webmanifest` + `verce
 | Không đăng nhập được trên iPhone (PWA) | Google chặn sign-in trong chế độ standalone | Mở link bằng **Safari** để đăng nhập, sau đó mở lại PWA |
 | **500** "Chưa cấu hình Service Account" | Thiếu/sai `GOOGLE_SERVICE_ACCOUNT_JSON` | Dán lại JSON **trên 1 dòng**, giữ nguyên `\n` trong `private_key` |
 | Mic không bấm được | Trang chạy HTTP (không phải HTTPS) | Dùng link `https://…`; hoặc dùng nút **Gõ tay** |
-| Sửa code rồi mà app vẫn như cũ | Service worker cache `ui.js` | Tải lại app **2 lần** / xoá cache trình duyệt |
+| Sửa code rồi mà app vẫn như cũ | Service worker cache JS (`ui-*.js`, `stats-*.js`, `/shared/*.js`) | Tải lại app **2 lần** / xoá cache trình duyệt |
 | Ghi báo lỗi `protected cell` | Vùng đó bị khoá trong Sheet | Sheet → Data → Protect → bỏ bảo vệ vùng cần ghi |
 | Cột `NGÀY` chỉ hiện ngày | Cột Table kiểu `DATE` | `npm run format-dates` |
 | `NGÀY` hiện số `46359,64861` | Cột Table kiểu `DROPDOWN` | `npm run date-column-text -- --yes` |
@@ -295,7 +295,7 @@ CI chạy: `node --check` các file JS, validate `manifest.webmanifest` + `verce
 
 ```
 api/index.js                  # entry point cho Vercel (export Express app)
-vercel.json                   # build @vercel/node + include views/, public/
+vercel.json                   # build @vercel/node + include views/, public/, shared/
 .vercelignore                 # không đưa credentials.json, .env, scripts/, cycles/... lên host
 .github/workflows/ci.yml      # CI: test + kiểm tra cú pháp
 .github/workflows/deploy.yml  # CD tay: gọi Vercel Deploy Hook

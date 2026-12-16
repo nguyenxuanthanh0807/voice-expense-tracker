@@ -11,7 +11,7 @@
 
 const L = require('./e2e-lib');
 const { weekOf } = require('../src/table-options');
-const { weekRanges, parseYearMonth } = require('../src/week-labels');
+const { weekRanges, parseYearMonth, MAX_WEEK, ANH_TABLE_RE } = require('../src/week-labels');
 const { monthKeyOfTitle } = require('../src/month-tab');
 
 const NOTE_WEEK = L.TEST_MARKER + ' tuan';
@@ -38,7 +38,7 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
   // Ngày test nằm trong tuần 2 của đúng tháng tab (thay vì hardcode 7/12).
   const monthKey = monthKeyOfTitle(TITLE);
   const ym = monthKey ? parseYearMonth(monthKey) : null;
-  const ranges = ym ? weekRanges(ym.year, ym.month, 5) : [];
+  const ranges = ym ? weekRanges(ym.year, ym.month, MAX_WEEK) : [];
   const targetRange = ranges.find(r => r.week === 2) || ranges[0] || null;
   const targetWeek = targetRange ? targetRange.week : 0;
   const ENTRY_DATE = targetRange ? `${targetRange.fromDay}/${ym.month}/${ym.year}` : '7/12/2026';
@@ -73,7 +73,7 @@ const isBlack = bg => !!bg && (bg.red || 0) < 0.08 && (bg.green || 0) < 0.08 && 
     const weekTable = tables.find(t => weekOf(t) === targetWeek) ||
       tables.filter(t => weekOf(t) > 0).sort((a, b) => weekOf(b) - weekOf(a))[0];
     const anhTable = tables.find(t =>
-      /tiền chi của anh/i.test(app.normalizeCell(`${t.key || ''} ${t.label || ''}`)));
+      ANH_TABLE_RE.test(app.normalizeCell(`${t.key || ''} ${t.label || ''}`)));
     const WEEK_KEY = weekTable && weekTable.key;
     const ANH_KEY = anhTable && anhTable.key;
     L.check('T1.0 nhận diện bảng tuần', !!weekTable, weekTable ? `header ${weekTable.headerRow + 1} (${WEEK_KEY})` : 'không thấy');

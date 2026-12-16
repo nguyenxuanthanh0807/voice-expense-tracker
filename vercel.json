@@ -14,7 +14,7 @@
       "use": "@vercel/node",
       "config": {
         "maxDuration": 60,
-        "includeFiles": ["views/**", "public/**"]
+        "includeFiles": ["views/**", "public/**", "shared/**"]
       }
     }
   ],

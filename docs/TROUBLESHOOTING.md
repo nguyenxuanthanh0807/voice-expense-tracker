@@ -6,7 +6,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 |---|---|---|
 | **Dòng cũ bị tô đen** sau khi thêm khoản mới | Gửi `backgroundColor: {}` — Sheets hiểu là đen | `src/config.js` (`NO_FILL_COLOR`) + `npm run fix-black-rows -- --yes` để dọn |
 | **Số tiền đè mất cột ngày** | Cột tiền trùng cột ngày (bảng có cột A tên "Tiền chi của anh") | `src/tables.js` — guard `amountCol === dateCol` |
-| Toast báo **"xoá dòng undefined"** | UI chỉ đọc `deletedRow`, nhưng mode `fill` trả `clearedRow` | `public/js/ui.js` |
+| Toast báo **"xoá dòng undefined"** | UI chỉ đọc `deletedRow`, nhưng mode `fill` trả `clearedRow` | `public/js/ui-history.js` |
 | Mở trang bị **500** với cookie lạ | `decodeURIComponent` ném lỗi khi cookie có `%` | `src/auth.js` (`parseCookies` bọc try/catch) |
 | **Nút đăng nhập Google không hiện** | CSP chặn `accounts.google.com` / `gstatic` | `src/security.js` — kiểm tra CSP, tạm đổi sang Report-Only |
 | **Không nhận ra bảng nào** | Tên cột không khớp từ khoá, hoặc bảng nằm ngoài A–J | `npm run explain -- --sheet "..."` → xem `src/tables.js` |
@@ -17,7 +17,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **409 "Khoản này vừa được ghi"** | Chống ghi trùng: cùng nội dung + số tiền trong 2 phút | Bấm xác nhận trên app để ghi tiếp (gửi `force: true`), hoặc đổi nội dung/chờ 2 phút (`findRecentDuplicate`) |
 | **409 "Tab ... là Tháng 12/2026, nhưng khoản đang ghi là Tháng 1/2027"** | Tab đang mở lệch tháng với ngày ghi (thường do chưa tạo/chọn tab tháng mới) | Chọn đúng tab tháng ở ô Sheet; hoặc xác nhận trên app để ghi bù vào tab cũ (`forceMonth`). Xem `docs/MONTH-ROLLOVER.md` |
 | **Dashboard báo "Đang mở ... nhưng hôm nay là Tháng ..." / "Chưa có tab Tháng ..."** | App tự chọn tab tháng theo lịch VN; tab tháng mới chưa tạo hoặc đang pin tab cũ | Copy tab tháng trước → đổi tên `THÁNG M-YYYY`, chạy `npm run month:check -- --sheet "THÁNG M-YYYY"`, rồi chọn tab mới. Hoặc tắt auto bằng `AUTO_MONTH_TAB=0` |
-| **Chọn "Tuần 04" nhưng dòng vào "Tuần 03"** | Trước đây app luôn tự chọn tuần theo ngày ghi, ghi đè lựa chọn tay | Đã sửa: chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" (form ghi) thì ghi đúng bảng đó, kèm nhắc "⚠️ ngày … thuộc Tuần …"; ô chọn ở phần lịch sử chỉ để xem. Nhãn tuần trên app hiện khoảng ngày (`Tuần 03 · 14/12-20/12`). `src/table-options.js` + `public/js/ui.js` |
+| **Chọn "Tuần 04" nhưng dòng vào "Tuần 03"** | Trước đây app luôn tự chọn tuần theo ngày ghi, ghi đè lựa chọn tay | Đã sửa: chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" (form ghi) thì ghi đúng bảng đó, kèm nhắc "⚠️ ngày … thuộc Tuần …"; ô chọn ở phần lịch sử chỉ để xem. Nhãn tuần trên app hiện khoảng ngày (`Tuần 03 · 14/12-20/12`). `src/table-options.js` + `public/js/ui-table.js` |
 | **Ghi vào tab tháng sau nhưng tổng tháng đó = 0** | Ngày ghi là hôm nay (tháng hiện tại), không phải tháng của tab; tổng tháng tính theo **NGÀY ghi** | App đã tự lấy ngày theo tháng của tab (mở `THÁNG 3-2027` → `15/3/2027`; gõ "15/3" → 2027). Nếu vẫn lệch, kiểm tra ô **Ngày** trước khi bấm Ghi. Xem `docs/MONTH-ROLLOVER.md` |
 | **Ghi âm báo 413 / dữ liệu quá lớn** | Audio vượt 1MB (`express.raw` trong `src/routes/stt.js`) | Nói ngắn hơn (~30 giây) rồi thử lại |
 | **429 "Bạn ghi quá nhanh"** | Giới hạn 20 lần ghi/phút/người (in-memory) | Chờ ~1 phút; giới hạn reset khi instance khởi động lại |
@@ -39,7 +39,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **Mục tiêu không hiện ở tab khác** | Mục tiêu gắn với gid của tab đang đứng | Chọn đúng tab (staging/production) khi đặt mục tiêu; xem `docs/GOALS.md` |
 | **Lưu mục tiêu thành công nhưng app không hiện** | Dòng bị ghi lệch sang cột I–R (Google append + dòng trống giữa header/dữ liệu) | Chạy `npm run fix:goals` (xem trước) rồi `-- --yes`; `saveGoal` đã chuyển sang update A–J |
 | **App vẫn hiện tab đã ẩn trong Google Sheets** | Trước v1.30.1 app không đọc `properties.hidden`, nên mọi tab (kể cả tab ẩn/backup) đều vào ô chọn | Từ v1.30.1: `src/sheet-meta.js` lọc tab ẩn; tải lại app sau ~10s (cache metadata). Ghi bằng `sheetId` cũ của tab ẩn → 400 |
-| **Voice ghi nhầm vào `TỔNG CHI TUẦN 01` dù đang mở bảng thu nhập** | Câu nói không có từ khoá thu nhập ("AHA 830k") → parser mặc định `expense`; trước đây app tự nhảy sang bảng chi phí đầu tiên | Từ v1.25: không có tín hiệu rõ thì ghi vào **bảng đang chọn**; bấm nút `💰 Thu nhập` để ép loại; form hiện "Sẽ ghi vào: …". Xem `public/js/ui.js` (`autoSelectTable`, `forcedType`) và `typeSource` trong `public/js/parser.js` |
+| **Voice ghi nhầm vào `TỔNG CHI TUẦN 01` dù đang mở bảng thu nhập** | Câu nói không có từ khoá thu nhập ("AHA 830k") → parser mặc định `expense`; trước đây app tự nhảy sang bảng chi phí đầu tiên | Từ v1.25: không có tín hiệu rõ thì ghi vào **bảng đang chọn**; bấm nút `💰 Thu nhập` để ép loại; form hiện "Sẽ ghi vào: …". Xem `public/js/ui-table.js` (`autoSelectTable`), `public/js/ui-form.js` (`forcedType`) và `typeSource` trong `public/js/parser.js` |
 | **App điện thoại không thấy tiêu đề bảng / tên bảng** | Bản Android vẽ dòng tiêu đề của Bảng rất mờ (chữ trắng cỡ nhỏ trên nền màu) và không hiện nhãn tên bảng, nút lọc ▾ | `npm run sheet-headers -- --sheet="THÁNG 12" --yes` (tô nền + chữ 16pt + dòng 44px, chèn dòng tên bảng). Nhãn tên bảng và nút lọc là tính năng chỉ có trên web — không thêm được |
 
 ## Công cụ chẩn đoán (đều chỉ đọc, trừ khi có `--yes`)

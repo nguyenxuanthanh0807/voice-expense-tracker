@@ -5,7 +5,7 @@
 //   spreadsheets.get / batchUpdate
 //   spreadsheets.values.get / batchUpdate / update / append / batchClear
 //
-// Cách dùng (xem test/routes-api.test.js):
+// Cách dùng (xem test-support/route-harness.js + test/routes-*.test.js):
 //   const fake = require('../test-support/fake-sheets');
 //   fake.install();                 // thay src/sheets-client TRƯỚC khi require server
 //   fake.load(fixtures.workbook()); // nạp dữ liệu cho mỗi test
@@ -19,7 +19,7 @@ const Module = require('module');
 let state = { sheets: [], batchLog: [], valueWrites: [], appends: [] };
 // Số lần app xoá cache metadata (writer gọi sau khi chèn dòng) — dùng cho test.
 let metaInvalidations = 0;
-// Lỗi giả để test nhánh 500/503 (xem test/routes-api.test.js)
+// Lỗi giả để test nhánh 500/503 (xem test/routes-read.test.js)
 let forcedError = null;
 
 // ---------- A1 notation ----------

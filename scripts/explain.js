@@ -12,6 +12,7 @@
 // =====================================================
 
 require('dotenv').config();
+const { formatNumber } = require('../shared/format');
 const app = require('../server');
 
 function arg(name, fallback) {
@@ -86,7 +87,7 @@ function arg(name, fallback) {
     if (!wantTable || app.normalizeCell(t.key) === app.normalizeCell(wantTable)) {
       const values = app.buildRowValues(t, { date: app.getTodayVN(), note, amount });
       const shown = values.map((v, i) => `${app.colLetter(i + 1)}${t.headerRow + 2}=${JSON.stringify(v)}`);
-      console.log(`   → nếu thêm "${note}" ${amount.toLocaleString('vi-VN')}đ, app sẽ ghi:`);
+      console.log(`   → nếu thêm "${note}" ${formatNumber(amount)}đ, app sẽ ghi:`);
       console.log('     ' + shown.join('  '));
     }
   }

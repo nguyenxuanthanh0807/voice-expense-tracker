@@ -32,7 +32,8 @@ src/
   rate-limit.js           # giới hạn số lần gọi (in-memory, best-effort)
   routes/                 # pages, auth, api, stt, advice, goals, payer
 views/                    # EJS: welcome, dashboard, stats
-public/                   # parser.js, recognition.js, ui.js, sw.js, icons
+public/                   # parser.js, recognition.js, ui-*.js, stats-*.js, sw.js, icons
+shared/                   # module thuần dùng chung server + browser (week.js, format.js)
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
 test-support/             # Sheets giả (in-memory) + fixtures cho test route
@@ -152,7 +153,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   (tạo tab `TỔNG KẾT BACKUP …` + JSON trong `backups/`, đã gitignore) và/hoặc File → Make a copy.
 - Hàm thuần (không I/O) đặt ở `tables.js` / `time.js` để test không cần credentials.
 - Mọi ngày giờ dùng `src/time.js` (giờ VN), không dùng `new Date()` rải rác.
-- Mỗi file ≤ 350 dòng (`npm run check:size` chặn trong CI).
+- Mỗi file ≤ 350 dòng (`npm run check:size` chặn trong CI). Với `public/js`, `views`,
+  `test`: file đã vượt nằm trong `DEBT` của `scripts/check-file-size.js` — chỉ được giảm
+  hoặc giữ nguyên, tách bớt thì hạ trần (hoặc xoá khi về ≤ 350); file mới phải ≤ 350.
 - Refactor ≠ fix: commit refactor không đổi hành vi; sửa lỗi là commit riêng.
 - Commit theo `feat|fix|refactor|docs|test|chore(scope): mô tả`.
 - Sau mỗi deploy production: `git tag v1.x.0 && git push origin --tags`.
@@ -160,8 +163,12 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 ## Key Behaviours (dễ làm hỏng)
 
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
-- Mỗi tab tháng có **5 bảng `TỔNG CHI TUẦN 01..05`**: tuần 1 = mùng 1 → CN đầu tiên,
-  tuần 2–4 = Thứ 2 → CN, tuần 5 = Thứ 2 → hết tháng (tháng 4 tuần thì TUẦN 05 `DỰ PHÒNG`).
+- Mỗi tab tháng có các bảng `TỔNG CHI TUẦN 01..` theo tuần **Thứ 2 → Chủ nhật**:
+  tuần 1 bắt đầu từ Thứ 2 của tuần chứa mùng 1, nhãn kéo tới Chủ nhật (có thể sang đầu
+  tháng sau). Tháng có 4 tuần (vd 2/2027) thì bảng cuối để `DỰ PHÒNG`; tháng có thể cần
+  **6 bảng** (vd 5/2027, 8/2027). Nhãn tuần giao thoa có thể trùng giữa 2 tab kề nhau,
+  nhưng **dữ liệu chỉ ghi vào tab của tháng NGÀY ghi** (vd 29–31/03 vào Tuần 05 tháng 3;
+  01–04/04 vào Tuần 01 tháng 4) — không ghi trùng.
   App **tự chọn bảng tuần theo ngày ghi** (cả client và server), **trừ khi** khách tự
   chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" của form ghi (`?picked=1` → client gửi
   `tableManual: true`) — khi đó ghi đúng bảng đã chọn, hiện nhắc "⚠️ ngày … thuộc Tuần …"
@@ -182,7 +189,8 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Chọn bảng khi ghi: chỉ tự đổi bảng khi câu nói có từ khoá thu nhập (`typeSource: 'keyword'`)
   hoặc người dùng bấm `💰 Thu nhập` / `💸 Chi phí`. Câu không rõ loại → ghi vào **bảng đang chọn**
   (trước đây tự nhảy sang `TỔNG CHI TUẦN 01`). Client gửi `type` theo `data-kind` của bảng đang chọn;
-  form luôn hiện "Sẽ ghi vào: …" (`public/js/ui.js`: `autoSelectTable`, `forcedType`, `updateTargetPreview`).
+  form luôn hiện "Sẽ ghi vào: …" (`public/js/ui-table.js`: `autoSelectTable`, `updateTargetPreview`;
+  `public/js/ui-form.js`: `forcedType`).
 - Tổng kết du lịch: cảnh báo `N khoản chưa phân nhóm` + bảng `CHƯA PHÂN NHÓM` (QUERY); app tô cam dòng chưa chọn Nhóm.
 - Tab `TỔNG KẾT <tên>` có bảng **KẾ HOẠCH CHI TIẾT** (A:H) đặt **trước** `CHƯA PHÂN NHÓM`
   (`src/sheet-plan.js`): Dự kiến của bảng THEO NHÓM = `SUMIF` theo cột Nhóm của bảng này.
