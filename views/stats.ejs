@@ -101,21 +101,43 @@
       font-size: 14px; line-height: normal; margin-bottom: 14px;
       background: #fafbff; color: #333; text-align: left;
     }
+    .month-input { text-align: center; }
+    .month-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .month-row .month-input { flex: 1; min-width: 0; margin-bottom: 0; }
+    .month-nav {
+      flex: none; width: 44px; height: 44px; border-radius: 10px;
+      border: 2px solid #e2e6ef; background: #fafbff; color: #4c5bd4;
+      font-size: 20px; line-height: 1; cursor: pointer;
+    }
+    .month-nav:hover { background: #eef1ff; }
+    /* iOS/Safari vẽ chữ trong shadow DOM của input ngày/tháng →
+       chỉ text-align không đủ, phải căn giữa cả phần ruột này. */
+    .month-input::-webkit-date-and-time-value {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 1.5em; text-align: center;
+    }
+    input.tab-select[type="date"]::-webkit-date-and-time-value {
+      display: flex; align-items: center; justify-content: flex-start;
+      min-height: 1.5em; text-align: left;
+    }
     /* iOS/Safari: ô ngày & tháng là control native → tự cao/rộng hơn.
-       Trên mobile tắt giao diện native để chúng bằng đúng các ô còn lại. */
+       Trên mobile tắt giao diện native để chúng bằng đúng các ô còn lại.
+       Font 16px để Safari không tự zoom trang khi bấm vào ô nhập. */
     @media (max-width: 640px) {
+      .tab-select, .month-input { font-size: 16px; }
       input.month-input,
       input.tab-select[type="date"] {
         -webkit-appearance: none;
         appearance: none;
         height: 44px;
         padding: 0 12px;
-        text-align: left;
       }
+      input.month-input { text-align: center; }
+      input.tab-select[type="date"] { text-align: left; }
     }
     .tab-select:focus, .month-input:focus { outline: none; border-color: #667eea; }
 
-    .hint { font-size: 13px; color: #7a8194; min-height: 18px; }
+    .hint { font-size: 13px; color: #5b6478; min-height: 18px; }
     .hint.error { color: #c0392b; }
 
     .stats-grid {
@@ -161,11 +183,12 @@
     .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .goal-title { font-weight: 600; color: #2a2f3c; font-size: 14px; }
     .goal-item.over .goal-title { color: #c0392b; }
-    .goal-sub { font-size: 12px; color: #98a0b3; margin-top: 2px; }
+    .goal-sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
     .goal-actions { display: flex; gap: 6px; flex: none; }
     .goal-actions button {
       background: none; border: 1px solid #e2e6ef; border-radius: 8px;
-      padding: 4px 8px; font-size: 12px; color: #667eea; cursor: pointer;
+      padding: 6px 10px; font-size: 12px; color: #667eea; cursor: pointer;
+      min-height: 32px;
     }
     .goal-actions button:hover { background: #f3f5ff; }
     .goal-bar {
@@ -221,8 +244,9 @@
     }
     .modal-title { margin: 0; font-size: 16px; font-weight: 600; color: #2a2f3c; }
     .modal-close {
-      border: none; background: none; color: #98a0b3; font-size: 18px;
-      line-height: 1; padding: 4px 6px; cursor: pointer; border-radius: 8px;
+      border: none; background: none; color: #6b7280; font-size: 18px;
+      line-height: 1; padding: 6px 8px; min-width: 36px; min-height: 36px;
+      cursor: pointer; border-radius: 8px;
     }
     .modal-close:hover { background: #f3f5ff; }
     .modal .goal-form { margin-top: 0; padding-top: 0; border-top: none; }
@@ -238,7 +262,7 @@
       overflow: hidden;
     }
     .toast-stats {
-      position: fixed; left: 50%; bottom: 24px; z-index: 70;
+      position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 70;
       transform: translateX(-50%) translateY(12px);
       background: #1f2533; color: #fff; padding: 10px 16px; border-radius: 10px;
       font-size: 13px; max-width: 90vw; text-align: center;
@@ -252,7 +276,7 @@
       scrollbar-width: thin; padding-bottom: 2px;
     }
     .chart-wrap { position: relative; height: 260px; min-width: 100%; }
-    .empty { font-size: 14px; color: #98a0b3; text-align: center; padding: 10px 0; }
+    .empty { font-size: 14px; color: #6b7280; text-align: center; padding: 10px 0; }
 
     .notes { list-style: none; }
     .notes li {
@@ -276,9 +300,9 @@
     }
     .payer-row:last-child { border-bottom: none; }
     .payer-row .week-label { color: #2a2f3c; }
-    .payer-row .week-sub { color: #98a0b3; font-size: 12px; margin-left: 6px; }
+    .payer-row .week-sub { color: #6b7280; font-size: 12px; margin-left: 6px; }
     .payer-row.week-empty .week-label,
-    .payer-row.week-empty strong { color: #98a0b3; font-weight: 500; }
+    .payer-row.week-empty strong { color: #6b7280; font-weight: 500; }
 
     .insights { list-style: none; }
     .insights li {
@@ -303,8 +327,13 @@
     }
     .ai-box p { font-size: 13px; line-height: 1.55; color: #3a4152; white-space: pre-line; }
 
-    .readonly { font-size: 12px; color: #7a8194; text-align: center; }
-    .app-footer { text-align: center; font-size: 12px; color: #7a8194; margin-top: 8px; }
+    .readonly { font-size: 12px; color: #6b7280; text-align: center; }
+    .app-footer { text-align: center; font-size: 12px; color: #6b7280; margin-top: 8px; }
+
+    @media (max-width: 640px) {
+      .goal-add { padding: 8px 14px; min-height: 36px; }
+      .goal-actions button { min-height: 36px; padding: 6px 12px; }
+    }
 
     @media (max-width: 420px) {
       .stats-grid { grid-template-columns: 1fr 1fr; }
@@ -348,7 +377,11 @@
       <select class="tab-select" id="tableSelect"></select>
 
       <label class="field-label" for="monthInput">🗓 Tháng</label>
-      <input class="month-input" id="monthInput" type="month" value="<%= defaultMonth %>">
+      <div class="month-row">
+        <button class="month-nav" type="button" onclick="shiftMonth(-1)" aria-label="Tháng trước">‹</button>
+        <input class="month-input" id="monthInput" type="month" value="<%= defaultMonth %>">
+        <button class="month-nav" type="button" onclick="shiftMonth(1)" aria-label="Tháng sau">›</button>
+      </div>
 
       <p class="hint" id="statusText">Đang tải…</p>
     </div>
@@ -534,6 +567,6 @@
   </script>
   <script src="/js/nav.js?v=1"></script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=36"></script>
+  <script src="/js/stats.js?v=37"></script>
 </body>
 </html>

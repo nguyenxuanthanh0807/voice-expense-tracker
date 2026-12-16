@@ -535,6 +535,8 @@
     lockedScrollY = 0;
   }
 
+  let focusBeforeGoalForm = null;
+
   function openGoalForm(id) {
     if (!state.canEditGoals) return;
     if (!state.goalMonth) {
@@ -550,6 +552,7 @@
     const goal = id ? state.goals.find(g => g.id === id) : null;
     const modal = el('goalModal');
     if (modal) {
+      focusBeforeGoalForm = document.activeElement;
       el('goalModalTitle').textContent = goal ? 'Sửa mục tiêu' : 'Thêm mục tiêu';
       modal.classList.add('show');
       modal.scrollTop = 0;
@@ -594,13 +597,24 @@
     updateGoalAmountPreview();
     el('goalSaveBtn').disabled = false;
     el('goalSaveBtn').textContent = 'Lưu mục tiêu';
+    const first = el('goalType');
+    if (first && modal) {
+      try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
   }
 
   function closeGoalForm() {
     const modal = el('goalModal');
+    const wasOpen = !!(modal && modal.classList.contains('show'));
     if (modal) modal.classList.remove('show');
     unlockBodyScroll();
     el('goalAddBtn').hidden = !state.canEditGoals;
+    const back = focusBeforeGoalForm;
+    focusBeforeGoalForm = null;
+    if (wasOpen) {
+      if (back && back !== document.body) restoreFocus(back);
+      else restoreFocus(el('goalAddBtn'));
+    }
     el('goalId').value = '';
     el('goalMonthHint').textContent = '';
     el('goalType').value = 'tiet_kiem';
@@ -809,10 +823,18 @@
 
   // ---------- Popup xác nhận + toast ----------
   let pendingConfirm = null;
+  let focusBeforeConfirm = null;
+
+  function restoreFocus(node) {
+    if (!node || !node.focus || !document.contains(node)) return;
+    if (node.offsetParent === null) return;
+    try { node.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
 
   function openGoalConfirm(opts) {
     const o = opts || {};
     pendingConfirm = o;
+    focusBeforeConfirm = document.activeElement;
     el('goalConfirmTitle').textContent = o.title || 'Xác nhận';
     el('goalConfirmText').textContent = o.text || '';
     el('goalConfirmYes').textContent = o.okText || 'Đồng ý';
@@ -825,6 +847,9 @@
     pendingConfirm = null;
     el('goalConfirm').classList.remove('show');
     unlockBodyScroll();
+    const back = focusBeforeConfirm;
+    focusBeforeConfirm = null;
+    restoreFocus(back);
   }
 
   function runGoalConfirm() {
@@ -916,6 +941,8 @@
     showNextGoalPopup();
   }
 
+  let focusBeforeCelebrate = null;
+
   function showNextGoalPopup() {
     if (popupShowing) return;
     const item = popupQueue.shift();
@@ -923,11 +950,13 @@
     const box = el('goalCelebrate');
     if (!box) return;
     popupShowing = true;
+    focusBeforeCelebrate = document.activeElement;
     markPopupSeen(item.key);
     el('goalCelebrateTitle').textContent = item.p.title;
     el('goalCelebrateText').textContent = item.p.text;
     box.classList.add('show');
     lockBodyScroll();
+    restoreFocus(el('goalCelebrate').querySelector('.goal-save'));
   }
 
   function closeGoalCelebrate() {
@@ -935,6 +964,9 @@
     if (box) box.classList.remove('show');
     popupShowing = false;
     unlockBodyScroll();
+    const back = focusBeforeCelebrate;
+    focusBeforeCelebrate = null;
+    restoreFocus(back);
     setTimeout(showNextGoalPopup, 150);
   }
 
@@ -1164,6 +1196,19 @@
     }
   }
 
+  /** Đổi tháng nhanh bằng nút ‹ / › cạnh ô Tháng */
+  function shiftMonth(delta) {
+    const input = el('monthInput');
+    if (!input) return;
+    const m = /^(\d{4})-(\d{2})$/.exec(input.value || '');
+    const now = new Date();
+    const y = m ? Number(m[1]) : now.getFullYear();
+    const mo = m ? Number(m[2]) : now.getMonth() + 1;
+    const d = new Date(Date.UTC(y, mo - 1 + delta, 1));
+    input.value = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+    loadStats();
+  }
+
   async function init() {
     try {
       await loadSheets();
@@ -1209,6 +1254,7 @@
   window.setGoalAmount = setGoalAmount;
   window.saveGoal = saveGoal;
   window.copyGoalsFromPrevMonth = copyGoalsFromPrevMonth;
+  window.shiftMonth = shiftMonth;
 
   init();
 })();

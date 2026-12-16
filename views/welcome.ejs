@@ -69,6 +69,18 @@
              data-locale="vi"></div>
       </div>
       <div class="msg" id="msg">Chỉ tài khoản trong danh sách mới vào được app.</div>
+      <script>
+        // Script Google bị chặn / mất mạng → báo rõ thay vì im lặng
+        setTimeout(function () {
+          var wrap = document.querySelector('.gsi-wrap');
+          if (!wrap) return;
+          if (wrap.querySelector('iframe, div[role="button"], button')) return;
+          var box = document.getElementById('msg');
+          if (!box) return;
+          box.textContent = '⚠️ Không tải được nút đăng nhập Google — kiểm tra mạng hoặc trình chặn quảng cáo rồi tải lại trang.';
+          box.className = 'msg warn';
+        }, 5000);
+      </script>
     <% } else { %>
       <div class="msg warn">
         ⚠️ Server chưa cấu hình đăng nhập Google.<br>

@@ -30,9 +30,28 @@
     }
   }
 
+  let lockedScrollY = 0;
+  let focusBefore = null;
+
+  function lockBodyScroll() {
+    if (document.body.classList.contains('modal-open')) return;
+    lockedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.top = `-${lockedScrollY}px`;
+    document.body.classList.add('modal-open');
+  }
+
+  function unlockBodyScroll() {
+    if (!document.body.classList.contains('modal-open')) return;
+    document.body.classList.remove('modal-open');
+    document.body.style.top = '';
+    if (lockedScrollY) window.scrollTo(0, lockedScrollY);
+    lockedScrollY = 0;
+  }
+
   function openNewSheet() {
     const modal = el('newSheetModal');
     if (!modal) return;
+    focusBefore = document.activeElement;
     el('newSheetName').value = '';
     el('newSheetTemplate').value = 'travel';
     el('newSheetCreate').disabled = false;
@@ -40,12 +59,21 @@
     showError('');
     preview();
     modal.classList.add('show');
+    lockBodyScroll();
     setTimeout(() => el('newSheetName').focus(), 50);
   }
 
   function closeNewSheet() {
     const modal = el('newSheetModal');
+    const wasOpen = !!(modal && modal.classList.contains('show'));
     if (modal) modal.classList.remove('show');
+    unlockBodyScroll();
+    if (!wasOpen) return;
+    const back = focusBefore || el('newSheetBtn');
+    focusBefore = null;
+    if (back && back.focus && document.contains(back) && back.offsetParent !== null) {
+      try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
   }
 
   async function createNewSheet() {

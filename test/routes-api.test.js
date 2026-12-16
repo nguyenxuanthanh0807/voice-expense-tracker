@@ -437,6 +437,34 @@ test('POST /api/submit-expense — khách tự chọn bảng tuần thì ghi đ�
   assert.strictEqual(fake.cell('THÁNG 12-2026', 3, 6), 60000);
 });
 
+test('POST /api/submit-expense — tab copy/staging vẫn tự chọn tuần đúng tháng', async () => {
+  const wb = weekWorkbook();
+  wb[0].title = 'Bản sao của THÁNG 12';
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  // Ngày 15/12 (thuộc Tuần 03) trên tab copy tháng 12 → tự chuyển 04 → 03
+  const same = await api('POST', '/api/submit-expense', submit({
+    tableKey: 'TỔNG CHI TUẦN 04',
+    date: '15/12/2026 12:27', note: 'Copy đúng tháng', amount: 60000
+  }));
+  assert.strictEqual(same.status, 200);
+  assert.strictEqual(same.json.tableKey, 'TỔNG CHI TUẦN 03');
+  assert.deepStrictEqual(same.json.weekAdjusted, { from: 4, to: 3 });
+
+  // Ngày tháng khác (1/2027) → KHÔNG tự nhảy tuần theo số tuần của tháng khác
+  const wb2 = weekWorkbook();
+  wb2[0].title = 'Bản sao của THÁNG 12';
+  fake.load(wb2);
+  const other = await api('POST', '/api/submit-expense', submit({
+    tableKey: 'TỔNG CHI TUẦN 04',
+    date: '15/1/2027 12:27', note: 'Copy khác tháng', amount: 60000
+  }));
+  assert.strictEqual(other.status, 200);
+  assert.strictEqual(other.json.tableKey, 'TỔNG CHI TUẦN 04');
+  assert.strictEqual(other.json.weekAdjusted, undefined);
+});
+
 test('POST /api/submit-expense — Origin lạ bị chặn (CSRF)', async () => {  const r = await api('POST', '/api/submit-expense', submit(), { origin: 'https://evil.example' });
   assert.strictEqual(r.status, 403);
   assert.match(r.json.error, /Origin/);
@@ -836,6 +864,44 @@ test('GET /dashboard — có checkbox "Ai Chi" và dòng TỔNG dưới lịch s
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
 });
 
+test('GET /dashboard — lịch sử cùng thứ tự dòng với Sheet (cũ trên, mới dưới)', async () => {
+  const rows = [
+    ['TIỀN CHI'],
+    [],
+    fixtures.HEADER.slice(),
+    ['04/12/2026 15:34', '', 20000, '', 'Em', 'Xăng', 20000, false],
+    ['05/12/2026 09:00', '', 30000, '', 'Em', 'Cà phê', 30000, false],
+    ['TỔNG', '=SUM(B4:B5)', '=SUM(C4:C5)', '', '', '', '', '']
+  ];
+  fake.load(fixtures.workbook({ rows }));
+  app.invalidateUsersCache();
+  const r = await page('/dashboard');
+  assert.strictEqual(r.status, 200);
+  const pos4 = r.text.indexOf('data-row="4"');
+  const pos5 = r.text.indexOf('data-row="5"');
+  assert.ok(pos4 > 0 && pos5 > 0);
+  assert.ok(pos4 < pos5, 'dòng 4 (cũ) phải đứng trước dòng 5 (mới)');
+});
+
+test('GET /api/history/:tableKey — trả dòng theo thứ tự Sheet', async () => {
+  const rows = [
+    ['TIỀN CHI'],
+    [],
+    fixtures.HEADER.slice(),
+    ['04/12/2026 15:34', '', 20000, '', 'Em', 'Xăng', 20000, false],
+    ['05/12/2026 09:00', '', 30000, '', 'Em', 'Cà phê', 30000, false],
+    ['TỔNG', '=SUM(B4:B5)', '=SUM(C4:C5)', '', '', '', '', '']
+  ];
+  fake.load(fixtures.workbook({ rows }));
+  app.invalidateUsersCache();
+  const r = await api('GET',
+    `/api/history/${encodeURIComponent(fixtures.TABLE_NAME)}?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.rows.length, 2);
+  assert.strictEqual(r.json.rows[0][5], 'Xăng');
+  assert.strictEqual(r.json.rows[1][5], 'Cà phê');
+});
+
 test('GET /dashboard — có select chọn bảng tuần cho lịch sử', async () => {
   const r = await page('/dashboard');
   assert.strictEqual(r.status, 200);
@@ -1202,7 +1268,7 @@ test('POST /api/goals — chấp nhận kỳ vượt tháng, hiện ở cả 2 t
   assert.strictEqual(g.target, 5000000);
 });
 
-test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v36', async () => {
+test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v37', async () => {
   const r = await page('/stats');
   assert.strictEqual(r.status, 200);
   assert.match(r.text, /id="goalModal"/);
@@ -1216,7 +1282,10 @@ test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc 
   assert.match(r.text, /id="profitIncome"/);
   assert.match(r.text, /id="profitNet"/);
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
-  assert.match(r.text, /\/js\/stats\.js\?v=36/);
+  assert.match(r.text, /\/js\/stats\.js\?v=37/);
+  assert.match(r.text, /id="monthInput"/);
+  assert.match(r.text, /shiftMonth\(-1\)/);
+  assert.match(r.text, /shiftMonth\(1\)/);
 });
 
 test('POST /api/goals — sửa mục tiêu theo id', async () => {
@@ -1489,7 +1558,7 @@ test('GET /dashboard — owner thấy nút Tạo sổ, member không thấy', as
   assert.strictEqual(owner.status, 200);
   assert.match(owner.text, /id="newSheetBtn"/);
   assert.match(owner.text, /id="newSheetModal"/);
-  assert.match(owner.text, /\/js\/sheets\.js\?v=1/);
+  assert.match(owner.text, /\/js\/sheets\.js\?v=2/);
 
   const member = await page('/dashboard', { cookie: sessionCookie(fixtures.MEMBER) });
   assert.strictEqual(member.status, 200);
