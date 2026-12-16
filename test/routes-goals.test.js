@@ -71,6 +71,8 @@ test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc 
   assert.match(r.text, /id="profitCard"/);
   assert.match(r.text, /id="profitIncome"/);
   assert.match(r.text, /id="profitNet"/);
+  // CSS partial phải nằm TRONG thẻ <style> (thiếu thẻ là in CSS ra trang)
+  assert.match(r.text, /<style>[\s\S]*\.header\s*\{[\s\S]*<\/style>/);
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
   assert.match(r.text, /\/shared\/format\.js\?v=1/);
   assert.match(r.text, /\/js\/stats-core\.js\?v=2/);

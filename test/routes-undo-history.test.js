@@ -107,6 +107,8 @@ test('GET /dashboard — có checkbox "Ai Chi" và dòng TỔNG dưới lịch s
   // Menu ☰ cho điện thoại
   assert.match(r.text, /id="menuBtn"/);
   assert.match(r.text, /id="navMenu"/);
+  // CSS partial phải nằm TRONG thẻ <style> (thiếu thẻ là in CSS ra trang)
+  assert.match(r.text, /<style>[\s\S]*\.header\s*\{[\s\S]*<\/style>/);
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
   // Module dùng chung nạp trước script UI
   assert.match(r.text, /\/shared\/week\.js\?v=1/);
