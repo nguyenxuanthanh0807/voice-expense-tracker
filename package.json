@@ -27,6 +27,7 @@
     "fix:log-columns": "node scripts/fix-log-columns.js",
     "audit-formulas": "node scripts/audit-formulas.js",
     "month:check": "node scripts/check-month.js",
+    "check:week-mismatch": "node scripts/check-week-mismatch.js",
     "explain": "node scripts/explain.js",
     "check:size": "node scripts/check-file-size.js",
     "e2e:write": "node scripts/e2e-write.js",

@@ -22,7 +22,7 @@ const { vnNowMs, getTodayVN } = require('../time');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
 const {
-  resolveSheetId, monthMismatchResponse, parseMonthTab, entryDateParts
+  resolveSheetId, monthMismatchResponse, tabMonthOfTitle, entryDateParts
 } = require('../month-tab');
 const { findVisibleSheet } = require('../sheet-meta');
 const { apiErrorBody } = require('../http-error');
@@ -95,11 +95,13 @@ app.post('/api/submit-expense', requireLogin,
     // Đang ở bảng tuần → tự chuyển sang đúng tuần của ngày ghi (khớp Sheet).
     // tableManual=true: khách đã tự chọn bảng/tuần trên app → ghi đúng bảng đó,
     // KHÔNG tự nhảy tuần (tránh "chọn Tuần 04 mà vào Tuần 03").
-    const tabParts = parseMonthTab(current.title);
+    // tabMonthOfTitle nhận cả tab copy/staging ("Bản sao của THÁNG 12")
+    // để không tự chuyển tuần khi ngày ghi thuộc tháng khác.
+    const tabMonth = tabMonthOfTitle(current.title);
     const focused = tableManual === true
       ? { table, adjusted: null }
       : pickWeekTable(tables, table,
-        entryDateParts(date, tabParts && tabParts.year), tabParts);
+        entryDateParts(date, tabMonth && tabMonth.year), tabMonth);
     table = focused.table;
     const weekAdjusted = focused.adjusted;
 

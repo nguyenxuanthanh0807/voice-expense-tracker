@@ -48,6 +48,8 @@ function bindDatePreview() {
   const input = document.getElementById('pDate');
   if (!input || input.dataset.weekBound) return;
   input.addEventListener('change', () => {
+    // Đổi ngày → bỏ lựa chọn bảng thủ công để quay lại tự chọn tuần theo ngày.
+    clearTablePicked();
     if (parsedData) autoSelectTable(parsedData.type, true, input.value);
     updateTargetPreview();
   });
@@ -145,9 +147,15 @@ function weekOfDate(dateStr) {
   if (year != null && year < 100) year += 2000;
   if (!(month >= 1 && month <= 12) || day < 1) return 0;
   if (year == null) {
-    const today = (window.SERVER_DATES && window.SERVER_DATES.today) || '';
-    const y = /\/(\d{4})$/.exec(today);
-    year = y ? Number(y[1]) : new Date().getFullYear();
+    // Thiếu năm → ưu tiên năm của tab đang mở (giống parser), rồi mới tới hôm nay.
+    const tab = (typeof window !== 'undefined' && window.SHEET_MONTH) || null;
+    if (tab && Number(tab.year) > 1900) {
+      year = Number(tab.year);
+    } else {
+      const today = (window.SERVER_DATES && window.SERVER_DATES.today) || '';
+      const y = /\/(\d{4})$/.exec(today);
+      year = y ? Number(y[1]) : new Date().getFullYear();
+    }
   }
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   if (day > days) return 0;
@@ -181,7 +189,8 @@ function autoSelectTable(type, explicit, dateStr) {
   const currentWeek = Number((current && current.dataset && current.dataset.week) || 0);
   const targetWeek = (!picked && currentWeek > 0) ? weekOfDate(dateStr) : 0;
   if (targetWeek > 0) {
-    const target = options.find(o => Number((o.dataset && o.dataset.week) || 0) === targetWeek);
+    const weekOpts = options.filter(o => Number((o.dataset && o.dataset.week) || 0) === targetWeek);
+    const target = weekOpts.find(o => optionMatchesKind(o, wantKind)) || weekOpts[0];
     if (target) { sel.value = target.value; return; }
   }
 
@@ -198,6 +207,44 @@ function autoSelectTable(type, explicit, dateStr) {
   sel.value = opt.value;
 }
 
+/** Bỏ lựa chọn bảng thủ công (TABLE_PICKED) + tham số ?picked=1 trên URL */
+function clearTablePicked() {
+  if (typeof window !== 'undefined') window.TABLE_PICKED = false;
+  try {
+    if (typeof location === 'undefined' || !location.href) return;
+    if (typeof URL !== 'function' || typeof history === 'undefined' ||
+        typeof history.replaceState !== 'function') return;
+    const url = new URL(location.href);
+    if (url.searchParams.has('picked')) {
+      url.searchParams.delete('picked');
+      history.replaceState(null, '', url.pathname + url.search);
+    }
+  } catch (e) { /* trình duyệt cũ / test: bỏ qua */ }
+}
+
+/**
+ * Khách tự chọn bảng tuần nhưng ngày ghi thuộc tuần khác → trả thông tin lệch,
+ * null nếu khớp / không chọn tay / không phải bảng tuần.
+ */
+function pickedWeekMismatch() {
+  const picked = typeof window !== 'undefined' && window.TABLE_PICKED === true;
+  if (!picked) return null;
+  const sel = document.getElementById('tableSelect');
+  if (!sel || sel.disabled) return null;
+  const opt = sel.options ? (sel.options[sel.selectedIndex] || null) : null;
+  const week = Number((opt && opt.dataset && opt.dataset.week) || 0);
+  const dateInput = document.getElementById('pDate');
+  const dateVal = (dateInput && dateInput.value) || '';
+  const dateWeek = weekOfDate(dateVal);
+  if (!(week > 0 && dateWeek > 0 && dateWeek !== week)) return null;
+  return {
+    week,
+    dateWeek,
+    day: String(dateVal).split(' ')[0],
+    label: String((opt && opt.textContent) || '').trim()
+  };
+}
+
 /** Hiện tên bảng sẽ ghi để người dùng soát trước khi bấm Ghi */
 function updateTargetPreview() {
   const box = document.getElementById('writeTarget');
@@ -210,16 +257,11 @@ function updateTargetPreview() {
 
   let text = `📋 Sẽ ghi vào: ${label}`;
 
-  // Khách tự chọn tuần nhưng ngày lại thuộc tuần khác → nhắc nhẹ, vẫn ghi
-  // đúng bảng khách chọn (không chặn, không tự đổi).
-  const picked = typeof window !== 'undefined' && window.TABLE_PICKED === true;
-  const week = Number((opt && opt.dataset && opt.dataset.week) || 0);
-  const dateInput = document.getElementById('pDate');
-  const dateVal = (dateInput && dateInput.value) || '';
-  const dateWeek = weekOfDate(dateVal);
-  if (picked && week > 0 && dateWeek > 0 && dateWeek !== week) {
-    const day = String(dateVal).split(' ')[0];
-    text += ` · ⚠️ ngày ${day} thuộc Tuần ${String(dateWeek).padStart(2, '0')}`;
+  // Khách tự chọn tuần nhưng ngày lại thuộc tuần khác → nhắc rõ, và hỏi lại
+  // trước khi ghi (xem submitToSheet).
+  const mm = pickedWeekMismatch();
+  if (mm) {
+    text += ` · ⚠️ ngày ${mm.day} thuộc Tuần ${String(mm.dateWeek).padStart(2, '0')}`;
   }
 
   box.textContent = text;
@@ -302,6 +344,18 @@ async function submitToSheet() {
     }
     if (amountVal < 0) {
       throw new Error('Số tiền không được âm.');
+    }
+
+    // Khách tự chọn bảng tuần nhưng ngày lệch tuần → hỏi lại trước khi ghi
+    // (server ghi đúng bảng khách chọn khi tableManual=true).
+    const mm = pickedWeekMismatch();
+    if (mm) {
+      const ok = window.confirm(
+        `Ngày ${mm.day} thuộc Tuần ${String(mm.dateWeek).padStart(2, '0')}, ` +
+        `nhưng đang chọn "${mm.label}".\n\n` +
+        'Bấm OK để vẫn ghi vào bảng đang chọn, Cancel để chọn lại bảng.'
+      );
+      if (!ok) throw new Error('Đã huỷ ghi vì bảng chọn khác tuần của ngày.');
     }
 
     const typeVal = pickTypeForSubmit(parsedData, tableSelect);
@@ -395,14 +449,7 @@ async function submitToSheet() {
     showToast(`✅ Đã ghi vào "${result.label || 'Sheet'}" — dòng ${result.insertedRow}`, 'ok');
     // Ghi xong → khoản kế tiếp quay lại tự chọn tuần theo ngày (không dính
     // lựa chọn cũ). Bảng vừa ghi vẫn đang hiện trên màn hình.
-    window.TABLE_PICKED = false;
-    try {
-      const url = new URL(location.href);
-      if (url.searchParams.has('picked')) {
-        url.searchParams.delete('picked');
-        history.replaceState(null, '', url.pathname + url.search);
-      }
-    } catch (e) { /* trình duyệt cũ / test: bỏ qua */ }
+    clearTablePicked();
     if (result.weekAdjusted) {
       setTimeout(() => showToast(
         `📅 Ngày ${String(dateVal).split(' ')[0]} thuộc Tuần ` +
@@ -486,7 +533,20 @@ function resetParsedPanel() {
   setStatus('Nhấn nút để bắt đầu nói');
 }
 
-/** Thêm dòng vừa ghi lên đầu bảng lịch sử */
+/**
+ * Dòng cần chèn trước trong bảng lịch sử (giữ đúng thứ tự dòng như Sheet).
+ * Trả phần tử có data-row lớn hơn `newRow`, hoặc null nếu chèn cuối bảng.
+ */
+function historyInsertBefore(rows, newRow) {
+  const n = Number(newRow) || 0;
+  if (!(n > 0)) return null;
+  return (rows || []).find(el => {
+    const rn = Number(el && el.dataset && el.dataset.row);
+    return rn > n;
+  }) || null;
+}
+
+/** Thêm dòng vừa ghi vào bảng lịch sử, đúng thứ tự dòng như Sheet */
 function appendHistoryRow(result) {
   const tbody = document.querySelector('.history-table tbody');
   const cols = window.HISTORY_COLS || [];
@@ -558,7 +618,9 @@ function appendHistoryRow(result) {
   by.textContent = '—';
   tr.appendChild(by);
 
-  tbody.prepend(tr);
+  const before = historyInsertBefore(Array.from(tbody.children || []), result.insertedRow);
+  if (before) tbody.insertBefore(tr, before);
+  else tbody.appendChild(tr);
   bumpTotals(amount, payer);
   return true;
 }
@@ -750,18 +812,20 @@ async function undoLast() {
     if (!res.ok || !r.success) throw new Error(r.error || r.detail || 'Hoàn tác thất bại');
 
     const tbody = document.querySelector('.history-table tbody');
-    const first = tbody && tbody.firstElementChild;
-    if (first) {
-      const cb = first.querySelector('.payer-check');
+    // mode "fill" server trả clearedRow, mode "insert" trả deletedRow
+    const rowNo = r.deletedRow || r.clearedRow;
+    const tr = rowNo
+      ? document.querySelector(`.history-table tr[data-row="${rowNo}"]`)
+      : (tbody && tbody.firstElementChild);
+    if (tr) {
+      const cb = tr.querySelector('.payer-check');
       const payer = cb ? cb.checked : false;
-      bumpTotals(-(Number(first.dataset.amount) || 0), payer);
-      first.remove();
+      bumpTotals(-(Number(tr.dataset.amount) || 0), payer);
+      tr.remove();
     }
 
     bar.classList.remove('show');
     bar.dataset.token = '';
-    // mode "fill" server trả clearedRow, mode "insert" trả deletedRow
-    const rowNo = r.deletedRow || r.clearedRow;
     showToast(rowNo ? `↩ Đã hoàn tác — xoá dòng ${rowNo}` : '↩ Đã hoàn tác', 'ok');
   } catch (err) {
     showToast('❌ ' + err.message, 'err');
@@ -849,6 +913,7 @@ function switchTable(key, picked) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     optionMatchesKind, autoSelectTable, selectedTableKind, pickTypeForSubmit,
-    updateTargetPreview
+    updateTargetPreview, weekOfDate, pickedWeekMismatch, clearTablePicked,
+    historyInsertBefore
   };
 }

@@ -131,7 +131,7 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
     if (!table) return res.status(404).json({ error: 'Không tìm thấy bảng ' + req.params.tableKey });
 
     const data = [];
-    for (let i = table.lastDataRow; i > table.headerRow; i--) data.push(rows[i] || []);
+    for (let i = table.headerRow + 1; i <= table.lastDataRow; i++) data.push(rows[i] || []);
     res.json({ sheetTitle: current.title, table, rows: data });
   } catch (err) {
     console.error('[api]', req.id || '-', 'history', err && err.message);

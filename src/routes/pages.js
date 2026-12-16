@@ -186,6 +186,9 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         recent.push(row);
         recentRowNos.push(i + 1);
       }
+      // Sheet xếp dòng cũ ở trên, dòng mới ở dưới → app hiển thị cùng thứ tự
+      recent.reverse();
+      recentRowNos.reverse();
 
       // Ai đã nhập? Ghép với tab NHẬT KÝ theo (tab | bảng | ngày ghi)
       try {

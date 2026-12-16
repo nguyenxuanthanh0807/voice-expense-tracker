@@ -43,6 +43,18 @@ function parseMonthTab(title) {
 }
 
 /**
+ * Tháng/năm của tab, kể cả tab copy/staging ("Bản sao của THÁNG 12").
+ * Không có năm trong tên tab → year = null. Không phải tab tháng → null.
+ */
+function tabMonthOfTitle(title) {
+  const m = /thang\s+(\d{1,2})(?:\s*[-.]\s*(\d{4}))?/.exec(foldVN(title));
+  if (!m) return null;
+  const month = Number(m[1]);
+  if (!(month >= 1 && month <= 12)) return null;
+  return { month, year: m[2] ? Number(m[2]) : null };
+}
+
+/**
  * Chuỗi ngày giờ → { month, year } (year có thể null).
  * Hỗ trợ "1/1/2027 10:00", "1/1", "2027-01-01".
  */
@@ -331,19 +343,7 @@ function monthRolloverWarning(meta, activeGid, todayVN) {
 }
 
 module.exports = {
-  foldVN,
-  parseMonthTab,
-  monthOfDate,
-  monthLabel,
-  isNewer,
-  monthAutoEnabled,
-  resolveMonthTab,
-  defaultSheetId,
-  resolveSheetId,
-  entryDateParts,
-  monthKeyOfTitle,
-  sortSheetsForPicker,
-  monthMismatch,
-  monthMismatchResponse,
-  monthRolloverWarning
+  foldVN, parseMonthTab, tabMonthOfTitle, monthOfDate, monthLabel, isNewer, monthAutoEnabled,
+  resolveMonthTab, defaultSheetId, resolveSheetId, entryDateParts, monthKeyOfTitle,
+  sortSheetsForPicker, monthMismatch, monthMismatchResponse, monthRolloverWarning
 };

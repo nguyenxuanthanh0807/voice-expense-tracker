@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { autoSelectTable, selectedTableKind, pickTypeForSubmit,
-  updateTargetPreview } = require('../public/js/ui.js');
+  updateTargetPreview, weekOfDate, pickedWeekMismatch,
+  clearTablePicked, historyInsertBefore } = require('../public/js/ui.js');
 
 function makeSelect(items, initialValue) {
   const options = items.map(it => ({
@@ -156,6 +157,90 @@ test('updateTargetPreview — không nhắc khi ngày đúng tuần đang chọn
   });
 
   assert.strictEqual(box.textContent, '📋 Sẽ ghi vào: Tuần 04 · 21/12-27/12 · 0 dòng');
+});
+
+test('weekOfDate — ngày thiếu năm lấy năm của tab đang mở', () => {
+  const prevWin = global.window;
+  try {
+    global.window = { SHEET_MONTH: { month: 1, year: 2027 }, SERVER_DATES: { today: '31/12/2026' } };
+    // 4/1/2027 là Thứ Hai → Tuần 02 (Tuần 01 = 1-3/1)
+    assert.strictEqual(weekOfDate('4/1'), 2);
+
+    global.window = { SERVER_DATES: { today: '31/12/2026' } };
+    // Không có SHEET_MONTH → lấy năm hôm nay (2026): 4/1/2026 là CN → Tuần 01
+    assert.strictEqual(weekOfDate('4/1'), 1);
+  } finally {
+    if (prevWin === undefined) delete global.window;
+    else global.window = prevWin;
+  }
+});
+
+test('autoSelectTable — chọn bảng tuần cùng loại khi có nhiều bảng cùng số tuần', () => {
+  const opts = [
+    { value: 'inc3', label: 'Thu nhập tuần 3', kind: 'income', week: 3 },
+    { value: 'w1', label: 'Tuần 01', kind: 'expense', week: 1 },
+    { value: 'w3', label: 'Tuần 03', kind: 'expense', week: 3 }
+  ];
+  const tableSelect = makeSelect(opts, 'w1');
+  const win = { PAGE_TABLE_KEY: 'w1' };
+
+  withDom({ tableSelect }, win, () => {
+    autoSelectTable('expense', true, '15/12/2026');
+  });
+
+  assert.strictEqual(tableSelect.value, 'w3');
+});
+
+test('pickedWeekMismatch — chọn Tuần 04 nhưng ngày 16/12 thuộc Tuần 03', () => {
+  const tableSelect = makeSelect([
+    { value: 'w3', label: 'Tuần 03 · 14/12-20/12 · 3 dòng', kind: 'expense', week: 3 },
+    { value: 'w4', label: 'Tuần 04 · 21/12-27/12 · 0 dòng', kind: 'expense', week: 4 }
+  ], 'w4');
+  const win = { TABLE_PICKED: true };
+
+  withDom({ tableSelect, pDate: { value: '16/12/2026 09:59' } }, win, () => {
+    const mm = pickedWeekMismatch();
+    assert.ok(mm);
+    assert.strictEqual(mm.week, 4);
+    assert.strictEqual(mm.dateWeek, 3);
+    assert.strictEqual(mm.day, '16/12/2026');
+    assert.match(mm.label, /Tuần 04/);
+  });
+});
+
+test('pickedWeekMismatch — không lệch / không chọn tay thì trả null', () => {
+  const tableSelect = makeSelect([
+    { value: 'w3', label: 'Tuần 03 · 14/12-20/12 · 3 dòng', kind: 'expense', week: 3 },
+    { value: 'w4', label: 'Tuần 04 · 21/12-27/12 · 0 dòng', kind: 'expense', week: 4 }
+  ], 'w3');
+
+  withDom({ tableSelect, pDate: { value: '16/12/2026 09:59' } }, { TABLE_PICKED: true }, () => {
+    assert.strictEqual(pickedWeekMismatch(), null); // đúng tuần
+  });
+  withDom({ tableSelect, pDate: { value: '16/12/2026 09:59' } }, {}, () => {
+    tableSelect.value = 'w4';
+    assert.strictEqual(pickedWeekMismatch(), null); // không chọn tay
+  });
+});
+
+test('clearTablePicked — tắt TABLE_PICKED sau khi đổi ngày/ghi xong', () => {
+  const win = { TABLE_PICKED: true };
+  withDom({}, win, () => {
+    clearTablePicked();
+  });
+  assert.strictEqual(win.TABLE_PICKED, false);
+});
+
+test('historyInsertBefore — chèn dòng đúng thứ tự dòng như Sheet', () => {
+  const rows = [
+    { dataset: { row: '4' } },
+    { dataset: { row: '6' } }
+  ];
+  assert.strictEqual(historyInsertBefore(rows, 7), null);     // dòng mới → cuối bảng
+  assert.strictEqual(historyInsertBefore(rows, 5), rows[1]);  // chèn trước dòng 6
+  assert.strictEqual(historyInsertBefore(rows, 3), rows[0]);  // chèn trước dòng 4
+  assert.strictEqual(historyInsertBefore([], 5), null);
+  assert.strictEqual(historyInsertBefore(rows, 0), null);
 });
 
 test('autoSelectTable — fallback theo tên bảng khi thiếu data-kind', () => {

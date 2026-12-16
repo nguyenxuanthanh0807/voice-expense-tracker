@@ -218,6 +218,31 @@ function uniqueTableName(meta, base) {
       });
     }
 
+    // 4b) Xoá dữ liệu copy từ tuần nguồn trong các dòng dữ liệu của bảng mới
+    //     (giữ công thức + checkbox "Ai Chi" mặc định FALSE).
+    const headerNames = (fRows[1] || []).map(v => normalizeCell(v));
+    const payerIdx = headerNames.findIndex(h => h === 'ai chi');
+    const clears = [];
+    for (let r = 2; r < fRows.length - 1; r++) {
+      const row = fRows[r] || [];
+      for (let c = 0; c < colEnd - colStart; c++) {
+        const v = row[c];
+        if (v == null || v === '') continue;
+        if (typeof v === 'string' && v.startsWith('=')) continue;
+        if (c === payerIdx) continue;
+        clears.push({
+          range: `${quoteTitle(source.title)}!${colLetter(colStart + c + 1)}${insertAt + r + 1}`,
+          values: [['']]
+        });
+      }
+    }
+    if (clears.length) {
+      await sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId: SPREADSHEET_ID,
+        requestBody: { valueInputOption: 'RAW', data: clears }
+      });
+    }
+
     // 5) Tên bảng + nhãn cột ngày
     const headerUpdates = [{
       range: `${quoteTitle(source.title)}!A${insertAt + 1}`,

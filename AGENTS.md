@@ -49,6 +49,7 @@ npm run check              # dry-run: đọc Sheet, in bảng + dòng sẽ ghi (
 npm run check -- --sheet "THÁNG 1-2027"  # chỉ kiểm tra 1 tab
 npm run explain -- --sheet "THÁNG 12"   # giải thích cột ngày/tiền/ghi chú
 npm run month:check -- --sheet "THÁNG 1-2027"   # kiểm tra tab tháng mới (chỉ đọc)
+npm run check:week-mismatch                     # rà dòng lệch tuần trong các tab tháng (chỉ đọc)
 npm run audit-formulas -- --sheet "THÁNG 1-2027"  # rà 1 tab (mặc định rà tất cả)
 npm run check:size         # mỗi file <= 350 dòng
 npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
@@ -163,7 +164,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   tuần 2–4 = Thứ 2 → CN, tuần 5 = Thứ 2 → hết tháng (tháng 4 tuần thì TUẦN 05 `DỰ PHÒNG`).
   App **tự chọn bảng tuần theo ngày ghi** (cả client và server), **trừ khi** khách tự
   chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" của form ghi (`?picked=1` → client gửi
-  `tableManual: true`) — khi đó ghi đúng bảng đã chọn và hiện nhắc "⚠️ ngày … thuộc Tuần …".
+  `tableManual: true`) — khi đó ghi đúng bảng đã chọn, hiện nhắc "⚠️ ngày … thuộc Tuần …"
+  và **hỏi xác nhận** trước khi ghi nếu ngày lệch tuần; đổi ngày hoặc ghi xong thì bỏ
+  `picked` (quay lại tự chọn tuần theo ngày).
   Ô chọn ở phần lịch sử chỉ để xem, không ép bảng ghi. Nhãn tuần trên app luôn kèm
   khoảng ngày (`Tuần 03 · 14/12-20/12`) tính theo tháng của tab.
 - Ghi cho **tháng khác** (tab tương lai/tháng cũ): ngày mặc định **theo tháng của tab**

@@ -5,7 +5,7 @@ require('../test-support/env');
 process.env.SHEET_GID = process.env.SHEET_GID || '470002712';
 
 const {
-  parseMonthTab, monthOfDate, monthLabel, isNewer, monthAutoEnabled,
+  parseMonthTab, tabMonthOfTitle, monthOfDate, monthLabel, isNewer, monthAutoEnabled,
   resolveMonthTab, defaultSheetId, resolveSheetId, sortSheetsForPicker, monthKeyOfTitle,
   monthMismatch, monthRolloverWarning, entryDateParts
 } = require('../src/month-tab');
@@ -25,6 +25,14 @@ test('parseMonthTab — nhận tab tháng có/không có năm, bỏ qua tab khá
   assert.strictEqual(parseMonthTab('TỔNG KẾT'), null);
   assert.strictEqual(parseMonthTab('THÁNG 13'), null);
   assert.strictEqual(parseMonthTab(''), null);
+});
+
+test('tabMonthOfTitle — nhận cả tab copy/staging', () => {
+  assert.deepStrictEqual(tabMonthOfTitle('THÁNG 12-2026'), { month: 12, year: 2026 });
+  assert.deepStrictEqual(tabMonthOfTitle('Bản sao của THÁNG 12'), { month: 12, year: null });
+  assert.deepStrictEqual(tabMonthOfTitle('Bản sao của THÁNG 1-2027'), { month: 1, year: 2027 });
+  assert.strictEqual(tabMonthOfTitle('DU LỊCH ĐÀ LẠT'), null);
+  assert.strictEqual(tabMonthOfTitle('TỔNG KẾT'), null);
 });
 
 test('monthKeyOfTitle — lấy YYYY-MM, kể cả tab không ghi năm', () => {
