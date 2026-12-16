@@ -1,0 +1,192 @@
+// =====================================================
+// UI-FORM — hiển thị kết quả parse, form sửa, gõ tay, quick mode
+// =====================================================
+
+// Loại dữ liệu người dùng chọn tay bằng nút 💰 Thu nhập / 💸 Chi phí
+let forcedType = '';
+
+/** Module định dạng tiền dùng chung (/shared/format.js) */
+function uiMoneyFormat() {
+  if (typeof window !== 'undefined' && window.MoneyFormat) return window.MoneyFormat;
+  if (typeof require === 'function') return require('../../shared/format.js');
+  const f = new Intl.NumberFormat('vi-VN');
+  return { formatNumber: n => f.format(Number(n) || 0), formatVND: n => f.format(n) + ' đ' };
+}
+
+function renderParsed(data) {
+  if (!data) return;
+
+  // Người dùng bấm nút 💰 Thu nhập / 💸 Chi phí → ép đúng loại đó
+  if (forcedType) {
+    data.type = forcedType;
+    data.typeSource = 'keyword';
+  }
+
+  // Điền vào ô cho phép sửa trước khi ghi
+  document.getElementById('pDate').value = withTimeVN(data.date) || '';
+  document.getElementById('pCategory').value = data.category || '';
+  const groupSel = document.getElementById('pGroup');
+  if (groupSel) {
+    const want = String(data.category || '').trim().toLowerCase();
+    const hit = Array.from(groupSel.options).find(o => o.value && o.value.toLowerCase() === want);
+    groupSel.value = hit ? hit.value : '';
+  }
+  const payerSel = document.getElementById('pPayer');
+  if (payerSel) payerSel.value = data.payer === 'anh' ? 'anh' : 'em';
+  document.getElementById('pAmount').value = data.amount ? String(data.amount) : '';
+  // Ghi chú mặc định = danh mục (đúng như app sẽ ghi), không có thì lấy câu nói gốc
+  document.getElementById('pNote').value = data.category || data.note || '';
+
+  // Tự chọn bảng phù hợp: chỉ đổi bảng khi người dùng nói rõ "thu nhập",
+  // còn lại giữ nguyên bảng đang mở (tránh ghi nhầm sang Tuần 01).
+  autoSelectTable(data.type, data.typeSource !== 'default', data.date);
+  bindDatePreview();
+  updateTargetPreview();
+
+  document.getElementById('parsedResult').style.display = 'block';
+  document.getElementById('submitBtn').style.display = 'block';
+  const retry = document.getElementById('retryBtn');
+  if (retry) retry.style.display = 'block';
+  const cancel = document.getElementById('cancelBtn');
+  if (cancel) cancel.style.display = 'block';
+
+  bindAmountPreview();
+  updateAmountPreview();
+}
+
+/** Đổi ngày → chọn lại bảng tuần cho khớp */
+function bindDatePreview() {
+  const input = document.getElementById('pDate');
+  if (!input || input.dataset.weekBound) return;
+  input.addEventListener('change', () => {
+    // Đổi ngày → bỏ lựa chọn bảng thủ công để quay lại tự chọn tuần theo ngày.
+    clearTablePicked();
+    if (parsedData) autoSelectTable(parsedData.type, true, input.value);
+    updateTargetPreview();
+  });
+  input.dataset.weekBound = '1';
+}
+
+/** Gắn listener 1 lần cho ô số tiền (hiện lại số sẽ ghi) */
+function bindAmountPreview() {
+  const input = document.getElementById('pAmount');
+  if (!input || input.dataset.previewBound) return;
+  input.addEventListener('input', updateAmountPreview);
+  input.dataset.previewBound = '1';
+}
+
+/** Hiện "Sẽ ghi: 50.000 đ" để người dùng soát lại trước khi gửi */
+function updateAmountPreview() {
+  const input = document.getElementById('pAmount');
+  const box = document.getElementById('amountPreview');
+  if (!input || !box) return;
+  const n = Number(input.value) || 0;
+  if (!n) {
+    box.style.display = 'none';
+    box.textContent = '';
+    box.className = 'amount-preview';
+    return;
+  }
+  box.style.display = 'block';
+  box.className = 'amount-preview' + (n < 0 ? ' bad' : '');
+  box.textContent = n < 0
+    ? 'Số tiền không được âm'
+    : 'Sẽ ghi: ' + uiMoneyFormat().formatVND(n);
+}
+
+/** Ngày hợp lệ: 4/12, 4/12/2026, 4/12/2026 15:34 */
+function isValidDateInput(s) {
+  if (!s) return true;
+  return /^\d{1,2}\/\d{1,2}(\/\d{2,4})?(\s+\d{1,2}:\d{2}(:\d{2})?)?$/.test(s);
+}
+
+/** "4/12/2026" → "4/12/2026 08:51" (giờ VN), giữ nguyên nếu đã có giờ */
+function withTimeVN(dateStr) {
+  const s = String(dateStr || '').trim();
+  if (!s) return '';
+  if (/\d{1,2}:\d{2}/.test(s)) return s;
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(new Date());
+  return `${s} ${time}`;
+}
+
+function formatVND(n) {
+  if (!n || n === 0) return '(chưa nhận ra số tiền)';
+  return uiMoneyFormat().formatVND(n);
+}
+
+/** Xoá phần đã phân tích để tránh ghi lại lần nữa */
+function resetParsedPanel() {
+  parsedData = null;
+  currentTranscript = '';
+  forcedType = '';
+  pendingRequestId = '';
+  pendingSignature = '';
+  lastSubmitAmbiguous = false;
+  const submit = document.getElementById('submitBtn');
+  submit.style.display = 'none';
+  submit.disabled = false;
+  submit.textContent = '📤 Ghi vào Google Sheet';
+  document.getElementById('parsedResult').style.display = 'none';
+  const retryBtn = document.getElementById('retryBtn');
+  if (retryBtn) retryBtn.style.display = 'none';
+  const cancelBtn = document.getElementById('cancelBtn');
+  if (cancelBtn) cancelBtn.style.display = 'none';
+  const preview = document.getElementById('amountPreview');
+  if (preview) {
+    preview.style.display = 'none';
+    preview.textContent = '';
+    preview.className = 'amount-preview';
+  }
+  const warn = document.getElementById('confidenceWarn');
+  if (warn) warn.style.display = 'none';
+  ['pDate', 'pCategory', 'pGroup', 'pAmount', 'pNote'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('transcriptBox').style.display = 'none';
+  document.getElementById('transcriptBox').innerHTML = '';
+  document.getElementById('manualInput').value = '';
+  setStatus('Nhấn nút để bắt đầu nói');
+}
+
+/** Đưa con trỏ vào ô gõ tay (khi micro không dùng được) */
+function focusManualInput() {
+  const el = document.getElementById('manualInput');
+  if (!el) return;
+  try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+  if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/** Gõ tay câu nói (dùng khi không có micro / mở qua HTTP) */
+function parseManual() {
+  const input = document.getElementById('manualInput');
+  const text = (input.value || '').trim();
+  if (!text) {
+    showToast('Nhập câu nói trước đã', 'err');
+    return;
+  }
+
+  currentTranscript = text;
+  const box = document.getElementById('transcriptBox');
+  box.style.display = 'block';
+  box.innerHTML = '<strong>Bạn nhập:</strong> ' + escapeHtml(text);
+
+  parsedData = Parser.parse(text);
+  renderParsed(parsedData);
+  setStatus('Đã phân tích câu gõ tay. Kiểm tra rồi bấm "Ghi vào Google Sheet".');
+}
+
+function quickMode(type) {
+  forcedType = type === 'income' ? 'income' : 'expense';
+  // Bấm nút = người dùng nói rõ → được đổi sang bảng đúng loại
+  autoSelectTable(forcedType, true);
+  updateTargetPreview();
+  const examples = {
+    expense: 'Ví dụ: "cơm tấm chín lăm k em trả"',
+    income: 'Ví dụ: "AHA 830k" — ghi vào bảng thu nhập đang chọn'
+  };
+  setStatus('🎙️ ' + examples[forcedType]);
+  startRecording();
+}
