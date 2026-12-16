@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { autoSelectTable, selectedTableKind, pickTypeForSubmit,
   updateTargetPreview, weekOfDate, pickedWeekMismatch,
-  clearTablePicked, historyInsertBefore } = require('../public/js/ui.js');
+  clearTablePicked } = require('../public/js/ui-table.js');
+const { historyInsertBefore } = require('../public/js/ui-history.js');
 
 function makeSelect(items, initialValue) {
   const options = items.map(it => ({
