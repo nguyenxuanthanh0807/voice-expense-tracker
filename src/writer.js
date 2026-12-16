@@ -12,132 +12,8 @@ const { invalidateMetaCache } = require('./sheets-client');
 const {
   clearPreviousHighlight, ensureDateTimeColumn, isProtectedCell
 } = require('./format');
-
-// Cột nhập tay: không copy từ dòng trên khi chèn dòng mới
-const MANUAL_COLS = new Set(['nhóm', 'chi tiết']);
-
-/**
- * Copy công thức của dòng phía trên vào các cột app KHÔNG ghi,
- * để các cột tính toán (Chênh lệch, Tiền quỹ, Trạng thái…) tự chạy.
- * writtenCols: Set các cột (0-based) app đã ghi giá trị.
- */
-async function copyFormulasFromAbove(sheets, sheetTitle, gid, table, rowIndex, writtenCols) {
-  const startCol = table.startCol || 0;
-  const colCount = (table.columnNames || []).length;
-  const firstDataRow = table.headerRow + 1;             // 0-based
-  if (!colCount || rowIndex <= firstDataRow) return 0;
-
-  const range = `'${sheetTitle}'!` +
-    `${colLetter(startCol + 1)}${firstDataRow + 1}:${colLetter(startCol + colCount)}${rowIndex + 1}`;
-  const res = await sheets.spreadsheets.values.get({
-    spreadsheetId: SPREADSHEET_ID,
-    range,
-    valueRenderOption: 'FORMULA'
-  });
-  const values = res.data.values || [];
-
-  // Dòng gần nhất phía trên có công thức ở cột mà app không ghi
-  const hasFormula = (row) => (row || []).some((v, c) =>
-    typeof v === 'string' && v.startsWith('=') && !writtenCols.has(startCol + c));
-
-  let srcOffset = -1;
-  for (let i = values.length - 1; i >= 0; i--) {
-    if (hasFormula(values[i])) { srcOffset = i; break; }
-  }
-  if (srcOffset < 0) return 0;
-
-  const srcRowIndex = firstDataRow + srcOffset;         // 0-based
-  const srcRow = values[srcOffset] || [];
-  const destRow = values[rowIndex - firstDataRow] || []; // dòng đích (có thể đã có công thức sẵn)
-  const requests = [];
-  srcRow.forEach((v, c) => {
-    const col = startCol + c;
-    if (writtenCols.has(col)) return;
-    if (typeof v !== 'string' || !v.startsWith('=')) return;
-    const destVal = String(destRow[c] == null ? '' : destRow[c]).trim();
-    if (destVal !== '') return;                         // ô đích đã có nội dung → không đè
-    requests.push({
-      copyPaste: {
-        source: {
-          sheetId: gid,
-          startRowIndex: srcRowIndex, endRowIndex: srcRowIndex + 1,
-          startColumnIndex: col, endColumnIndex: col + 1
-        },
-        destination: {
-          sheetId: gid,
-          startRowIndex: rowIndex, endRowIndex: rowIndex + 1,
-          startColumnIndex: col, endColumnIndex: col + 1
-        },
-        pasteType: 'PASTE_FORMULA',
-        pasteOrientation: 'NORMAL'
-      }
-    });
-  });
-  if (requests.length === 0) return 0;
-
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: { requests }
-  });
-  return requests.length;
-}
-
-/**
- * Copy nguyên dòng phía trên (giá trị + công thức) vào các cột app KHÔNG ghi.
- * Dùng khi phải chèn dòng mới: giữ được hằng số của bảng (vd "Thu nhập dự kiến" 600.000).
- */
-async function copyRowFromAbove(sheets, sheetTitle, gid, table, rowIndex, writtenCols) {
-  const srcRow = rowIndex - 1;
-  if (srcRow <= table.headerRow) return 0;
-
-  const startCol = table.startCol || 0;
-  const colCount = (table.columnNames || []).length;
-  if (!colCount) return 0;
-
-  const range = `'${sheetTitle}'!` +
-    `${colLetter(startCol + 1)}${srcRow + 1}:${colLetter(startCol + colCount)}${srcRow + 1}`;
-  const res = await sheets.spreadsheets.values.get({
-    spreadsheetId: SPREADSHEET_ID,
-    range,
-    valueRenderOption: 'FORMULA'
-  });
-  const src = (res.data.values || [[]])[0] || [];
-
-  const requests = [];
-  src.forEach((v, c) => {
-    const col = startCol + c;
-    if (writtenCols.has(col)) return;
-    // Không copy checkbox "Ai Chi" / ô TRUE-FALSE: dòng mới sẽ bị tự phân loại Anh/Em
-    if (typeof v === 'boolean' || /^(true|false)$/i.test(String(v == null ? '' : v).trim())) return;
-    if (normalizeCell(table.columnNames[c]) === 'ai chi') return;
-    // Cột nhập tay (Nhóm/Chi tiết) không copy sang dòng mới
-    if (MANUAL_COLS.has(normalizeCell(table.columnNames[c]))) return;
-    if (String(v == null ? '' : v).trim() === '') return;
-    requests.push({
-      copyPaste: {
-        source: {
-          sheetId: gid,
-          startRowIndex: srcRow, endRowIndex: srcRow + 1,
-          startColumnIndex: col, endColumnIndex: col + 1
-        },
-        destination: {
-          sheetId: gid,
-          startRowIndex: rowIndex, endRowIndex: rowIndex + 1,
-          startColumnIndex: col, endColumnIndex: col + 1
-        },
-        pasteType: 'PASTE_NORMAL',
-        pasteOrientation: 'NORMAL'
-      }
-    });
-  });
-  if (requests.length === 0) return 0;
-
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: { requests }
-  });
-  return requests.length;
-}
+const { copyFormulasFromAbove, copyRowFromAbove } = require('./writer-copy');
+const { readBackRange, verifyWrittenRow } = require('./row-verify');
 
 // ---------- Ghi 1 dòng vào bảng: dòng trống đầu tiên, hoặc chèn dòng mới ----------
 
@@ -166,6 +42,7 @@ async function rowIsFreeForWrite(sheets, sheetTitle, table, row0, writtenCols) {
 async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows, protections, timings) {
   const t = timings || {};
   const tAll = Date.now();
+  const warnings = [];
   const writtenCols = new Set();
   rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
 
@@ -232,6 +109,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
       await copyRowFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
     } catch (e) {
       console.warn('Không copy được dòng phía trên:', e.message);
+      warnings.push('Không copy được dòng phía trên: ' + e.message);
     }
   }
   t.copyRow = Date.now() - tCopyRow;
@@ -264,6 +142,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
       await copyFormulasFromAbove(sheets, sheetTitle, gid, table, targetRow, writtenCols);
     } catch (e) {
       console.warn('Không copy được công thức cho dòng mới:', e.message);
+      warnings.push('Không copy được công thức cho dòng mới: ' + e.message);
     }
   }
   t.formulas = Date.now() - tFormulas;
@@ -271,14 +150,19 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
   // Cột ngày kiểu TEXT → ghi ngày dạng chữ để Sheet không đổi thành số serial
   const tDate = Date.now();
   if (table.dateColType === 'TEXT') {
-    const dateIdx = table.dateCol || 0;
-    const dc = colLetter(dateIdx + 1);
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${sheetTitle}'!${dc}${rowNumber}`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [[String(rowValues[dateIdx] || '')]] }
-    });
+    try {
+      const dateIdx = table.dateCol || 0;
+      const dc = colLetter(dateIdx + 1);
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `'${sheetTitle}'!${dc}${rowNumber}`,
+        valueInputOption: 'RAW',
+        requestBody: { values: [[String(rowValues[dateIdx] || '')]] }
+      });
+    } catch (e) {
+      console.warn('Không ghi được ngày dạng chữ:', e.message);
+      warnings.push('Không ghi được ngày dạng chữ: ' + e.message);
+    }
   }
 
   // Cột ngày của Table phải là DATE_TIME mới hiện được giờ (numberFormat bị Table ghi đè)
@@ -286,6 +170,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
     await ensureDateTimeColumn(sheets, gid, table);
   } catch (e) {
     console.warn('Không đổi được cột ngày sang ngày+giờ:', e.message);
+    warnings.push('Không đổi được cột ngày sang ngày+giờ: ' + e.message);
   }
 
   // Định dạng ngày cho đúng dòng vừa ghi — gộp vào batch tô màu bên dưới,
@@ -319,16 +204,33 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
     );
   } catch (e) {
     console.warn('Không tô được dòng mới:', e.message);
+    warnings.push('Không tô được dòng mới: ' + e.message);
   }
   t.highlight = Date.now() - tHighlight;
 
-  // Đọc lại dòng vừa ghi (để lấy đúng giá trị Sheet đã chuẩn hoá)
+  // Đọc lại đúng phạm vi bảng vừa ghi để lấy giá trị Sheet chuẩn hoá + kiểm chứng
   const tReadBack = Date.now();
-  const check = await sheets.spreadsheets.values.get({
-    spreadsheetId: SPREADSHEET_ID,
-    range: `'${sheetTitle}'!A${rowNumber}:J${rowNumber}`
-  });
-  const readBack = (check.data.values || [[]])[0] || [];
+  let readBack = [];
+  let verified = true;
+  try {
+    const check = await sheets.spreadsheets.values.get({
+      spreadsheetId: SPREADSHEET_ID,
+      range: readBackRange(sheetTitle, table, rowNumber)
+    });
+    const raw = (check.data.values || [[]])[0] || [];
+    const startCol = table.startCol || 0;
+    readBack = startCol > 0 ? new Array(startCol).fill('').concat(raw) : raw;
+    const mismatch = verifyWrittenRow(table, rowValues, writtenCols, readBack);
+    if (mismatch) {
+      verified = false;
+      console.warn('[writer]', mismatch);
+      warnings.push(mismatch);
+    }
+  } catch (e) {
+    verified = false;
+    console.warn('Không đọc lại được dòng vừa ghi:', e.message);
+    warnings.push('Không đọc lại được dòng vừa ghi: ' + e.message);
+  }
   t.readBack = Date.now() - tReadBack;
   t.insertTotal = Date.now() - tAll;
 
@@ -339,7 +241,9 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
     tableKey: table.key,
     label: table.label,
     values: rowValues,
-    readBack
+    readBack,
+    verified,
+    warnings
   };
 }
 

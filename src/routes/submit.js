@@ -157,8 +157,10 @@ app.post('/api/submit-expense', requireLogin,
     // Dữ liệu vừa đổi → bỏ cache values để lần đọc sau thấy dòng mới
     invalidateValuesCache(current.title);
 
+    // Dòng đã vào Sheet — các bước phụ dưới đây KHÔNG được biến thành lỗi 500
+    const warnings = Array.isArray(result.warnings) ? [...result.warnings] : [];
     const tLog = Date.now();
-    await appendLog({
+    const logged = await appendLog({
       user: req.user,
       action: 'ghi',
       sheet: current.title,
@@ -169,36 +171,46 @@ app.post('/api/submit-expense', requireLogin,
       amount: amountNum,
       requestId,
       detail: (result.mode === 'fill' ? 'điền dòng trống' : 'chèn dòng mới') +
-        (force ? ' (xác nhận trùng)' : '')
+        (force ? ' (xác nhận trùng)' : '') +
+        (warnings.length ? ' | cảnh báo: ' + warnings.join('; ') : '')
     });
     timings.log = Date.now() - tLog;
+    if (!logged) warnings.push('Không ghi được NHẬT KÝ (khoản đã vào Sheet, đừng gửi lại).');
 
     // Cảnh báo nếu cột tiền đang là TEXT (Google lưu thành chuỗi → không cộng được)
     const warning = amountTypeWarning(table);
 
-    // Token hoàn tác (5 phút) — gắn với đúng dòng vừa ghi
-    // mode=fill: chỉ so các ô app đã ghi (công thức/checkbox có thể đổi mà không sao)
-    const fpValues = result.mode === 'fill'
-      ? result.writtenCols.map(c => (result.readBack || [])[c])
-      : result.readBack;
-    const undoToken = signUndo({
-      gid,
-      row: result.insertedRow,
-      mode: result.mode,
-      cols: result.writtenCols,
-      fp: rowFingerprint(fpValues),
-      exp: Date.now() + UNDO_TTL_MS
-    });
+    // Token hoàn tác (5 phút) — gắn với đúng dòng vừa ghi.
+    // Không đọc lại được dòng thì bỏ token (không ký vân tay rỗng).
+    let undoToken = null;
+    if (result.verified !== false && Array.isArray(result.readBack) && result.readBack.length > 0) {
+      const fpValues = result.mode === 'fill'
+        ? result.writtenCols.map(c => result.readBack[c])
+        : result.readBack;
+      const colCount = (table.columnNames || []).length || 10;
+      undoToken = signUndo({
+        gid,
+        row: result.insertedRow,
+        mode: result.mode,
+        cols: result.writtenCols,
+        startCol: table.startCol || 0,
+        endCol: (table.startCol || 0) + colCount - 1,
+        fp: rowFingerprint(fpValues),
+        exp: Date.now() + UNDO_TTL_MS
+      });
+    }
 
     timings.total = Date.now() - t0;
     console.log('[write]', JSON.stringify(timings));
-    res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning,
+    res.json({ success: true, sheetTitle: current.title, ...result, undoToken, warning, warnings,
       payer: (payer === 'anh' || payer === 'em') ? payer : null,
       ...(weekAdjusted ? { weekAdjusted } : {}),
       ...(process.env.WRITE_TIMING === '1' ? { timings } : {}) });
   } catch (err) {
     console.error('[api]', req.id || '-', 'submit', err && err.message);
-    await appendLog({ user: req.user, action: 'lỗi', detail: err.message });
+    try {
+      await appendLog({ user: req.user, action: 'lỗi', detail: err.message });
+    } catch (e) { /* nhật ký lỗi không được che lỗi gốc */ }
     res.status(500).json(apiErrorBody(req, 'Lỗi khi ghi vào Google Sheet!', err));
   }
 });

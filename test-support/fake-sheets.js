@@ -457,5 +457,5 @@ module.exports = {
   cell: (title, r, c) => cellValue(requireSheet(title), r + 1, c + 1),
   setCell: (title, r, c, v) => setCell(requireSheet(title), r + 1, c + 1, v),
   bgAt: (title, r, c) => requireSheet(title).bg.get(key(r, c)),
-  parseA1
+  parseA1, client: fakeClient
 };

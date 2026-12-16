@@ -184,6 +184,11 @@ async function submitToSheet() {
     if (result.warning) {
       setTimeout(() => showToast('⚠️ ' + result.warning, 'err'), 1500);
     }
+    // Cảnh báo phụ (copy công thức / tô màu / nhật ký / đọc lại lệch) — dòng đã ghi
+    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+    warnings.forEach((w, i) => {
+      setTimeout(() => showToast('⚠️ ' + w, 'err'), 2400 + i * 1200);
+    });
 
     // Vừa ghi sang bảng khác bảng đang xem (tự chọn thu/chi hoặc tự chuyển
     // tuần) → mở đúng bảng vừa ghi để lịch sử + cột "Ai Chi" khớp Sheet.

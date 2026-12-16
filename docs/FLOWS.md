@@ -30,7 +30,9 @@ src/routes/api.js
         ├─ định dạng ngày cho đúng dòng mới (formatDateColumn onlyRow)
         └─ bỏ highlight dòng cũ + tô vàng dòng mới (1 batchUpdate)
    ▼
-đọc lại dòng vừa ghi (readBack) → ký token hoàn tác → ghi NHẬT KÝ → trả JSON
+đọc lại đúng phạm vi bảng (readBack) → kiểm chứng dữ liệu ghi khớp
+    (lệch → warnings, không ký token hoàn tác) → ký token hoàn tác →
+    ghi NHẬT KÝ (lỗi → warnings, vẫn 200) → trả JSON { success, warnings[] }
 ```
 
 **Điểm dễ sai:**

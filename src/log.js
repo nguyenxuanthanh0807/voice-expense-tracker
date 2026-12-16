@@ -132,8 +132,10 @@ async function appendLog(entry) {
       });
     });
     invalidateLogCache();
+    return true;
   } catch (e) {
     console.warn('Không ghi được nhật ký:', e.message);
+    return false;
   }
 }
 

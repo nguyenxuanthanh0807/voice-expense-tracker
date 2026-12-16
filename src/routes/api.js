@@ -37,11 +37,16 @@ async function undoRow(req, res, payload) {
     return res.status(400).json({ error: 'Tab này chỉ đọc, không hoàn tác được.' });
   }
 
+  // Token mới lưu phạm vi bảng (startCol/endCol); token cũ mặc định A–J
+  const startCol = Number.isInteger(payload.startCol) ? payload.startCol : 0;
+  const endCol = Number.isInteger(payload.endCol) ? payload.endCol : 9;
   const cur = await sheets.spreadsheets.values.get({
     spreadsheetId: SPREADSHEET_ID,
-    range: `'${current.title}'!A${payload.row}:J${payload.row}`
+    range: `'${current.title}'!${colLetter(startCol + 1)}${payload.row}:` +
+      `${colLetter(endCol + 1)}${payload.row}`
   });
-  const row = (cur.data.values || [[]])[0] || [];
+  const raw = (cur.data.values || [[]])[0] || [];
+  const row = startCol > 0 ? new Array(startCol).fill('').concat(raw) : raw;
 
   if (rowFingerprint(payload.mode === 'fill' && Array.isArray(payload.cols)
     ? payload.cols.map(c => row[c])
@@ -59,8 +64,9 @@ async function undoRow(req, res, payload) {
   const ranges = (isFill && cols.length > 0)
     // Dòng có sẵn trong bảng (đã kéo công thức) → chỉ xoá các ô app đã ghi
     ? cols.map(c => `'${current.title}'!${colLetter(c + 1)}${payload.row}`)
-    // Dòng app tự chèn → xoá cả dải A–J (gồm giá trị đã copy từ dòng trên)
-    : [`'${current.title}'!A${payload.row}:J${payload.row}`];
+    // Dòng app tự chèn → xoá cả phạm vi bảng (gồm giá trị đã copy từ dòng trên)
+    : [`'${current.title}'!${colLetter(startCol + 1)}${payload.row}:` +
+      `${colLetter(endCol + 1)}${payload.row}`];
 
   await sheets.spreadsheets.values.batchClear({
     spreadsheetId: SPREADSHEET_ID,
@@ -78,7 +84,7 @@ async function undoRow(req, res, payload) {
             range: {
               sheetId: payload.gid,
               startRowIndex: payload.row - 1, endRowIndex: payload.row,
-              startColumnIndex: 0, endColumnIndex: 10
+              startColumnIndex: startCol, endColumnIndex: endCol + 1
             },
             cell: { userEnteredFormat: { backgroundColor: NO_FILL_COLOR } },
             fields: 'userEnteredFormat.backgroundColor'
