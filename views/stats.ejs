@@ -131,6 +131,13 @@
     .stat .delta.up { color: #c0392b; }
     .stat .delta.down { color: #1e8e5a; }
 
+    .profit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .profit-grid .stat { background: #f7f8fc; box-shadow: none; padding: 12px; }
+    .profit-grid .stat strong { font-size: 17px; }
+    .profit-net.profit { color: #1e8e5a; }
+    .profit-net.loss { color: #c0392b; }
+    .profit-net.even { color: #7a8194; }
+
     .goals-head {
       display: flex; justify-content: space-between; align-items: center;
       gap: 10px; margin-bottom: 8px;
@@ -301,6 +308,8 @@
 
     @media (max-width: 420px) {
       .stats-grid { grid-template-columns: 1fr 1fr; }
+      .profit-grid { grid-template-columns: 1fr 1fr; }
+      .profit-grid .stat:last-child { grid-column: 1 / -1; }
       .stat strong { font-size: 17px; }
     }
   </style>
@@ -349,6 +358,15 @@
       <div class="stat"><span>Số khoản</span><strong id="statCount">—</strong></div>
       <div class="stat"><span>Trung bình</span><strong id="statAverage">—</strong></div>
       <div class="stat"><span>Lớn nhất</span><strong id="statMax">—</strong></div>
+    </div>
+
+    <div class="card" id="profitCard">
+      <h2 id="profitTitle">💰 Thu – Chi – Lời/Lỗ</h2>
+      <div class="profit-grid">
+        <div class="stat"><span>Tổng thu</span><strong id="profitIncome">—</strong></div>
+        <div class="stat"><span>Tổng chi</span><strong id="profitExpense">—</strong></div>
+        <div class="stat"><span>Lời / Lỗ</span><strong id="profitNet" class="profit-net">—</strong><small class="delta" id="profitNote"></small></div>
+      </div>
     </div>
 
     <div class="card" id="goalsCard">
@@ -516,6 +534,6 @@
   </script>
   <script src="/js/nav.js?v=1"></script>
   <script src="/vendor/chart.umd.min.js"></script>
-  <script src="/js/stats.js?v=35"></script>
+  <script src="/js/stats.js?v=36"></script>
 </body>
 </html>

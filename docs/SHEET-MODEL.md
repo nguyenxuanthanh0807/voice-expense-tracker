@@ -19,6 +19,11 @@ Cột: `Tháng | Thu nhập (thực tế) | Thu nhập (dự kiến) | Chênh l�
 
 > **Tổng tháng** trên trang Thống kê = cộng các bảng `TỔNG CHI TUẦN 01..05`.
 > Không cộng `TIỀN CHI CỦA ANH` (tránh đếm đôi) và không cộng `TỔNG KẾT`.
+>
+> **Thu – Chi – Lời/Lỗ** (`src/monthly-profit.js`, card trên `/stats`):
+> Thu = tổng cột `Thu nhập (thực tế)` của **cả bảng** `TỔNG THU CHẠY SHIP`
+> (không lọc ngày, giống Mục tiêu); Chi = tổng các bảng `TỔNG CHI TUẦN` theo
+> ngày trong tháng; Lời/Lỗ = Thu − Chi. Chỉ tính khi tháng xem trùng tháng của tab.
 
 ### 2. `TỔNG CHI TUẦN 01..05`
 Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ) | Đã phê duyệt | Nội dung | Tiền chi | Ai Chi`

@@ -1054,6 +1054,36 @@ test('GET /api/stats — tổng đúng và không ghi gì vào Sheet', async () 
   assert.strictEqual(fake.getState().batchLog.length, 0);
 });
 
+test('GET /api/stats — trả Thu – Chi – Lời/Lỗ theo tháng (chỉ đọc)', async () => {
+  const wb = fixtures.workbookWithIncome();
+  wb[0].title = 'THÁNG 12-2026';
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.profit.hasIncome, true);
+  assert.strictEqual(r.json.profit.income, 1404321);
+  assert.strictEqual(r.json.profit.expense, 20000);
+  assert.strictEqual(r.json.profit.profit, 1384321);
+  assert.strictEqual(r.json.profit.status, 'profit');
+  assert.strictEqual(fake.getState().valueWrites.length, 0);
+  assert.strictEqual(fake.getState().batchLog.length, 0);
+
+  // Xem tháng khác với tháng của tab → không tính lời/lỗ (tránh lấy thu cả tab)
+  const other = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-11`);
+  assert.strictEqual(other.status, 200);
+  assert.strictEqual(other.json.profit, null);
+});
+
+test('GET /api/stats — tab không có bảng thu nhập vẫn trả profit (hasIncome=false)', async () => {
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.profit.hasIncome, false);
+  assert.strictEqual(r.json.profit.expense, 20000);
+  assert.strictEqual(r.json.profit.status, 'unknown');
+});
+
 test('GET /api/stats — kèm tổng tháng trước để so sánh', async () => {
   const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
   assert.strictEqual(r.status, 200);
@@ -1172,7 +1202,7 @@ test('POST /api/goals — chấp nhận kỳ vượt tháng, hiện ở cả 2 t
   assert.strictEqual(g.target, 5000000);
 });
 
-test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v35', async () => {
+test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc mừng, nạp stats.js v36', async () => {
   const r = await page('/stats');
   assert.strictEqual(r.status, 200);
   assert.match(r.text, /id="goalModal"/);
@@ -1182,8 +1212,11 @@ test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc 
   assert.match(r.text, /id="statsToast"/);
   assert.match(r.text, /id="goalCopyBtn"/);
   assert.match(r.text, /id="menuBtn"/);
+  assert.match(r.text, /id="profitCard"/);
+  assert.match(r.text, /id="profitIncome"/);
+  assert.match(r.text, /id="profitNet"/);
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
-  assert.match(r.text, /\/js\/stats\.js\?v=35/);
+  assert.match(r.text, /\/js\/stats\.js\?v=36/);
 });
 
 test('POST /api/goals — sửa mục tiêu theo id', async () => {

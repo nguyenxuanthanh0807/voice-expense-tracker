@@ -135,6 +135,7 @@
     const delta = el('statDelta');
     delta.textContent = '';
     delta.className = 'delta';
+    renderProfit(null);
     el('topNotes').innerHTML = '';
     el('notesEmpty').hidden = false;
     el('weekRows').innerHTML = '';
@@ -198,6 +199,7 @@
     el('chartTitle').textContent = 'Chi theo ngày — ' + data.monthLabel;
     drawChart(data);
     renderDelta(data);
+    renderProfit(data.profit, data);
     renderGoals(state.goals);
     renderWeeks(data);
     renderInsights(data.insights);
@@ -1117,6 +1119,49 @@
     card.hidden = false;
     el('payerAnh').textContent = money(payer.anh);
     el('payerEm').textContent = money(payer.em);
+  }
+
+  function renderProfit(p, data) {
+    const income = el('profitIncome');
+    const expense = el('profitExpense');
+    const net = el('profitNet');
+    const note = el('profitNote');
+    const title = el('profitTitle');
+    if (!income || !expense || !net || !note) return;
+
+    if (title) title.textContent = '💰 Thu – Chi – Lời/Lỗ' + (data && data.monthLabel ? ' — ' + data.monthLabel : '');
+    net.className = 'profit-net';
+    note.textContent = '';
+
+    if (!p) {
+      income.textContent = '—';
+      expense.textContent = '—';
+      net.textContent = '—';
+      note.textContent = 'Chỉ tính cho tháng của tab';
+      return;
+    }
+
+    expense.textContent = money(p.expense);
+    if (!p.hasIncome) {
+      income.textContent = '—';
+      net.textContent = '—';
+      note.textContent = 'Chưa có bảng thu nhập trong tab';
+      return;
+    }
+
+    income.textContent = money(p.income);
+    const sign = p.profit > 0 ? '+' : (p.profit < 0 ? '−' : '');
+    net.textContent = sign + money(Math.abs(p.profit));
+    if (p.profit > 0) {
+      net.classList.add('profit');
+      note.textContent = 'Tháng này LỜI';
+    } else if (p.profit < 0) {
+      net.classList.add('loss');
+      note.textContent = 'Tháng này LỖ';
+    } else {
+      net.classList.add('even');
+      note.textContent = 'Hoà vốn';
+    }
   }
 
   async function init() {

@@ -15,6 +15,7 @@ const {
   isValidMonth, currentMonthVN, shiftMonth, parseDateParts
 } = require('../stats');
 const { pickExpenseScope, summarizeMonthScope } = require('../stats-scope');
+const { monthlyProfit } = require('../monthly-profit');
 const { buildInsights } = require('../insights');
 const { isAiEnabled } = require('../ai-advice');
 const { goalsForMonth } = require('../goals-store');
@@ -174,6 +175,11 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       ? { month: prev.month, monthLabel: prev.monthLabel, total: prev.total, count: prev.count }
       : null;
     const nowMonth = currentMonthVN();
+    const tabMonth = monthKeyOfTitle(current.title);
+    // Thu nhập gắn với cả tab tháng → chỉ tính lời/lỗ khi tháng xem trùng tháng tab
+    const profit = (!tabMonth || tabMonth === month)
+      ? monthlyProfit(rows, tables, month)
+      : null;
     const todayParts = parseDateParts(getTodayVN());
     const insights = buildInsights({ ...summary, previous }, {
       todayVN: getTodayVN(),
@@ -189,6 +195,7 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       label: scope.label,
       ...summary,
       previous,
+      profit,
       insights,
       goals,
       canEditGoals: canEditGoals(req.user),
