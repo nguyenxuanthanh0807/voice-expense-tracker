@@ -18,7 +18,8 @@ const {
 } = require('../src/sheets-client');
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const {
-  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, parseYearMonth
+  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, parseYearMonth, MAX_WEEK,
+  WEEK_TABLE_RE, ANH_TABLE_RE, WEEK_HEADING_RE, EMPTY_LABEL_RE
 } = require('../src/week-labels');
 const { parseMonthTab } = require('../src/month-tab');
 
@@ -40,8 +41,8 @@ function quoteTitle(title) {
 }
 
 const isWeekly = t => t.kind === 'expense' &&
-  /tổng chi tuần/.test(normalizeCell(t.label + ' ' + t.key)) &&
-  !/tiền chi của anh/.test(normalizeCell(t.label + ' ' + t.key));
+  WEEK_TABLE_RE.test(normalizeCell(t.label + ' ' + t.key)) &&
+  !ANH_TABLE_RE.test(normalizeCell(t.label + ' ' + t.key));
 
 (async () => {
   const sheets = getSheetsClient();
@@ -77,7 +78,7 @@ const isWeekly = t => t.kind === 'expense' &&
     process.exit(1);
   }
 
-  const maxWeeks = Math.min(weeklies.length, 5);
+  const maxWeeks = Math.min(weeklies.length, MAX_WEEK);
   const labels = weekLabelsForMonth(ym.year, ym.month, maxWeeks);
   const plan = [];
   const sectionPlan = [];
@@ -88,7 +89,8 @@ const isWeekly = t => t.kind === 'expense' &&
     const old = String((rows[row] || [])[col] == null ? '' : (rows[row] || [])[col]).trim();
     const next = labels[i];
     if (old !== next) {
-      const looksHeader = !old || /^(ngày|ngay|tuần|tuan|dự phòng|du phong)\b/i.test(old);
+      const looksHeader = !old || /^(ngày|ngay)\b/i.test(old) ||
+        WEEK_HEADING_RE.test(old) || EMPTY_LABEL_RE.test(old);
       if (!looksHeader && !FORCE) {
         console.log(`   ⚠️  ${t.label}: ô ${colLetter(col + 1)}${row + 1} đang là "${old}" — bỏ qua (dùng --force để ghi đè).`);
       } else {
@@ -101,7 +103,7 @@ const isWeekly = t => t.kind === 'expense' &&
     if (sectionRow >= 0) {
       const oldSec = String((rows[sectionRow] || [])[0] == null ? '' : (rows[sectionRow] || [])[0]).trim();
       const nextSec = weekSectionLabel(next);
-      const looksSection = !oldSec || /^(tuần|tuan)\b/i.test(oldSec) || /dự phòng|du phong/i.test(oldSec);
+      const looksSection = !oldSec || WEEK_HEADING_RE.test(oldSec) || EMPTY_LABEL_RE.test(oldSec);
       if (oldSec !== nextSec && (looksSection || FORCE)) {
         sectionPlan.push({ t, col: 0, row: sectionRow, old: oldSec, next: nextSec });
       }

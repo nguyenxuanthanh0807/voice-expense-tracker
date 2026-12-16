@@ -21,7 +21,7 @@ const {
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { weekOf } = require('../src/table-options');
 const {
-  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, parseYearMonth
+  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, parseYearMonth, MAX_WEEK
 } = require('../src/week-labels');
 const { parseMonthTab } = require('../src/month-tab');
 const { getTimestampVN, getTodayVN, getTimeWithSecondsVN } = require('../src/time');
@@ -68,7 +68,7 @@ async function snapshot(sheets, sheet) {
 
 /** Data cập nhật nhãn header + dòng tiêu đề tuần (dựa layout tab nguồn) */
 function labelUpdates(targetTitle, sourceRows, weeklies, year, month) {
-  const labels = weekLabelsForMonth(year, month, 5);
+  const labels = weekLabelsForMonth(year, month, MAX_WEEK);
   const data = [];
   for (let i = 0; i < weeklies.length; i++) {
     const t = weeklies[i];

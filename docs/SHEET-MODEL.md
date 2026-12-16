@@ -32,9 +32,11 @@ Cột: `NGÀY | Chi phí (Anh trả) | Chi phí (Em trả) | Tiền ứng (quỹ
 - **Công thức mỗi dòng**: `B = IF(H=TRUE; G; "0")`, `C = IF(H=FALSE; G; "0")`, `E = IF(H=TRUE;"Anh";"Em")`.
 - **Dòng tổng** dùng structured reference: `=SUM(TỔNG_CHI_TUẦN_01[Chi phí (Anh trả)])` → tự mở rộng khi thêm dòng.
 - `Ai Chi` (H) là **checkbox**: TRUE = Anh trả, FALSE = Em trả. App **không copy** cột này khi chèn dòng.
-- **5 bảng tuần**: tuần 1 = mùng 1 → Chủ nhật đầu tiên; tuần 2–4 = Thứ 2 → Chủ nhật;
-  tuần 5 = Thứ 2 tiếp theo → hết tháng. Tháng chỉ có 4 tuần (vd 2/2027) thì bảng
-  `TUẦN 05` để nhãn `DỰ PHÒNG`.
+- **Bảng tuần Thứ 2 → Chủ nhật**: tuần 1 bắt đầu từ Thứ 2 của tuần chứa mùng 1; nhãn
+  tuần kéo tới Chủ nhật (có thể sang đầu tháng sau). Tháng 4 tuần (vd 2/2027) thì bảng
+  cuối để nhãn `DỰ PHÒNG`; một số tháng cần **6 bảng** (vd 5/2027, 8/2027). Dữ liệu chỉ
+  ghi vào tab tháng của ngày ghi (29–31/03 → Tuần 05 tháng 3; 01–04/04 → Tuần 01 tháng 4),
+  nên nhãn tuần giao thoa có thể trùng giữa 2 tab kề nhau nhưng dữ liệu không trùng.
 - **Chọn tuần**: bình thường app tự chọn bảng tuần theo ngày ghi (client + server).
   Nếu khách **tự chọn bảng/tuần** ở ô "Bảng dữ liệu trong sheet" của form ghi thì app
   ghi đúng bảng đó (kèm nhắc "⚠️ ngày … thuộc Tuần …" khi ngày khác tuần đang chọn).

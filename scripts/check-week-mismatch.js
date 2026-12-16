@@ -15,7 +15,7 @@ require('dotenv').config();
 const { getSheetsClient, getSpreadsheetMeta, readAllValues } = require('../src/sheets-client');
 const { detectTables, isReadOnlySheet, isBackupSheet } = require('../src/tables');
 const { weekOf } = require('../src/table-options');
-const { weekOfDay } = require('../src/week-labels');
+const { weekOfDay, MAX_WEEK } = require('../src/week-labels');
 const { entryDateParts, tabMonthOfTitle } = require('../src/month-tab');
 const { visibleSheets } = require('../src/sheet-meta');
 
@@ -41,7 +41,7 @@ function findMismatches(rows, tables, tabMonth) {
       if (!parts) continue;
       if (tabMonth && (parts.m !== tabMonth.month ||
           (tabMonth.year && parts.y !== tabMonth.year))) continue;
-      const dateWeek = weekOfDay(parts.y, parts.m, parts.d, 5);
+      const dateWeek = weekOfDay(parts.y, parts.m, parts.d, MAX_WEEK);
       if (dateWeek && dateWeek !== w) {
         out.push({ row: i + 1, table: t.key, week: w, date: String(dateCell).trim(), dateWeek });
       }

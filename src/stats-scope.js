@@ -5,13 +5,14 @@
 
 const { normalizeCell } = require('./tables');
 const { summarizeMonth, summarizeRange } = require('./stats');
+const { WEEK_TABLE_RE, ANH_TABLE_RE } = require('./week-labels');
 
 /** Bảng chi chính của tháng: TỔNG CHI TUẦN ... (không phải TIỀN CHI CỦA ANH) */
 function isWeeklyExpenseTable(table) {
   if (!table || table.kind !== 'expense') return false;
   const text = normalizeCell(table.label || '') + ' ' + normalizeCell(table.key || '');
-  if (text.includes('tiền chi của anh')) return false;
-  return text.includes('tổng chi tuần');
+  if (ANH_TABLE_RE.test(text)) return false;
+  return WEEK_TABLE_RE.test(text);
 }
 
 function weeklyExpenseTables(tables) {

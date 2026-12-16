@@ -7,7 +7,7 @@
 
 const { parseMoneyCell, isTotalRowIn, normalizeCell } = require('./tables');
 const { weekOf } = require('./table-options');
-const { weekRanges } = require('./week-labels');
+const { weekRanges, MAX_WEEK } = require('./week-labels');
 const { getTodayVN, serialToVN } = require('./time');
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -114,7 +114,7 @@ function summarizeMonth(rows, table, month) {
   const weekMap = new Map();
   const tableWeek = weekOf(table);
   const fixedRange = tableWeek > 0
-    ? weekRanges(year, monthNum, 5).find(r => r.week === tableWeek) || null
+    ? weekRanges(year, monthNum, MAX_WEEK).find(r => r.week === tableWeek) || null
     : null;
   const noteMap = new Map();
   const payer = { anh: 0, em: 0, unknown: 0 };

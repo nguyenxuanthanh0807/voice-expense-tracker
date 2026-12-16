@@ -6,11 +6,12 @@
 
 const { normalizeCell } = require('./tables');
 const { payerColumnOf } = require('./table-totals');
-const { weekOfDay, weekRanges } = require('./week-labels');
+const {
+  weekOfDay, weekRanges, EMPTY_LABEL_RE, MAX_WEEK: MONTH_WEEKS
+} = require('./week-labels');
 
 const WEEK_RE = /tuần\s*0?(\d{1,2})/;
 const MAX_WEEK = 53;
-const MONTH_WEEKS = 5;
 
 /** Số tuần của bảng (1..53), 0 nếu không phải bảng tuần */
 function weekOf(table) {
@@ -50,7 +51,7 @@ function headerRangeOf(table) {
   const raw = String(((table && table.columnNames) || [])[0] || '').trim()
     .replace(/^tuần\s+/i, '');
   if (/^\d{1,2}\/\d{1,2}\s*-\s*\d{1,2}\/\d{1,2}$/.test(raw)) return raw;
-  return /dự phòng|du phong/i.test(raw) ? raw : '';
+  return EMPTY_LABEL_RE.test(raw) ? raw : '';
 }
 
 /**
@@ -143,7 +144,7 @@ function pickWeekTable(tables, table, dateParts, tabMonth) {
     (dateParts.m === tabMonth.month && (!tabMonth.year || dateParts.y === tabMonth.year));
   if (!sameMonth) return { table, adjusted: null };
 
-  const toWeek = weekOfDay(dateParts.y, dateParts.m, dateParts.d, 5);
+  const toWeek = weekOfDay(dateParts.y, dateParts.m, dateParts.d, MONTH_WEEKS);
   if (!toWeek || toWeek === fromWeek) return { table, adjusted: null };
   const target = (tables || []).find(t => t.kind === 'expense' && weekOf(t) === toWeek);
   return target
