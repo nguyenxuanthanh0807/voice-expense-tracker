@@ -63,6 +63,8 @@ npm run fix:travel-sign    # xem trước: đảo dấu Chênh lệch (=C-B → 
 npm run add-travel-plan -- --sheet "TỔNG KẾT ĐÀ LẠT"        # xem trước bảng KẾ HOẠCH CHI TIẾT
 npm run add-travel-plan -- --sheet "TỔNG KẾT ĐÀ LẠT" --yes  # thêm bảng KẾ HOẠCH CHI TIẾT
 npm run backup:tab -- --sheet "THÁNG 12" --yes   # backup tab + JSON trước khi sửa
+npm run backup:all         # dump values+formulas tất cả tab dữ liệu ra backups/ (CHỈ ĐỌC Sheet)
+npm run health             # kiểm tra cấu trúc tất cả tab dữ liệu (CHỈ ĐỌC)
 npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027"   # xem trước tab tháng mới
 npm run new-month -- --from "THÁNG 12" --to "THÁNG 1-2027" --yes   # tạo tab tháng mới
 npm run fix:week-labels -- --sheet "THÁNG 1-2027"   # xem trước nhãn TUẦN 02..04

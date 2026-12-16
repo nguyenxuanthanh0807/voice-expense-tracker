@@ -13,6 +13,7 @@ src/
   time.js                 # ngày giờ theo giờ VN (KHÔNG dùng new Date() trực tiếp)
   tables.js               # dò bảng trong Sheet + dựng dòng cần ghi (hàm thuần)
   stats.js                # thống kê tháng (hàm thuần, CHỈ ĐỌC)
+  sheet-health.js         # kiểm tra cấu trúc tab: đủ bảng tuần, cột tiền/ngày (hàm thuần, CHỈ ĐỌC)
   table-totals.js         # dòng TỔNG + cột "Ai Chi" của bảng lịch sử (hàm thuần)
   sheets-client.js        # Service Account, retry, cache metadata 10s + cache values 10s
   writer.js               # tìm dòng trống, ghi giá trị, copy công thức

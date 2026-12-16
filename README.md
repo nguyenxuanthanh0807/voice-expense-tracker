@@ -191,6 +191,8 @@ Chạy test ở máy:
 ```bash
 npm test        # toàn bộ test, không cần credentials
 npm run check   # dry-run trên Sheet thật (không ghi)
+npm run health  # kiểm tra cấu trúc tất cả tab dữ liệu (chỉ đọc)
+npm run backup:all  # dump values+formulas tất cả tab ra backups/ (chỉ đọc Sheet)
 npm run verify  # kiểm tra credentials + kết nối
 ```
 

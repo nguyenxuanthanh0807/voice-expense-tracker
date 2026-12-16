@@ -21,7 +21,7 @@ const {
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { parseMonthTab } = require('../src/month-tab');
 const {
-  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, MAX_WEEK,
+  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, weekRanges, MAX_WEEK,
   WEEK_TABLE_RE, ANH_TABLE_RE
 } = require('../src/week-labels');
 
@@ -190,6 +190,11 @@ function columnsToClear(t) {
   const labelData = targetMonth && targetMonth.year
     ? weekLabelData(toTitle, tables, targetMonth.year, targetMonth.month, rows)
     : [];
+  const needWeeks = targetMonth && targetMonth.year
+    ? weekRanges(targetMonth.year, targetMonth.month).length
+    : 0;
+  const haveWeeks = weeklyTables(tables).length;
+  const missingWeeks = Math.max(0, needWeeks - haveWeeks);
 
   console.log(`\nNguồn : ${source.title} (gid ${source.sheetId})`);
   console.log(`Đích  : ${toTitle}`);
@@ -201,6 +206,13 @@ function columnsToClear(t) {
     console.log('   Nhãn tuần: ' + labelData.map(d => d.values[0][0]).join(' · '));
   } else {
     console.log('   Nhãn tuần: bỏ qua (tên tab không có năm) — dùng fix:week-labels.');
+  }
+  if (missingWeeks > 0) {
+    console.log(`   ⚠️  Tháng ${targetMonth.month}/${targetMonth.year} cần ${needWeeks} bảng tuần, ` +
+      `nguồn chỉ có ${haveWeeks}.`);
+    console.log(`      Sau khi tạo, thêm bảng tuần: npm run add-week-table -- --sheet "${toTitle}" ` +
+      `--week ${haveWeeks + 1} --month ${targetMonth.year}-` +
+      `${String(targetMonth.month).padStart(2, '0')} --yes`);
   }
 
   if (!APPLY) {

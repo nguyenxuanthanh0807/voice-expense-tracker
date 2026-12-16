@@ -20,6 +20,8 @@
     "fix:travel-sign": "node scripts/fix-travel-sign.js",
     "add-travel-plan": "node scripts/add-travel-plan.js",
     "backup:tab": "node scripts/backup-tab.js",
+    "backup:all": "node scripts/backup-all.js",
+    "health": "node scripts/health.js",
     "new-month": "node scripts/new-month.js",
     "fix:week-labels": "node scripts/fix-week-labels.js",
     "add-week-table": "node scripts/add-week-table.js",

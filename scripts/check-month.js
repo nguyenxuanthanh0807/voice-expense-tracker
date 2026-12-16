@@ -18,7 +18,9 @@ const {
 } = require('../src/tables');
 const { isReadOnlySheet } = require('../src/sheet-tabs');
 const { parseMonthTab, monthOfDate, monthLabel } = require('../src/month-tab');
-const { WEEK_TABLE_RE, ANH_TABLE_RE, INCOME_TABLE_RE } = require('../src/week-labels');
+const {
+  WEEK_TABLE_RE, ANH_TABLE_RE, INCOME_TABLE_RE, weekRanges
+} = require('../src/week-labels');
 
 function argValue(names) {
   const argv = process.argv.slice(2);
@@ -80,12 +82,19 @@ function quoteTitle(title) {
   const weekly = tables.filter(t => WEEK_TABLE_RE.test(normalizeCell(t.label + ' ' + t.key)));
   const income = tables.find(t => t.kind === 'income') || byName(INCOME_TABLE_RE);
   const anh = byName(ANH_TABLE_RE);
+  const tabMonth = parseMonthTab(sh.title);
+  const expectedWeeks = tabMonth && tabMonth.year
+    ? weekRanges(tabMonth.year, tabMonth.month).length
+    : 5;
 
   if (!income) errors.push('Thiếu bảng thu nhập (TỔNG THU CHẠY SHIP).');
   if (weekly.length < 4) {
     errors.push(`Cần ít nhất 4 bảng TỔNG CHI TUẦN, hiện có ${weekly.length}.`);
-  } else if (weekly.length !== 5) {
-    warnings.push(`Có ${weekly.length} bảng tuần — nên đủ 5 (TUẦN 01..05).`);
+  } else if (weekly.length < expectedWeeks) {
+    warnings.push(`Có ${weekly.length} bảng tuần — tháng này cần đủ ${expectedWeeks} ` +
+      `(TUẦN 01..${String(expectedWeeks).padStart(2, '0')}). Chạy add-week-table.`);
+  } else if (weekly.length > expectedWeeks) {
+    warnings.push(`Có ${weekly.length} bảng tuần — nhiều hơn ${expectedWeeks} bảng của tháng này.`);
   }
   if (!anh) warnings.push('Không thấy bảng TIỀN CHI CỦA ANH (nếu không dùng thì bỏ qua).');
 
@@ -126,7 +135,6 @@ function quoteTitle(title) {
   }
 
   // Còn dữ liệu tháng cũ?
-  const tabMonth = parseMonthTab(sh.title);
   if (tabMonth) {
     let stale = 0;
     const samples = [];

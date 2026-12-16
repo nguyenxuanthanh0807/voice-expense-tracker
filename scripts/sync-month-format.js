@@ -21,7 +21,8 @@ const {
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { weekOf } = require('../src/table-options');
 const {
-  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, parseYearMonth, MAX_WEEK
+  weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, parseYearMonth,
+  weekRanges, MAX_WEEK
 } = require('../src/week-labels');
 const { parseMonthTab } = require('../src/month-tab');
 const { getTimestampVN, getTodayVN, getTimeWithSecondsVN } = require('../src/time');
@@ -115,8 +116,11 @@ function labelUpdates(targetTitle, sourceRows, weeklies, year, month) {
   const sourceRows = await readAllValues(sheets, source.title, { fresh: true });
   const sourceTables = detectTables(sourceRows, source.tables || []);
   const weeklies = sourceTables.filter(t => weekOf(t) > 0).sort((a, b) => a.headerRow - b.headerRow);
-  if (weeklies.length < 5) {
-    console.error(`\n❌ Tab nguồn cần 5 bảng TỔNG CHI TUẦN, hiện có ${weeklies.length}.`);
+  let needWeeks = 5;
+  for (let m = 1; m <= 12; m++) needWeeks = Math.max(needWeeks, weekRanges(year, m).length);
+  if (weeklies.length < needWeeks) {
+    console.error(`\n❌ Tab nguồn cần ${needWeeks} bảng TỔNG CHI TUẦN (tháng 6 tuần), hiện có ${weeklies.length}.`);
+    console.error(`   Thêm bảng tuần: npm run add-week-table -- --sheet "${source.title}" --yes`);
     process.exit(1);
   }
   const dataRows = sourceTables.reduce((n, t) => n + (t.dataRows || 0), 0);

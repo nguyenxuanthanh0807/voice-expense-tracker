@@ -31,17 +31,7 @@ jobs:
           node --check api/index.js
           for f in public/js/*.js shared/*.js; do node --check "$f"; done
           node --check public/sw.js
-          node --check scripts/check-sheet.js
-          node --check scripts/verify-credentials.js
-          node --check scripts/make-icons.js
-          node --check scripts/format-dates.js
-          node --check scripts/audit-formulas.js
-          node --check scripts/explain.js
-          node --check scripts/check-file-size.js
-          node --check scripts/e2e-lib.js
-          node --check scripts/e2e-write.js
-          node --check scripts/e2e-formulas.js
-          node --check scripts/e2e-all.js
+          for f in scripts/*.js; do node --check "$f"; done
 
       - name: Kiểm tra kích thước file (mỗi file <= 350 dòng)
         run: npm run check:size
