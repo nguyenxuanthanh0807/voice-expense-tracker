@@ -95,6 +95,10 @@ src/routes/stt.js → src/stt.js
         (timeout 12s, vad_filter, initial_prompt tiếng Việt) → trả { transcript }
 ```
 
+Client (`recognition-server.js`): lỗi mạng/chậm (tạm thời) → báo bấm mic thử lại,
+vẫn dùng server STT; lỗi hết hạn mức/cố định → lần sau tự chuyển Web Speech
+(nếu trình duyệt hỗ trợ) hoặc gõ tay.
+
 ## 5. Thống kê tháng (CHỈ ĐỌC)
 
 ```

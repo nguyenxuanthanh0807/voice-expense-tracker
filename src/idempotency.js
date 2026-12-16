@@ -13,7 +13,9 @@
 // Hàm thuần + đọc/ghi qua client Sheets được truyền vào (test không cần mạng).
 // =====================================================
 const { SPREADSHEET_ID, LOG_SHEET } = require('./config');
-const { normalizeCell, parseMoneyCell } = require('./tables');
+const {
+  normalizeCell, parseMoneyCell, parseVNTime, isTotalRowIn
+} = require('./tables');
 const { getSpreadsheetMeta } = require('./sheets-client');
 
 // id do client sinh (UUID hoặc chuỗi ngắn) — chỉ nhận ký tự an toàn
@@ -95,6 +97,66 @@ async function rowStillMatches(sheets, hit, table) {
   return contentOk && amountOk;
 }
 
+function sameEntryRow(row, table, entry) {
+  if (!row || !entry) return false;
+  const dateCol = table.dateCol || 0;
+  const gotDate = String(row[dateCol] == null ? '' : row[dateCol]).trim();
+  const wantDate = String(entry.date || '').trim();
+  if (!gotDate) return false;
+  const ta = parseVNTime(gotDate);
+  const tb = parseVNTime(wantDate);
+  if (ta != null && tb != null) {
+    if (Math.abs(ta - tb) > 60 * 1000) return false;
+  } else {
+    const da = /(\d{1,2}\/\d{1,2}\/\d{4})/.exec(gotDate);
+    const db = /(\d{1,2}\/\d{1,2}\/\d{4})/.exec(wantDate);
+    if (da && db) { if (da[1] !== db[1]) return false; }
+    else if (normalizeCell(gotDate) !== normalizeCell(wantDate)) return false;
+  }
+
+  const amountCol = table.amountCol >= 0 ? table.amountCol : 1;
+  const gotAmount = parseMoneyCell(row[amountCol]);
+  if (!Number.isFinite(gotAmount) || Math.abs(gotAmount - entry.amount) >= 0.5) return false;
+
+  const noteCol = table.noteCol >= 0 ? table.noteCol : 5;
+  const gotNote = normalizeCell(row[noteCol]);
+  const wantNote = normalizeCell(entry.content || '');
+  if (wantNote !== gotNote &&
+      !(wantNote && gotNote && (gotNote.includes(wantNote) || wantNote.includes(gotNote)))) {
+    return false;
+  }
+
+  if (table.payerCol >= 0 && (entry.payer === 'anh' || entry.payer === 'em')) {
+    const gotPayer = row[table.payerCol] === true ||
+      /^true$/i.test(String(row[table.payerCol] == null ? '' : row[table.payerCol]).trim());
+    if (gotPayer !== (entry.payer === 'anh')) return false;
+  }
+  if (table.categoryCol >= 0 && entry.category) {
+    if (normalizeCell(row[table.categoryCol]) !== normalizeCell(entry.category)) return false;
+  }
+  return true;
+}
+
+/**
+ * Tìm dòng đã ghi khớp khoản đang retry (dự phòng khi NHẬT KÝ chưa kịp ghi).
+ * @returns {number} số dòng 1-based, 0 nếu không thấy
+ */
+function findMatchingRowInTable(rows, table, entry) {
+  if (!Array.isArray(rows) || !table) return 0;
+  const start = (table.headerRow || 0) + 1;
+  const end = Math.min(
+    table.lastDataRow == null ? rows.length - 1 : table.lastDataRow,
+    rows.length - 1
+  );
+  for (let i = start; i <= end; i++) {
+    const row = rows[i] || [];
+    if (isTotalRowIn(row, table)) break;
+    if (sameEntryRow(row, table, entry)) return i + 1;
+  }
+  return 0;
+}
+
 module.exports = {
-  normalizeRequestId, findLogByRequestId, rowStillMatches, detailHasRequestId
+  normalizeRequestId, findLogByRequestId, rowStillMatches, detailHasRequestId,
+  sameEntryRow, findMatchingRowInTable
 };

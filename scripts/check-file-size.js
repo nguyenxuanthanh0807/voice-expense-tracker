@@ -18,7 +18,6 @@ const ROOT = path.join(__dirname, '..');
 // Nợ kỹ thuật: file đã vượt 350 dòng trước khi áp luật cho client/views/test.
 const DEBT = {
   'public/js/parser.js': 501,
-  'public/js/recognition.js': 501,
   'test-support/fake-sheets.js': 462,
   'test/tables.test.js': 444
 };

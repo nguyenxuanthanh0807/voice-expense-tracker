@@ -35,6 +35,26 @@ test('POST /api/submit-expense — ghi NHẬT KÝ lỗi vẫn 200 + cảnh báo'
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), 'trà sữa');
 });
 
+test('POST /api/submit-expense — log lỗi rồi retry cùng clientRequestId: không ghi trùng', async () => {
+  const id = 'req-log-fail-01';
+  faults.failNext('batchUpdate', new Error('log down'), { match: isAppendCells });
+  const first = await api('POST', '/api/submit-expense',
+    submit({ note: 'cà phê sữa', amount: 25000, clientRequestId: id }));
+  assert.strictEqual(first.status, 200);
+  assert.ok(first.json.warnings.some(w => /Không ghi được NHẬT KÝ/.test(w)));
+  assert.strictEqual(fake.sheet(fixtures.TEST_TITLE).grid
+    .filter(r => String((r || [])[5] || '').trim() === 'cà phê sữa').length, 1);
+
+  // Retry: NHẬT KÝ vẫn không có req id → phải tìm thấy dòng đã ghi trong bảng
+  const again = await api('POST', '/api/submit-expense',
+    submit({ note: 'cà phê sữa', amount: 25000, clientRequestId: id, isRetry: true }));
+  assert.strictEqual(again.status, 200);
+  assert.strictEqual(again.json.duplicated, true);
+  assert.strictEqual(again.json.insertedRow, first.json.insertedRow);
+  assert.strictEqual(fake.sheet(fixtures.TEST_TITLE).grid
+    .filter(r => String((r || [])[5] || '').trim() === 'cà phê sữa').length, 1);
+});
+
 test('POST /api/submit-expense — copy dòng phía trên lỗi (chèn dòng) vẫn 200 + cảnh báo', async () => {
   fake.load(fixtures.workbook({ template: false }));
   faults.failNext('batchUpdate', new Error('copy lỗi'), { match: isCopyPaste });

@@ -27,7 +27,7 @@ const {
 const { findVisibleSheet } = require('../sheet-meta');
 const { apiErrorBody } = require('../http-error');
 const {
-  normalizeRequestId, findLogByRequestId, rowStillMatches
+  normalizeRequestId, findLogByRequestId, rowStillMatches, findMatchingRowInTable
 } = require('../idempotency');
 
 // Giới hạn ghi: 20 lần/phút/người (in-memory, best-effort theo từng instance)
@@ -113,21 +113,43 @@ app.post('/api/submit-expense', requireLogin,
     if (requestId && isRetry && !force) {
       // Lỗi khi đọc log (tab đổi tên, mạng…) không được chặn việc ghi:
       // cứ ghi bình thường, bước chống trùng 2 phút phía dưới vẫn bảo vệ.
+      let logHit = null;
       try {
-        const hit = await findLogByRequestId(sheets, requestId);
-        if (hit && normalizeCell(hit.sheet) === normalizeCell(current.title) &&
-            await rowStillMatches(sheets, hit, table)) {
+        logHit = await findLogByRequestId(sheets, requestId);
+        if (logHit && normalizeCell(logHit.sheet) === normalizeCell(current.title) &&
+            await rowStillMatches(sheets, logHit, table)) {
           return res.json({
             success: true,
             duplicated: true,
             sheetTitle: current.title,
             tableKey: table.key,
             label: table.label,
-            insertedRow: hit.row
+            insertedRow: logHit.row
           });
         }
       } catch (e) {
         console.warn('[submit] bỏ qua kiểm tra trùng:', e.message);
+      }
+      // Dự phòng: lần ghi trước đã vào Sheet nhưng NHẬT KÝ chưa ghi được
+      // (log lỗi) → tìm dòng khớp đúng nội dung/số tiền/ngày trong bảng.
+      if (!logHit) {
+        const matched = findMatchingRowInTable(rows, table, {
+          date,
+          amount: amountNum,
+          content: note || (table.categoryCol >= 0 ? '' : category) || '',
+          payer,
+          category
+        });
+        if (matched) {
+          return res.json({
+            success: true,
+            duplicated: true,
+            sheetTitle: current.title,
+            tableKey: table.key,
+            label: table.label,
+            insertedRow: matched
+          });
+        }
       }
     }
 

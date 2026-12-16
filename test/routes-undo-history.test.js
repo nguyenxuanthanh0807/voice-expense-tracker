@@ -113,6 +113,8 @@ test('GET /dashboard — có checkbox "Ai Chi" và dòng TỔNG dưới lịch s
   // Module dùng chung nạp trước script UI
   assert.match(r.text, /\/shared\/week\.js\?v=1/);
   assert.match(r.text, /\/shared\/format\.js\?v=1/);
+  assert.match(r.text, /\/js\/recognition\.js\?v=28/);
+  assert.match(r.text, /\/js\/recognition-server\.js\?v=1/);
   const sharedJs = await page('/shared/week.js?v=1');
   assert.strictEqual(sharedJs.status, 200);
   assert.match(sharedJs.text, /WeekLabels/);
