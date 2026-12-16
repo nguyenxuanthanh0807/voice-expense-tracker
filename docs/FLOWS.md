@@ -110,7 +110,7 @@ src/routes/api.js
         ├─ top 5 nội dung (topNotes)
         └─ tách Anh/Em theo checkbox "Ai Chi" (byPayer)
    ▼
-views/stats.ejs + public/js/stats.js + Chart.js tự host (/vendor/chart.umd.min.js)
+views/stats.ejs + public/js/stats-*.js + Chart.js tự host (/vendor/chart.umd.min.js)
 ```
 
 **Không ghi gì vào Sheet.** Test route khẳng định `valueWrites` và `batchUpdate`

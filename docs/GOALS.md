@@ -82,4 +82,4 @@ npm test
 npm run check:size
 ```
 
-Test liên quan: `test/goals.test.js`, `test/routes-api.test.js`.
+Test liên quan: `test/goals.test.js`, `test/routes-goals.test.js`.
