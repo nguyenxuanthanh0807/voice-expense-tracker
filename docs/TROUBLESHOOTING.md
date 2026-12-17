@@ -41,6 +41,10 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **App vẫn hiện tab đã ẩn trong Google Sheets** | Trước v1.30.1 app không đọc `properties.hidden`, nên mọi tab (kể cả tab ẩn/backup) đều vào ô chọn | Từ v1.30.1: `src/sheet-meta.js` lọc tab ẩn; tải lại app sau ~10s (cache metadata). Ghi bằng `sheetId` cũ của tab ẩn → 400 |
 | **Voice ghi nhầm vào `TỔNG CHI TUẦN 01` dù đang mở bảng thu nhập** | Câu nói không có từ khoá thu nhập ("AHA 830k") → parser mặc định `expense`; trước đây app tự nhảy sang bảng chi phí đầu tiên | Từ v1.25: không có tín hiệu rõ thì ghi vào **bảng đang chọn**; bấm nút `💰 Thu nhập` để ép loại; form hiện "Sẽ ghi vào: …". Xem `public/js/ui-table.js` (`autoSelectTable`), `public/js/ui-form.js` (`forcedType`) và `typeSource` trong `public/js/parser.js` |
 | **App điện thoại không thấy tiêu đề bảng / tên bảng** | Bản Android vẽ dòng tiêu đề của Bảng rất mờ (chữ trắng cỡ nhỏ trên nền màu) và không hiện nhãn tên bảng, nút lọc ▾ | `npm run sheet-headers -- --sheet="THÁNG 12" --yes` (tô nền + chữ 16pt + dòng 44px, chèn dòng tên bảng). Nhãn tên bảng và nút lọc là tính năng chỉ có trên web — không thêm được |
+| **Mất mạng / tải lại trang giữa lúc ghi, sợ ghi trùng** | Form chỉ nằm trong bộ nhớ trình duyệt | Hiện tại: form + `clientRequestId` được lưu nháp (`localStorage`, hạn 7 ngày, theo tab đang mở). Reload sẽ hiện "Đã khôi phục bản nháp"; bấm gửi lại dùng đúng request id nên server không ghi thêm. Bấm "Huỷ" để xoá nháp |
+| **Bấm tích `Ai Chi` / đổi `Nhóm` / tạo sổ mà nút quay mãi** | Mạng chậm, fetch không có timeout | Hiện tại: các thao tác nhỏ tự huỷ sau 15–30 giây và báo "Máy chủ phản hồi quá lâu. Kiểm tra mạng rồi thử lại." — không treo nút |
+| **Dashboard trắng / báo lỗi đọc Sheet** | Lỗi mạng hoặc Google API tạm thời | Hiện tại: hiện thông báo tiếng Việt thân thiện + nút **Thử lại** (không lộ lỗi kỹ thuật) |
+| **Sau deploy vẫn thấy giao diện cũ / bấm "Tải lại"** | Service Worker cache JS cũ | Hiện tại: SW chỉ cache response OK, bản mới hiện thanh "Có bản mới của app — Tải lại"; CI chạy `npm run check:assets` để bắt lệch `?v=` giữa views và `public/sw.js` |
 
 ## Công cụ chẩn đoán (đều chỉ đọc, trừ khi có `--yes`)
 
@@ -54,7 +58,10 @@ npm run fix-black-rows                     # xem trước dòng bị tô đen
 npm run sheet-headers                      # xem trước tiêu đề bảng / dòng tên bảng
 npm run e2e:write -- --yes                 # E2E ghi/hoàn tác trên tab test
 npm run e2e:formulas -- --yes              # E2E công thức trên tab test
+npm run check:assets                       # đối chiếu ?v= views với PRECACHE sw.js
 ```
+
+Phân quyền khách/app/Sheet: xem [HUONG-DAN-PHAN-QUYEN.md](HUONG-DAN-PHAN-QUYEN.md).
 
 ## Khi cần rollback
 

@@ -40,18 +40,59 @@ function renderParsed(data) {
   // Tự chọn bảng phù hợp: chỉ đổi bảng khi người dùng nói rõ "thu nhập",
   // còn lại giữ nguyên bảng đang mở (tránh ghi nhầm sang Tuần 01).
   autoSelectTable(data.type, data.typeSource !== 'default', data.date);
-  bindDatePreview();
-  updateTargetPreview();
+  showParsedPanel();
+  if (typeof saveCurrentDraft === 'function') saveCurrentDraft();
+}
 
+/** Hiện khung xem trước + gắn listener cho ô ngày/số tiền */
+function showParsedPanel() {
   document.getElementById('parsedResult').style.display = 'block';
   document.getElementById('submitBtn').style.display = 'block';
   const retry = document.getElementById('retryBtn');
   if (retry) retry.style.display = 'block';
   const cancel = document.getElementById('cancelBtn');
   if (cancel) cancel.style.display = 'block';
-
+  bindDatePreview();
   bindAmountPreview();
+  updateTargetPreview();
   updateAmountPreview();
+}
+
+/** Khôi phục form đã phân tích từ bản nháp (sau reload / mất mạng) */
+function restoreParsedFromDraft(draft) {
+  if (!draft) return;
+  const f = draft.fields || {};
+  document.getElementById('pDate').value = f.date || '';
+  document.getElementById('pCategory').value = f.category || '';
+  const groupSel = document.getElementById('pGroup');
+  if (groupSel) groupSel.value = f.group || '';
+  const payerSel = document.getElementById('pPayer');
+  if (payerSel) payerSel.value = f.payer === 'anh' ? 'anh' : 'em';
+  document.getElementById('pAmount').value = f.amount ? String(f.amount) : '';
+  document.getElementById('pNote').value = f.note || '';
+
+  if (draft.transcript) {
+    const box = document.getElementById('transcriptBox');
+    if (box) {
+      box.innerHTML = '';
+      box.style.display = 'block';
+      const strong = document.createElement('strong');
+      strong.textContent = 'Bạn nói: ';
+      box.appendChild(strong);
+      box.appendChild(document.createTextNode(draft.transcript));
+    }
+  }
+
+  parsedData = {
+    date: f.date || '',
+    category: f.category || '',
+    amount: Number(f.amount) || 0,
+    payer: f.payer === 'anh' ? 'anh' : 'em',
+    note: f.note || '',
+    type: f.type === 'income' ? 'income' : 'expense',
+    typeSource: f.typeSource || 'restored'
+  };
+  showParsedPanel();
 }
 
 /** Đổi ngày → chọn lại bảng tuần cho khớp */
@@ -118,6 +159,7 @@ function formatVND(n) {
 
 /** Xoá phần đã phân tích để tránh ghi lại lần nữa */
 function resetParsedPanel() {
+  if (typeof clearCurrentDraft === 'function') clearCurrentDraft();
   parsedData = null;
   currentTranscript = '';
   forcedType = '';

@@ -22,6 +22,22 @@ function newRequestId() {
 // nút không bị kẹt "Đang ghi..." mãi; người dùng kiểm tra lịch sử trước khi gửi lại.
 const SUBMIT_TIMEOUT_MS = 30 * 1000;
 
+/** Trạng thái chống ghi trùng — lưu kèm bản nháp để giữ qua reload */
+function getPendingRequestState() {
+  return {
+    requestId: pendingRequestId,
+    signature: pendingSignature,
+    ambiguous: lastSubmitAmbiguous
+  };
+}
+
+function setPendingRequestState(state) {
+  if (!state) return;
+  pendingRequestId = typeof state.requestId === 'string' ? state.requestId : '';
+  pendingSignature = typeof state.signature === 'string' ? state.signature : '';
+  lastSubmitAmbiguous = state.ambiguous === true;
+}
+
 async function submitToSheet() {
   if (submitting) return; // chống ghi trùng khi bấm 2 lần
   if (!parsedData) {
@@ -217,6 +233,8 @@ async function submitToSheet() {
     const network = /load failed|failed to fetch|networkerror|network request failed/i.test(raw);
     // Timeout / mất mạng: khoản có thể ĐÃ ghi → lần gửi sau dùng cùng request id
     if (timedOut || network) lastSubmitAmbiguous = true;
+    // Lưu nháp kèm request id + cờ mơ hồ để reload vẫn không ghi trùng.
+    if (typeof saveCurrentDraft === 'function') saveCurrentDraft();
     showToast('❌ ' + (timedOut
       ? 'Máy chủ phản hồi quá lâu. Bấm gửi lại — nếu khoản đã ghi, app sẽ không ghi thêm.'
       : network

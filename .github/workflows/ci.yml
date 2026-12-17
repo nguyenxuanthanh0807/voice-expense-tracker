@@ -36,6 +36,9 @@ jobs:
       - name: Kiểm tra kích thước file (mỗi file <= 350 dòng)
         run: npm run check:size
 
+      - name: Kiểm tra asset PWA khớp version (?v= với sw.js)
+        run: npm run check:assets
+
       - name: Validate manifest + vercel.json
         run: |
           node -e "const m=JSON.parse(require('fs').readFileSync('public/manifest.webmanifest','utf8')); if(!m.icons||!m.icons.length) throw new Error('manifest thiếu icons'); console.log('✅ manifest OK')"

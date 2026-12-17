@@ -45,8 +45,15 @@
     box.hidden = true;
   }
 
+  function statsFetch(url, opts, ms) {
+    if (typeof window !== 'undefined' && window.NetFetch && window.NetFetch.fetchWithTimeout) {
+      return window.NetFetch.fetchWithTimeout(url, opts, ms);
+    }
+    return fetch(url, opts);
+  }
+
   async function getJson(url) {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const res = await statsFetch(url, { headers: { Accept: 'application/json' } }, 25000);
     let body = null;
     try { body = await res.json(); } catch (e) { /* không phải JSON */ }
     if (!res.ok) throw new Error((body && body.error) || ('HTTP ' + res.status));
@@ -54,11 +61,11 @@
   }
 
   async function postJson(url, payload) {
-    const res = await fetch(url, {
+    const res = await statsFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    });
+    }, 20000);
     let body = null;
     try { body = await res.json(); } catch (e) { /* không phải JSON */ }
     if (res.status === 401) {

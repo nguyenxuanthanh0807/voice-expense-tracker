@@ -224,11 +224,6 @@
   </div>
 
   <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
     async function logout() {
       try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
       location.href = '/';
@@ -238,11 +233,13 @@
   <script src="/vendor/chart.umd.min.js"></script>
   <script src="/shared/week.js?v=1"></script>
   <script src="/shared/format.js?v=1"></script>
-  <script src="/js/stats-core.js?v=2"></script>
+  <script src="/shared/net.js?v=1"></script>
+  <script src="/js/stats-core.js?v=3"></script>
   <script src="/js/stats-render.js?v=1"></script>
   <script src="/js/stats-goals.js?v=1"></script>
   <script src="/js/stats-goal-form.js?v=1"></script>
   <script src="/js/stats-goal-popups.js?v=1"></script>
   <script src="/js/stats-main.js?v=1"></script>
+  <script src="/js/sw-register.js?v=1"></script>
 </body>
 </html>

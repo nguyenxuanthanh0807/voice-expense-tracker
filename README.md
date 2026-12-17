@@ -32,6 +32,7 @@ Code được tách thành module nhỏ trong `src/` (mỗi file < 350 dòng), `
 | [docs/AI-ADVICE.md](docs/AI-ADVICE.md) | Gợi ý chi tiêu: rule + lớp AI tuỳ chọn |
 | [docs/GOALS.md](docs/GOALS.md) | 4 loại mục tiêu chi tiêu + khoảng ngày A–B |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Lỗi thường gặp → mở file nào |
+| [docs/HUONG-DAN-PHAN-QUYEN.md](docs/HUONG-DAN-PHAN-QUYEN.md) | Phân quyền: khách chỉ dùng app, không sửa Sheet |
 
 Công cụ chẩn đoán (chỉ đọc): `npm run check`, `npm run explain -- --sheet "THÁNG 12"`,
 `npm run audit-formulas`. E2E trên tab test: `npm run e2e -- --yes`.
