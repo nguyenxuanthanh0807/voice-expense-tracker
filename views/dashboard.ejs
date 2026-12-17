@@ -36,6 +36,12 @@
   </div>
 
   <div class="main">
+    <% if (typeof loadError !== 'undefined' && loadError) { %>
+      <div class="notice load-error" role="alert">
+        <span>⚠️ <%= loadError %></span>
+        <button class="retry-load-btn" type="button" onclick="location.reload()">🔄 Thử lại</button>
+      </div>
+    <% } %>
     <% if (warning) { %>
       <div class="notice">⚠️ <%= warning %></div>
     <% } %>
@@ -305,13 +311,6 @@
     // ghi theo đúng tháng của tab. null = tab không phải tab tháng (du lịch…).
     window.SHEET_MONTH = <%- JSON.stringify(sheetMonth || null) %>;
 
-    // PWA: đăng ký service worker để cài được lên màn hình chính
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-
     async function logout() {
       try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
       location.href = '/';
@@ -330,11 +329,14 @@
   <script src="/js/recognition-server.js?v=1"></script>
   <script src="/shared/week.js?v=1"></script>
   <script src="/shared/format.js?v=1"></script>
+  <script src="/shared/net.js?v=1"></script>
+  <script src="/js/ui-draft.js?v=1"></script>
   <script src="/js/ui-table.js?v=2"></script>
-  <script src="/js/ui-form.js?v=2"></script>
-  <script src="/js/ui-history.js?v=2"></script>
-  <script src="/js/ui-submit.js?v=1"></script>
+  <script src="/js/ui-form.js?v=3"></script>
+  <script src="/js/ui-history.js?v=3"></script>
+  <script src="/js/ui-submit.js?v=2"></script>
   <script src="/js/ui.js?v=41"></script>
-  <script src="/js/sheets.js?v=2"></script>
+  <script src="/js/sheets.js?v=3"></script>
+  <script src="/js/sw-register.js?v=1"></script>
 </body>
 </html>

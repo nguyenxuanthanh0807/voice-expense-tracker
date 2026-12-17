@@ -7,6 +7,13 @@
 
   const el = (id) => document.getElementById(id);
 
+  function sheetFetch(url, opts, ms) {
+    if (typeof window !== 'undefined' && window.NetFetch && window.NetFetch.fetchWithTimeout) {
+      return window.NetFetch.fetchWithTimeout(url, opts, ms);
+    }
+    return fetch(url, opts);
+  }
+
   function showError(msg) {
     const box = el('newSheetError');
     if (!box) return;
@@ -90,11 +97,11 @@
     showError('');
 
     try {
-      const res = await fetch('/api/sheets', {
+      const res = await sheetFetch('/api/sheets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ template, name })
-      });
+      }, 30000);
       let data = {};
       try { data = await res.json(); } catch (e) { /* ignore */ }
 

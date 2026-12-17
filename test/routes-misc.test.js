@@ -68,7 +68,7 @@ test('GET /dashboard — owner thấy nút Tạo sổ, member không thấy', as
   assert.strictEqual(owner.status, 200);
   assert.match(owner.text, /id="newSheetBtn"/);
   assert.match(owner.text, /id="newSheetModal"/);
-  assert.match(owner.text, /\/js\/sheets\.js\?v=2/);
+  assert.match(owner.text, /\/js\/sheets\.js\?v=\d+/);
 
   const member = await page('/dashboard', { cookie: sessionCookie(fixtures.MEMBER) });
   assert.strictEqual(member.status, 200);

@@ -41,6 +41,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let recent = [];
   let sheetTitle = '—';
   let warning = null;
+  let loadError = null;
   let skippedWarning = null;
   let monthWarning = null;
   let sheetList = [];
@@ -240,8 +241,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       }));
     }
   } catch (err) {
-    console.error('Dashboard error:', err.message);
-    warning = err.message;
+    console.error('[dashboard]', req.id || '-', err && err.message);
+    loadError = 'Không đọc được dữ liệu từ Google Sheet. Kiểm tra kết nối mạng rồi thử lại.';
   }
 
   res.render('dashboard', {
@@ -271,6 +272,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     todayVN: getTodayVN(),
     yesterdayVN: getYesterdayVN(),
     warning,
+    loadError,
     monthWarning
   });
 });

@@ -51,6 +51,19 @@ test('verifyWrittenRow — bắt lệch số tiền / ngày / nội dung / Ai Ch
   assert.match(verifyWrittenRow(table, rowValues, writtenCols, badPayer), /không khớp cột 8/);
 });
 
+test('verifyWrittenRow — ngày 1 chữ số khớp ngày Sheet hiển thị 2 chữ số', () => {
+  const vals = ['7/12/2026 11:08:58', '', '', '', '', 'mì cay', 50000, false];
+  const back = ['07/12/2026 11:08:58', '', '', '', '', 'mì cay', 50000, false];
+  assert.strictEqual(verifyWrittenRow(table, vals, writtenCols, back), null);
+  const valsDayOnly = ['7/12/2026', '', '', '', '', 'mì cay', 50000, false];
+  const backDayOnly = ['07/12/2026', '', '', '', '', 'mì cay', 50000, false];
+  assert.strictEqual(verifyWrittenRow(table, valsDayOnly, writtenCols, backDayOnly), null);
+  // Ngày khác thật sự vẫn phải báo lệch
+  const bad = back.slice();
+  bad[0] = '08/12/2026 11:08:58';
+  assert.match(verifyWrittenRow(table, vals, writtenCols, bad), /không khớp cột 1/);
+});
+
 test('verifyWrittenRow — không đọc lại được dòng thì cảnh báo', () => {
   assert.match(verifyWrittenRow(table, rowValues, writtenCols, []), /Không đọc lại được/);
   assert.match(verifyWrittenRow(table, rowValues, writtenCols, null), /Không đọc lại được/);

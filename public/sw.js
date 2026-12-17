@@ -1,31 +1,39 @@
 // =====================================================
 // Service Worker — cache giao diện để mở nhanh / cài như app
-// API luôn gọi mạng (không cache) để dữ liệu không bị cũ
+// API luôn gọi mạng (không cache) để dữ liệu không bị cũ.
+//
+// Chỉ cache response OK (không cache trang/asset lỗi).
+// Bản mới chờ người dùng bấm "Tải lại" (tránh trộn JS cũ/mới).
 // =====================================================
 
 // Khi sửa JS/CSS: tăng số này VÀ `?v=` trong views/*.ejs để tránh cache cũ.
-const CACHE = 'vet-v59';
+// Kiểm tra tự động: npm run check:assets
+const CACHE = 'vet-v60';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',
   '/shared/week.js?v=1',
   '/shared/format.js?v=1',
+  '/shared/net.js?v=1',
   '/js/parser.js?v=30',
   '/js/recognition.js?v=28',
   '/js/recognition-server.js?v=1',
+  '/js/ui-draft.js?v=1',
   '/js/ui-table.js?v=2',
-  '/js/ui-form.js?v=2',
-  '/js/ui-history.js?v=2',
-  '/js/ui-submit.js?v=1',
+  '/js/ui-form.js?v=3',
+  '/js/ui-history.js?v=3',
+  '/js/ui-submit.js?v=2',
   '/js/ui.js?v=41',
-  '/js/stats-core.js?v=2',
+  '/js/stats-core.js?v=3',
   '/js/stats-render.js?v=1',
   '/js/stats-goals.js?v=1',
   '/js/stats-goal-form.js?v=1',
   '/js/stats-goal-popups.js?v=1',
   '/js/stats-main.js?v=1',
   '/js/nav.js?v=1',
-  '/js/sheets.js?v=2',
+  '/js/sheets.js?v=3',
+  '/js/sw-register.js?v=1',
+  '/vendor/chart.umd.min.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png'
 ];
@@ -33,8 +41,8 @@ const PRECACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll(PRECACHE).catch(() => {}))
-      .then(() => self.skipWaiting())
+      .then(cache => cache.addAll(PRECACHE))
+      .catch(() => {})
   );
 });
 
@@ -44,6 +52,10 @@ self.addEventListener('activate', (event) => {
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -59,23 +71,31 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+          }
           return res;
         })
-        .catch(() => caches.match(req).then(r => r || caches.match('/dashboard')))
+        .catch(() => caches.match(req)
+          .then(r => r || caches.match('/dashboard') || caches.match('/'))
+          .then(r => r || new Response('Mất kết nối mạng.', {
+            status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          })))
     );
     return;
   }
 
-  // Tài nguyên tĩnh: cache trước, cập nhật ngầm
+  // Tài nguyên tĩnh: cache trước, cập nhật ngầm (chỉ cache response OK)
   event.respondWith(
     caches.match(req).then(cached => {
       const network = fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+        }
         return res;
-      }).catch(() => cached);
+      }).catch(() => cached || new Response('', { status: 504, statusText: 'Offline' }));
       return cached || network;
     })
   );

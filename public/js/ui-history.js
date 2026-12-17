@@ -4,6 +4,14 @@
 
 let undoTimer = null;
 
+/** Gọi API có timeout để nút không bị treo khi mạng chậm */
+function historyFetch(url, opts, ms) {
+  if (typeof NetFetch !== 'undefined' && NetFetch && NetFetch.fetchWithTimeout) {
+    return NetFetch.fetchWithTimeout(url, opts, ms);
+  }
+  return fetch(url, opts);
+}
+
 /**
  * Dòng cần chèn trước trong bảng lịch sử (giữ đúng thứ tự dòng như Sheet).
  * Trả phần tử có data-row lớn hơn `newRow`, hoặc null nếu chèn cuối bảng.
@@ -171,7 +179,7 @@ async function changeCategory(select) {
 
   select.disabled = true;
   try {
-    const res = await fetch('/api/set-category', {
+    const res = await historyFetch('/api/set-category', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -180,7 +188,7 @@ async function changeCategory(select) {
         row,
         category
       })
-    });
+    }, 15000);
     if (handleUnauthorized(res)) return;
 
     const data = await res.json().catch(() => ({}));
@@ -211,7 +219,7 @@ async function togglePayer(checkbox) {
 
   checkbox.disabled = true;
   try {
-    const res = await fetch('/api/set-payer', {
+    const res = await historyFetch('/api/set-payer', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -220,7 +228,7 @@ async function togglePayer(checkbox) {
         row,
         payer
       })
-    });
+    }, 15000);
     if (handleUnauthorized(res)) return;
 
     const data = await res.json().catch(() => ({}));

@@ -165,6 +165,15 @@ test('GET /dashboard — không render tab đang ẩn trong ô chọn Sheet', as
   assert.ok(!r.text.includes('value="888"'));
 });
 
+test('GET /dashboard — lỗi đọc Sheet hiện thông báo thân thiện + nút Thử lại', async () => {
+  fake.forceError(new Error('sheet down'));
+  const r = await page('/dashboard');
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.text.includes('Không đọc được dữ liệu từ Google Sheet'));
+  assert.ok(r.text.includes('Thử lại'));
+  assert.ok(!r.text.includes('sheet down'), 'không lộ lỗi kỹ thuật');
+});
+
 test('POST /api/submit-expense — sheetId của tab đang ẩn bị chặn (không ghi)', async () => {
   const wb = fixtures.workbook();
   wb.push({
