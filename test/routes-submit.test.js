@@ -65,6 +65,20 @@ test('POST /api/submit-expense — điền dòng trống, không đè công th�
   assert.strictEqual(log[10], 'điền dòng trống');
 });
 
+test('POST /api/submit-expense — điền dòng trống thiếu công thức thì copy công thức từ dòng trên', async () => {
+  const rows = fixtures.defaultRows();
+  rows[3] = ['04/12/2026 15:34', '=IF(H4=TRUE;G4;"0")', '=IF(H4=FALSE;G4;"0")', '', 'Em', 'Xăng', 20000, false];
+  rows[4] = ['', '', '', '', '', '', '', false];
+  fake.load(fixtures.workbook({ rows }));
+
+  const r = await api('POST', '/api/submit-expense', submit());
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.mode, 'fill');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 1), '=IF(H4=TRUE;G4;"0")');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 2), '=IF(H4=FALSE;G4;"0")');
+  assert.ok(fake.getState().batchLog.some(q => q.copyPaste && q.copyPaste.pasteType === 'PASTE_FORMULA'));
+});
+
 test('POST /api/submit-expense — ghi "Ai Chi" theo payer=anh', async () => {
   const r = await api('POST', '/api/submit-expense', submit({ payer: 'anh' }));
   assert.strictEqual(r.status, 200);
@@ -298,4 +312,17 @@ test('POST /api/submit-expense — giới hạn số lần ghi mỗi phút', asy
   assert.match(blocked.json.error, /quá nhanh/);
 
   app.resetSubmitRateLimit();
+});
+
+test('POST /api/submit-expense — 2 request đồng thời cùng tab: không ghi đè, đủ 2 dòng', async () => {
+  app.resetSubmitRateLimit();
+  const [a, b] = await Promise.all([
+    api('POST', '/api/submit-expense', submit({ note: 'song song A', amount: 11111 })),
+    api('POST', '/api/submit-expense', submit({ note: 'song song B', amount: 22222 }))
+  ]);
+  assert.strictEqual(a.status, 200);
+  assert.strictEqual(b.status, 200);
+  assert.strictEqual(rowsWithNote('song song A').length, 1);
+  assert.strictEqual(rowsWithNote('song song B').length, 1);
+  assert.notStrictEqual(a.json.insertedRow, b.json.insertedRow);
 });

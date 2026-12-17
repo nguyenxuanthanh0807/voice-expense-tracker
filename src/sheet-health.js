@@ -6,10 +6,13 @@
 
 const { normalizeCell } = require('./tables');
 const { isReadOnlySheet, isSystemSheet } = require('./sheet-tabs');
-const { parseMonthTab } = require('./month-tab');
+const { parseMonthTab, foldVN, monthOfDate } = require('./month-tab');
+const { getTodayVN } = require('./time');
 const {
   weekRanges, WEEK_TABLE_RE, ANH_TABLE_RE, INCOME_TABLE_RE
 } = require('./week-labels');
+
+const SYSTEM_TABS = ['Người Dùng', 'NHẬT KÝ', 'MỤC TIÊU'];
 
 function isWeeklyTable(t) {
   const text = normalizeCell(t.label || '') + ' ' + normalizeCell(t.key || '');
@@ -92,4 +95,81 @@ function checkWorkbookHealth(items) {
   };
 }
 
-module.exports = { isWeeklyTable, weekNumberOf, checkSheetHealth, checkWorkbookHealth };
+function weeklyTableCount(sheet) {
+  return ((sheet && sheet.tables) || []).filter(t => {
+    const text = normalizeCell((t && t.name) || '');
+    return WEEK_TABLE_RE.test(text) && !ANH_TABLE_RE.test(text);
+  }).length;
+}
+
+/**
+ * Kiểm tra tổng thể workbook từ metadata (không cần đọc values):
+ * - Tab tháng đang ẩn / thiếu bảng tuần / gần đúng tên nhưng sai quy ước
+ * - Tab tháng hiện tại/ tháng sau chưa có vùng bảo vệ công thức
+ * - Thiếu tab hệ thống (Người Dùng, NHẬT KÝ, MỤC TIÊU)
+ */
+function checkWorkbookMeta(meta, opts = {}) {
+  const list = Array.isArray(meta) ? meta : [];
+  const issues = [];
+  const add = (level, sheet, message) => issues.push({ level, sheet, message });
+  const today = monthOfDate(opts.todayVN || getTodayVN());
+  const next = today
+    ? (today.month === 12 ? { month: 1, year: today.year + 1 } : { month: today.month + 1, year: today.year })
+    : null;
+  const isNearMonth = (p, m) => !!(p && m && p.month === m.month &&
+    (p.year == null || p.year === m.year));
+
+  for (const sh of list) {
+    if (!sh) continue;
+    const title = String(sh.title || '');
+    if (isReadOnlySheet(title) || isSystemSheet(title)) continue;
+    const p = parseMonthTab(title);
+
+    if (!p) {
+      // "THÁNG 1-2027-bản gốc", "THÁNG 1.2027"… không khớp quy ước
+      if (/^thang\s+\d{1,2}(?:\s*[-.]\s*\d{4})?(?:[\s.-]|$)/.test(foldVN(title)) &&
+          !/^tong ket backup/.test(foldVN(title))) {
+        add('warning', title, `Tên tab gần giống tab tháng nhưng không đúng quy ước ` +
+          `(cần dạng "THÁNG M-YYYY") — app sẽ không tự chọn tab này.`);
+      }
+      continue;
+    }
+
+    const year = p.year || (today && today.year);
+    const needWeeks = year ? weekRanges(year, p.month).length : 0;
+    const haveWeeks = weeklyTableCount(sh);
+    if (needWeeks > 0 && haveWeeks < needWeeks) {
+      const level = isNearMonth(p, today) ? 'error' : 'warning';
+      add(level, title, `Chỉ có ${haveWeeks}/${needWeeks} bảng tuần — thiếu bảng cho tháng ${p.month}/${year}.`);
+    }
+
+    if (sh.hidden && (isNearMonth(p, today) || isNearMonth(p, next))) {
+      add('warning', title, `Tab tháng ${p.month}/${year} đang ẩn — app bỏ qua tab ẩn. ` +
+        'Bỏ ẩn (Unhide) trước khi dùng.');
+    }
+
+    if (!sh.hidden && (isNearMonth(p, today) || isNearMonth(p, next)) &&
+        ((sh.protectedRanges || []).length === 0)) {
+      add('warning', title, 'Chưa có vùng bảo vệ (Protect ranges) cho cột công thức / dòng tổng.');
+    }
+  }
+
+  const titles = new Set(list.map(m => foldVN(m && m.title)));
+  for (const name of SYSTEM_TABS) {
+    if (!titles.has(foldVN(name))) {
+      add('warning', '', `Thiếu tab hệ thống "${name}" — app cần tab này để chạy đúng.`);
+    }
+  }
+
+  return {
+    ok: !issues.some(i => i.level === 'error'),
+    issues,
+    errors: issues.filter(i => i.level === 'error').length,
+    warnings: issues.filter(i => i.level === 'warning').length
+  };
+}
+
+module.exports = {
+  isWeeklyTable, weekNumberOf, checkSheetHealth, checkWorkbookHealth,
+  weeklyTableCount, checkWorkbookMeta
+};

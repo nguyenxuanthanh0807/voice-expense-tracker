@@ -190,6 +190,14 @@ test('GET /api/stats — tab TỔNG KẾT bị chặn (chỉ đọc)', async () 
   assert.match(r.json.error, /chỉ đọc/);
 });
 
+test('GET /api/stats — tab không có bảng nào thì 400', async () => {
+  fake.load(fixtures.workbook({ rows: [['Không có bảng chi tiêu']] }));
+  app.invalidateUsersCache();
+  const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}&month=2026-12`);
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy bảng nào/);
+});
+
 test('GET /api/stats — chưa đăng nhập thì 401', async () => {
   const r = await api('GET', '/api/stats', null, { cookie: false });
   assert.strictEqual(r.status, 401);

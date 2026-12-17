@@ -59,6 +59,7 @@ npm run sheet-headers                      # xem trước tiêu đề bảng / d
 npm run e2e:write -- --yes                 # E2E ghi/hoàn tác trên tab test
 npm run e2e:formulas -- --yes              # E2E công thức trên tab test
 npm run check:assets                       # đối chiếu ?v= views với PRECACHE sw.js
+npm run audit:data                         # dò dòng "Tiền ứng" > 0 nhưng "Tiền chi" = 0 (chỉ đọc)
 ```
 
 Phân quyền khách/app/Sheet: xem [HUONG-DAN-PHAN-QUYEN.md](HUONG-DAN-PHAN-QUYEN.md).

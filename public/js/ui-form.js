@@ -24,7 +24,9 @@ function renderParsed(data) {
 
   // Điền vào ô cho phép sửa trước khi ghi
   document.getElementById('pDate').value = withTimeVN(data.date) || '';
-  document.getElementById('pCategory').value = data.category || '';
+  // Bảng có cột "Nhóm" (du lịch): Nội dung + Nhóm; bảng tuần: chỉ 1 ô Nội dung
+  const catEl = document.getElementById('pCategory');
+  if (catEl) catEl.value = data.category || '';
   const groupSel = document.getElementById('pGroup');
   if (groupSel) {
     const want = String(data.category || '').trim().toLowerCase();
@@ -34,8 +36,9 @@ function renderParsed(data) {
   const payerSel = document.getElementById('pPayer');
   if (payerSel) payerSel.value = data.payer === 'anh' ? 'anh' : 'em';
   document.getElementById('pAmount').value = data.amount ? String(data.amount) : '';
-  // Ghi chú mặc định = danh mục (đúng như app sẽ ghi), không có thì lấy câu nói gốc
-  document.getElementById('pNote').value = data.category || data.note || '';
+  // Ô nội dung/ghi chú duy nhất (đúng như app sẽ ghi)
+  const noteEl = document.getElementById('pNote');
+  if (noteEl) noteEl.value = data.category || data.note || '';
 
   // Tự chọn bảng phù hợp: chỉ đổi bảng khi người dùng nói rõ "thu nhập",
   // còn lại giữ nguyên bảng đang mở (tránh ghi nhầm sang Tuần 01).
@@ -63,13 +66,15 @@ function restoreParsedFromDraft(draft) {
   if (!draft) return;
   const f = draft.fields || {};
   document.getElementById('pDate').value = f.date || '';
-  document.getElementById('pCategory').value = f.category || '';
+  const catEl = document.getElementById('pCategory');
+  if (catEl) catEl.value = f.category || f.note || '';
   const groupSel = document.getElementById('pGroup');
   if (groupSel) groupSel.value = f.group || '';
   const payerSel = document.getElementById('pPayer');
   if (payerSel) payerSel.value = f.payer === 'anh' ? 'anh' : 'em';
   document.getElementById('pAmount').value = f.amount ? String(f.amount) : '';
-  document.getElementById('pNote').value = f.note || '';
+  const noteEl = document.getElementById('pNote');
+  if (noteEl) noteEl.value = f.note || f.category || '';
 
   if (draft.transcript) {
     const box = document.getElementById('transcriptBox');

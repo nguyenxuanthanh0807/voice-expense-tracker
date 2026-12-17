@@ -30,8 +30,16 @@ function fakeSheets(rows, rowCount) {
       }),
       values: {
         get: async ({ range }) => {
-          assert.match(String(range), /A1:K$/);   // không cắt theo grid
-          return { data: { values: rows } };
+          const r = String(range);
+          if (/!A1:A$/.test(r)) {
+            return { data: { values: rows.map(x => [(x || [])[0] == null ? '' : x[0]]) } };
+          }
+          const m = /!A(\d+):K(\d+)$/.exec(r);
+          if (m) {
+            const start = Number(m[1]), end = Number(m[2]);
+            return { data: { values: rows.slice(start - 1, end) } };
+          }
+          throw new Error('range không mong đợi: ' + r);
         }
       }
     }
@@ -134,9 +142,9 @@ test('readLog — cache 60s, không đọc lại liên tục', async () => {
 
   await readLog(sheets, 5);
   await readLog(sheets, 5);
-  assert.strictEqual(calls, 1, 'lần 2 dùng cache');
+  assert.strictEqual(calls, 2, 'lần đầu đọc cột A + đuôi; lần 2 dùng cache');
 
   invalidateLogCache();
   await readLog(sheets, 5);
-  assert.strictEqual(calls, 2, 'xoá cache thì đọc lại');
+  assert.strictEqual(calls, 4, 'xoá cache thì đọc lại (2 request)');
 });

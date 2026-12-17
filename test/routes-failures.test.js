@@ -17,6 +17,7 @@ afterEach(() => faults.reset());
 const isCopyPaste = a => ((a.requestBody || {}).requests || []).some(q => q.copyPaste);
 const isRepeatCell = a => ((a.requestBody || {}).requests || []).some(q => q.repeatCell);
 const isAppendCells = a => ((a.requestBody || {}).requests || []).some(q => q.appendCells);
+const isUpdateTable = a => ((a.requestBody || {}).requests || []).some(q => q.updateTable);
 const isReadBackRow5 = a => /'Bản sao của THÁNG 12'!A5:H5/.test(String(a.range || ''));
 
 test('POST /api/submit-expense — ghi bình thường: warnings rỗng, có undoToken', async () => {
@@ -81,6 +82,14 @@ test('POST /api/submit-expense — không đọc lại được dòng: vẫn 200
   assert.ok(r.json.warnings.some(w => /Không đọc lại được dòng vừa ghi/.test(w)));
   assert.strictEqual(r.json.undoToken, null);
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 6), 50000);
+});
+
+test('POST /api/submit-expense — đổi cột ngày DATE→DATE_TIME lỗi vẫn 200 + cảnh báo', async () => {
+  faults.failNext('batchUpdate', new Error('đổi kiểu cột lỗi'), { match: isUpdateTable });
+  const r = await api('POST', '/api/submit-expense', submit({ note: 'bún bò', amount: 45000 }));
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.json.warnings.some(w => /Không đổi được cột ngày sang ngày\+giờ/.test(w)));
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), 'bún bò');
 });
 
 test('POST /api/submit-expense — dòng bị ghi đè sau khi ghi: 200 + cảnh báo lệch, không ký undo', async () => {

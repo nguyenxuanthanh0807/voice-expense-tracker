@@ -47,6 +47,10 @@ jobs:
       - name: Chạy test
         run: npm test
 
+      - name: Kiểm tra ngưỡng coverage (Node 22)
+        if: matrix.node == '22.x'
+        run: npm run test:coverage
+
       - name: Kiểm tra app khởi động được (không có credentials)
         env:
           SPREADSHEET_ID: '1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0'
