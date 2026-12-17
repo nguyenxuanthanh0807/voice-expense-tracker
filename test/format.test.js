@@ -7,7 +7,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 require('../test-support/env');
 
-const { isProtectedCell } = require('../src/format');
+const {
+  isProtectedCell, formatDateColumn, ensureDateTimeColumn, clearPreviousHighlight
+} = require('../src/format');
+const { HIGHLIGHT_COLOR, NO_FILL_COLOR } = require('../src/config');
 
 const PROTECTIONS = [
   { range: { sheetId: 1, startRowIndex: 2, endRowIndex: 10, startColumnIndex: 0, endColumnIndex: 2 } },
@@ -38,4 +41,104 @@ test('isProtectedCell — range không có start/end = khoá cả sheet', () => 
   assert.ok(isProtectedCell(all, 1, 0, 0));
   assert.ok(isProtectedCell(all, 1, 999, 25));
   assert.ok(!isProtectedCell(all, 2, 0, 0));
+});
+
+// ---------- Định dạng ngày / highlight ----------
+
+function makeTable(over = {}) {
+  return Object.assign({
+    key: 'TỔNG CHI TUẦN 01',
+    tableId: 'tbl-1',
+    startCol: 0,
+    headerRow: 2,
+    lastDataRow: 5,
+    dateCol: 0,
+    dateColType: 'DATE',
+    columnNames: ['NGÀY', 'Anh', 'Em', 'Quỹ', 'Duyệt', 'Nội dung', 'Tiền chi', 'Ai Chi'],
+    columnProperties: [
+      { columnIndex: 0, columnName: 'NGÀY', columnType: 'DATE' },
+      { columnIndex: 1, columnName: 'Anh', columnType: 'DOUBLE' }
+    ]
+  }, over);
+}
+
+test('formatDateColumn — cột TEXT hoặc khoảng rỗng thì bỏ qua', async () => {
+  const calls = [];
+  const sheets = { spreadsheets: { values: { get: async a => { calls.push(a); return { data: {} }; } } } };
+  assert.strictEqual(await formatDateColumn(sheets, 'Tab', 1, makeTable({ dateColType: 'TEXT' }), 6), 0);
+  assert.strictEqual(await formatDateColumn(sheets, 'Tab', 1, makeTable(), 3), 0);
+  assert.strictEqual(calls.length, 0);
+});
+
+test('formatDateColumn — đặt numberFormat theo ngày/giờ và bỏ qua ô bảo vệ', async () => {
+  const batch = [];
+  const sheets = {
+    spreadsheets: {
+      values: {
+        get: async () => ({ data: { values: [['15/12/2026 10:30'], [''], ['16/12/2026']] } })
+      },
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable();
+  const protections = [{ range: { sheetId: 1, startRowIndex: 4, endRowIndex: 5, startColumnIndex: 0, endColumnIndex: 1 } }];
+  const n = await formatDateColumn(sheets, 'Tab', 1, table, 6, protections);
+  assert.strictEqual(n, 2);
+  assert.strictEqual(batch.length, 1);
+  const reqs = batch[0].requestBody.requests;
+  assert.strictEqual(reqs.length, 2);
+  assert.match(reqs[0].repeatCell.cell.userEnteredFormat.numberFormat.pattern, /hh:mm/);
+  assert.strictEqual(reqs[0].repeatCell.range.startRowIndex, 3); // dòng 4
+  assert.strictEqual(reqs[1].repeatCell.range.startRowIndex, 5); // dòng 6 (bỏ dòng 5 bị khoá)
+});
+
+test('ensureDateTimeColumn — chỉ đổi cột DATE của Table và xoá cache metadata', async () => {
+  const batch = [];
+  const sheets = { spreadsheets: { batchUpdate: async args => { batch.push(args); return { data: {} }; } } };
+  assert.strictEqual(await ensureDateTimeColumn(sheets, 1, makeTable({ tableId: '' })), false);
+  assert.strictEqual(await ensureDateTimeColumn(sheets, 1, makeTable({ dateColType: 'TEXT' })), false);
+  assert.strictEqual(await ensureDateTimeColumn(sheets, 1, makeTable({ columnProperties: [] })), false);
+  assert.strictEqual(batch.length, 0);
+
+  const table = makeTable();
+  assert.strictEqual(await ensureDateTimeColumn(sheets, 1, table), true);
+  assert.strictEqual(batch.length, 1);
+  const req = batch[0].requestBody.requests[0].updateTable;
+  assert.strictEqual(req.table.tableId, 'tbl-1');
+  assert.strictEqual(req.table.columnProperties[0].columnType, 'DATE_TIME');
+  assert.strictEqual(req.fields, 'columnProperties');
+});
+
+test('clearPreviousHighlight — bỏ màu dòng cũ, tô vàng dòng mới, gộp extraRequests', async () => {
+  const batch = [];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({
+        data: {
+          sheets: [{
+            data: [{
+              rowData: [
+                { values: [{ userEnteredFormat: { backgroundColor: HIGHLIGHT_COLOR } }] },
+                { values: [{}] }
+              ]
+            }]
+          }]
+        }
+      }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG MỚI', lastDataRow: 4 });
+  const extra = [{ repeatCell: { range: { sheetId: 1 }, fields: 'x' } }];
+  const n = await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, 5, extra);
+  assert.strictEqual(n, 3);
+  const reqs = batch[0].requestBody.requests;
+  assert.deepStrictEqual(reqs[0].repeatCell.cell.userEnteredFormat.backgroundColor, NO_FILL_COLOR);
+  assert.deepStrictEqual(reqs[1].repeatCell.cell.userEnteredFormat.backgroundColor, HIGHLIGHT_COLOR);
+  assert.strictEqual(reqs[1].repeatCell.range.startRowIndex, 5);
+  assert.strictEqual(reqs[2], extra[0]);
+
+  // Bảng không có cột → không gọi API
+  const empty = await clearPreviousHighlight(sheets, 'Tab', 1, makeTable({ columnNames: [] }), 4, 5);
+  assert.strictEqual(empty, 0);
 });

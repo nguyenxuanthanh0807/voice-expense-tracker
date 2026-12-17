@@ -6,6 +6,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
+const { OAuth2Client } = require('google-auth-library');
 const {
   setupRouteTests, api, page, rawPost, submit, goal, sessionCookie,
   loadTravelWorkbook, lastLog, rowsWithNote, fake, fixtures, app,
@@ -13,6 +14,16 @@ const {
 } = require('../test-support/route-harness');
 
 setupRouteTests();
+
+// Giả lập Google trả payload cho ID token (không gọi mạng)
+function stubGooglePayload(payload, err) {
+  const orig = OAuth2Client.prototype.verifyIdToken;
+  OAuth2Client.prototype.verifyIdToken = async () => {
+    if (err) throw err;
+    return { getPayload: () => payload };
+  };
+  return () => { OAuth2Client.prototype.verifyIdToken = orig; };
+}
 
 // ---------- Tạo sổ mới (owner/admin) ----------
 
@@ -94,6 +105,85 @@ test('POST /api/auth/google — giới hạn số lần thử đăng nhập', as
   assert.match(blocked.json.error, /quá nhiều lần/);
 
   app.resetAuthRateLimit();
+});
+
+// ---------- Đăng nhập / đăng xuất ----------
+
+test('POST /api/auth/google — email lạ bị từ chối 403', async () => {
+  app.resetAuthRateLimit();
+  const restore = stubGooglePayload({
+    email: 'la@test.local', name: 'Lạ', email_verified: true, picture: ''
+  });
+  try {
+    const r = await api('POST', '/api/auth/google', { credential: 'fake-token' }, { cookie: false });
+    assert.strictEqual(r.status, 403);
+    assert.match(r.json.error, /không có quyền/);
+  } finally {
+    restore();
+  }
+});
+
+test('POST /api/auth/google — tài khoản tạm dừng bị từ chối 403', async () => {
+  app.resetAuthRateLimit();
+  fake.load(fixtures.workbook({ memberStatus: 'tạm dừng' }));
+  app.invalidateUsersCache();
+  const restore = stubGooglePayload({
+    email: fixtures.MEMBER, name: 'Em', email_verified: true, picture: ''
+  });
+  try {
+    const r = await api('POST', '/api/auth/google', { credential: 'fake-token' }, { cookie: false });
+    assert.strictEqual(r.status, 403);
+    assert.match(r.json.error, /tạm dừng/);
+  } finally {
+    restore();
+  }
+});
+
+test('POST /api/auth/google — đăng nhập thành công, đặt cookie và ghi nhật ký', async () => {
+  app.resetAuthRateLimit();
+  const restore = stubGooglePayload({
+    email: fixtures.MEMBER, name: 'Em', email_verified: true, picture: 'https://img.test/a.png'
+  });
+  try {
+    const r = await api('POST', '/api/auth/google', { credential: 'fake-token' }, { cookie: false });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.success, true);
+    assert.strictEqual(r.json.user.email, fixtures.MEMBER);
+    assert.strictEqual(r.json.user.role, 'editor');
+    assert.match(String(r.headers.get('set-cookie')), /vet_session=/);
+    assert.strictEqual(lastLog()[3], 'đăng nhập');
+  } finally {
+    restore();
+  }
+});
+
+test('POST /api/auth/google — token Google lỗi trả 401', async () => {
+  app.resetAuthRateLimit();
+  const restore = stubGooglePayload(null, new Error('token hỏng'));
+  try {
+    const r = await api('POST', '/api/auth/google', { credential: 'bad-token' }, { cookie: false });
+    assert.strictEqual(r.status, 401);
+    assert.match(r.json.error, /Đăng nhập thất bại/);
+  } finally {
+    restore();
+  }
+});
+
+test('POST /api/auth/logout — xoá cookie và trả success', async () => {
+  const r = await api('POST', '/api/auth/logout', {},
+    { cookie: sessionCookie(fixtures.OWNER) });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.success, true);
+  const setCookie = String(r.headers.get('set-cookie'));
+  assert.match(setCookie, /vet_session=;/);
+  assert.match(setCookie, /Max-Age=0/);
+});
+
+test('GET /api/auth/me — chưa đăng nhập trả user null', async () => {
+  const r = await api('GET', '/api/auth/me', null, { cookie: false });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.authRequired, true);
+  assert.strictEqual(r.json.user, null);
 });
 
 test('GET /api/stt-status — báo model đang dùng', async () => {
