@@ -74,6 +74,7 @@ npm run test:coverage # kiểm tra ngưỡng coverage (85% dòng · 70% nhánh �
 npm run check         # dry-run, không ghi
 node --check server.js
 npm run check:size    # không file nào > 350 dòng
+npm run smoke:ui      # UI smoke trên Chrome + Sheets giả (không cần credentials)
 ```
 
 Checklist đầy đủ trước khi deploy: xem [RELEASE.md](RELEASE.md). CI tự chạy các bước trên khi push/PR vào `staging`/`master`.

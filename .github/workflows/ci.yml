@@ -51,6 +51,10 @@ jobs:
         if: matrix.node == '22.x'
         run: npm run test:coverage
 
+      - name: UI smoke (Chrome + Sheets giả, Node 22)
+        if: matrix.node == '22.x'
+        run: npm run smoke:ui
+
       - name: Kiểm tra app khởi động được (không có credentials)
         env:
           SPREADSHEET_ID: '1Z-DQR_dZCUDLKvjWcfJK4kncQlSuiDGGNEpsZHxgKT0'

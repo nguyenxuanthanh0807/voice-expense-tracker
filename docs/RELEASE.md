@@ -38,7 +38,15 @@ npm run e2e -- --yes
 
 ## 3. UI smoke trên staging (Playwright MCP)
 
-Chạy trên URL staging (nhánh `staging`), dùng tab `Bản sao của THÁNG 12`:
+Trước tiên chạy smoke tự động trên server local + Sheets giả (không cần credentials, không chạm Sheet thật):
+
+```bash
+npm run smoke:ui
+```
+
+Script mở Chrome thật, kiểm tra trang chủ → dashboard → nhập câu nói → ghi 1 khoản vào Sheets giả → `/stats`. CI cũng chạy bước này trên Node 22.
+
+Sau đó kiểm tra tay trên URL staging (nhánh `staging`), dùng tab `Bản sao của THÁNG 12`:
 
 - [ ] Đăng nhập Google, vào `/dashboard`.
 - [ ] Ghi 1 khoản chi mới → thấy dòng mới + tô vàng, lịch sử cập nhật.
