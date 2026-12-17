@@ -3,7 +3,6 @@
 // =====================================================
 
 let undoTimer = null;
-
 /** Gọi API có timeout để nút không bị treo khi mạng chậm */
 function historyFetch(url, opts, ms) {
   if (typeof NetFetch !== 'undefined' && NetFetch && NetFetch.fetchWithTimeout) {
@@ -94,14 +93,43 @@ function appendHistoryRow(result) {
 
   const by = document.createElement('td');
   by.className = 'by-cell';
-  by.textContent = '—';
+  const u = (typeof window !== 'undefined' && window.CURRENT_USER) || null;
+  by.textContent = (u && (u.name || u.email)) || '—';
   tr.appendChild(by);
 
   const before = historyInsertBefore(Array.from(tbody.children || []), result.insertedRow);
   if (before) tbody.insertBefore(tr, before);
   else tbody.appendChild(tr);
   bumpTotals(amount, payer);
+  if (typeof filterHistory === 'function') filterHistory();
   return true;
+}
+
+/** Bỏ dấu tiếng Việt + lower để tìm kiếm lịch sử dễ hơn */
+function historyFold(s) {
+  return String(s == null ? '' : s)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+/** Dòng lịch sử có khớp từ khoá tìm kiếm không */
+function historyTextMatches(text, query) {
+  const q = historyFold(query).trim();
+  if (!q) return true;
+  return historyFold(text).includes(q);
+}
+
+/** Lọc các dòng trong bảng lịch sử theo ô tìm kiếm */
+function filterHistory() {
+  if (typeof document === 'undefined') return;
+  const input = document.getElementById('historySearch');
+  const tbody = document.querySelector('.history-table tbody');
+  if (!tbody) return;
+  const q = input ? input.value : '';
+  Array.from(tbody.children || []).forEach(tr => {
+    tr.style.display = historyTextMatches(tr.textContent || '', q) ? '' : 'none';
+  });
 }
 
 /** "125000" / "125.000" → 125000 */
@@ -317,5 +345,5 @@ async function undoLast() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { historyInsertBefore };
+  module.exports = { historyInsertBefore, historyTextMatches };
 }

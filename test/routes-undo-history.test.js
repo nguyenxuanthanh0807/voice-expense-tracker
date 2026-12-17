@@ -4,15 +4,17 @@
 // =====================================================
 'use strict';
 
-const { test } = require('node:test');
+const { test, afterEach } = require('node:test');
 const assert = require('node:assert');
 const {
   setupRouteTests, api, page, rawPost, submit, goal, sessionCookie,
   loadTravelWorkbook, lastLog, rowsWithNote, fake, fixtures, app,
   HIGHLIGHT_COLOR, NO_FILL_COLOR, GOALS_SHEET, currentMonthVN
 } = require('../test-support/route-harness');
+const faults = require('../test-support/fake-faults');
 
 setupRouteTests();
+afterEach(() => faults.reset());
 
 // ---------- Hoàn tác ----------
 
@@ -67,6 +69,25 @@ test('POST /api/undo — dòng bị sửa tay sau khi ghi thì 409', async () =>
   assert.match(r.json.error, /đã thay đổi/);
 });
 
+test('POST /api/undo — xoá highlight lỗi vẫn 200, giá trị vẫn được xoá', async () => {
+  const s = await api('POST', '/api/submit-expense', submit());
+  faults.failNext('batchUpdate', new Error('màu lỗi'),
+    { match: a => ((a.requestBody || {}).requests || []).some(q => q.repeatCell) });
+  const r = await api('POST', '/api/undo', { token: s.json.undoToken });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), '');
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 6), '');
+});
+
+test('POST /api/undo — lỗi đọc Sheet khi hoàn tác trả 500', async () => {
+  const s = await api('POST', '/api/submit-expense', submit());
+  faults.failNext('values.get', new Error('sheet down'),
+    { match: a => /!A5:[A-Z]+5/.test(String(a.range || '')) });
+  const r = await api('POST', '/api/undo', { token: s.json.undoToken });
+  assert.strictEqual(r.status, 500);
+  assert.match(r.json.error, /Không xoá được dòng/);
+});
+
 test('POST /api/undo — tab chỉ đọc thì 400 (không xoá gì)', async () => {
   fake.load(fixtures.workbook({ withSummarySheet: true }));
   app.invalidateUsersCache();
@@ -80,6 +101,25 @@ test('POST /api/undo — tab chỉ đọc thì 400 (không xoá gì)', async () 
 });
 
 // ---------- Lịch sử ----------
+
+test('GET /api/history/:tableKey — tab đang ẩn thì 400', async () => {
+  const wb = fixtures.workbook();
+  wb[0].hidden = true;
+  fake.load(wb);
+  app.invalidateUsersCache();
+  const r = await api('GET',
+    `/api/history/${encodeURIComponent(fixtures.TABLE_NAME)}?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Không tìm thấy tab/);
+});
+
+test('GET /api/history/:tableKey — lỗi đọc Sheet trả 500', async () => {
+  fake.forceError(new Error('history down'));
+  const r = await api('GET',
+    `/api/history/${encodeURIComponent(fixtures.TABLE_NAME)}?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(r.status, 500);
+  assert.match(r.json.error, /Không đọc được lịch sử/);
+});
 
 test('GET /api/history/:tableKey — trả các dòng gần nhất, 404 nếu sai bảng', async () => {
   const ok = await api('GET',

@@ -171,10 +171,30 @@ app.post('/api/submit-expense', requireLogin,
     } catch (e) { return res.status(400).json({ error: e.message }); }
 
     // Hai request cùng lúc vào cùng TAB sẽ chạy tuần tự (khoá theo tab để
-    // cũng khoá chung với /api/undo); bên trong insertRowInTable còn đọc lại
-    // dòng đích trước khi ghi.
-    const result = await withLock(`tab:${gid}`, () =>
-      insertRowInTable(sheets, current.title, gid, table, rowValues, rows, current.protectedRanges, timings));
+    // cũng khoá chung với /api/undo). Đọc lại values TƯƠI bên trong khoá để
+    // request trước (cùng instance) vừa ghi xong thì request sau thấy ngay
+    // dòng mới, không chọn trùng dòng trống / chèn lệch dòng.
+    const outcome = await withLock(`tab:${gid}`, async () => {
+      const freshRows = await readAllValues(sheets, current.title, { fresh: true });
+      const freshTables = detectTables(freshRows, current.tables || []);
+      const freshTable = freshTables.find(t => t.key === table.key) || table;
+      if (!force) {
+        const dup = findRecentDuplicate(freshRows, freshTable, note || category, amountNum, vnNowMs());
+        if (dup >= 0) return { duplicateRow: dup + 1 };
+      }
+      const inserted = await insertRowInTable(sheets, current.title, gid, freshTable,
+        rowValues, freshRows, current.protectedRanges, timings);
+      return { result: inserted };
+    });
+    if (outcome.duplicateRow) {
+      return res.status(409).json({
+        error: 'Khoản này vừa được ghi cách đây ít phút (cùng nội dung và số tiền). ' +
+          'Kiểm tra lại bảng trước khi ghi tiếp.',
+        duplicate: true,
+        row: outcome.duplicateRow
+      });
+    }
+    const result = outcome.result;
 
     // Dữ liệu vừa đổi → bỏ cache values để lần đọc sau thấy dòng mới
     invalidateValuesCache(current.title);

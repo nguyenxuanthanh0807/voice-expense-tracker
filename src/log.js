@@ -67,10 +67,10 @@ function logCell(v) {
 
 // Cache đọc NHẬT KÝ: dashboard gọi mỗi lần mở trang, tab chỉ dài thêm.
 const LOG_CACHE_MS = 60 * 1000;
-let _logCache = { at: 0, data: null };
+let _logCache = { at: 0, data: null, want: 0 };
 
 function invalidateLogCache() {
-  _logCache = { at: 0, data: null };
+  _logCache = { at: 0, data: null, want: 0 };
 }
 
 /**
@@ -139,7 +139,11 @@ async function appendLog(entry) {
   }
 }
 
-/** Đọc nhật ký (tối đa `limit` dòng gần nhất) để hiển thị "Người nhập" */
+/**
+ * Đọc nhật ký (tối đa `limit` dòng gần nhất) để hiển thị "Người nhập".
+ * Chỉ đọc phần đuôi (cột A để tìm dòng cuối, rồi đọc tối đa ~300 dòng cuối
+ * của A:K) thay vì đọc toàn bộ tab mỗi lần hết cache — tab dài lâu ngày vẫn nhanh.
+ */
 async function readLog(sheets, limit) {
   try {
     // CHỈ ĐỌC: không tạo tab NHẬT KÝ khi mở dashboard.
@@ -148,19 +152,31 @@ async function readLog(sheets, limit) {
     const sh = meta.find(m => normalizeCell(m.title) === normalizeCell(LOG_SHEET));
     if (!sh) return [];
     const n = Math.max(1, Number(limit) || 300);
+    const tail = Math.max(n, 300);
 
     let rows = _logCache.data;
-    if (!rows || Date.now() - _logCache.at >= LOG_CACHE_MS) {
-      // Đọc A1:K. KHÔNG cắt theo rowCount của grid: grid thường có hàng nghìn
-      // dòng trống nên đọc phần đuôi sẽ ra rỗng (lỗi "Người nhập" luôn trống).
-      const res = await sheets.spreadsheets.values.get({
+    if (!rows || Date.now() - _logCache.at >= LOG_CACHE_MS || n > _logCache.want) {
+      // Cột A (Thời gian) luôn có ở mọi dòng nhật ký → tìm dòng cuối nhanh.
+      const colRes = await sheets.spreadsheets.values.get({
         spreadsheetId: SPREADSHEET_ID,
-        range: `'${sh.title}'!A1:K`
+        range: `'${sh.title}'!A1:A`
       });
-      rows = (res.data.values || [])
-        .filter(r => (r || []).some(c => String(c == null ? '' : c).trim() !== ''));
-      if (rows.length > 0 && normalizeCell((rows[0] || [])[0]) === 'thời gian') rows.shift();
-      _logCache = { at: Date.now(), data: rows };
+      const col = colRes.data.values || [];
+      let last = 0;
+      for (let i = 0; i < col.length; i++) {
+        if (String((col[i] || [])[0] == null ? '' : (col[i] || [])[0]).trim() !== '') last = i + 1;
+      }
+      rows = [];
+      if (last > 1) {
+        const start = Math.max(2, last - tail + 1);
+        const res = await sheets.spreadsheets.values.get({
+          spreadsheetId: SPREADSHEET_ID,
+          range: `'${sh.title}'!A${start}:K${last}`
+        });
+        rows = (res.data.values || [])
+          .filter(r => (r || []).some(c => String(c == null ? '' : c).trim() !== ''));
+      }
+      _logCache = { at: Date.now(), data: rows, want: tail };
     }
     return rows.slice(-n).reverse();
   } catch (e) {

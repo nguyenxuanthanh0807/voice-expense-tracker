@@ -68,11 +68,11 @@ async function submitToSheet() {
     const noteInput = document.getElementById('pNote');
 
     const dateVal = (dateInput.value || '').trim();
-    const categoryVal = (categoryInput.value || '').trim();
+    const categoryVal = categoryInput ? (categoryInput.value || '').trim() : '';
     const groupVal = groupInput ? (groupInput.value || '').trim() : '';
     const payerVal = payerInput ? (payerInput.value || '').trim() : '';
     const amountVal = Number(amountInput.value) || 0;
-    const noteVal = (noteInput.value || '').trim();
+    const noteVal = noteInput ? (noteInput.value || '').trim() : '';
 
     if (!amountVal && !noteVal && !categoryVal) {
       showToast('Chưa có số tiền hoặc nội dung để ghi', 'err');

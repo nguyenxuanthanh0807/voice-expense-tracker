@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 require('../test-support/env');
 const {
-  isWeeklyTable, weekNumberOf, checkSheetHealth, checkWorkbookHealth
+  isWeeklyTable, weekNumberOf, checkSheetHealth, checkWorkbookHealth,
+  weeklyTableCount, checkWorkbookMeta
 } = require('../src/sheet-health');
 
 const weekTable = (n, over = {}) => Object.assign({
@@ -58,4 +59,53 @@ test('checkWorkbookHealth — gộp lỗi/cảnh báo nhiều tab', () => {
   assert.strictEqual(res.ok, false);
   assert.ok(res.errors >= 1);
   assert.ok(res.warnings >= 1);
+});
+
+const metaTable = n => ({ name: `TỔNG CHI TUẦN ${String(n).padStart(2, '0')}` });
+const baseMeta = [
+  { title: 'THÁNG 12', sheetId: 1, hidden: false, protectedRanges: [{}],
+    tables: [1, 2, 3, 4, 5].map(metaTable) },
+  { title: 'THÁNG 1-2027', sheetId: 2, hidden: false, protectedRanges: [{}],
+    tables: [1, 2, 3, 4, 5].map(metaTable) },
+  { title: 'Người Dùng', sheetId: 3, hidden: true, tables: [] },
+  { title: 'NHẬT KÝ', sheetId: 4, hidden: true, tables: [] },
+  { title: 'MỤC TIÊU', sheetId: 5, hidden: false, tables: [] }
+];
+
+test('weeklyTableCount — đếm bảng TỔNG CHI TUẦN, bỏ TIỀN CHI CỦA ANH', () => {
+  assert.strictEqual(weeklyTableCount({
+    tables: [metaTable(1), { name: 'TIỀN CHI CỦA ANH' }, { name: 'TỔNG THU CHẠY SHIP' }]
+  }), 1);
+});
+
+test('checkWorkbookMeta — workbook chuẩn thì sạch', () => {
+  const res = checkWorkbookMeta(baseMeta, { todayVN: '17/12/2026' });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual(res.issues, []);
+});
+
+test('checkWorkbookMeta — cảnh báo tab tháng sắp tới đang ẩn', () => {
+  const meta = baseMeta.map(m => m.title === 'THÁNG 1-2027' ? { ...m, hidden: true } : m);
+  const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
+  assert.ok(res.issues.some(i => i.level === 'warning' && /đang ẩn/.test(i.message)));
+});
+
+test('checkWorkbookMeta — cảnh báo tên tab gần đúng và thiếu bảng tuần', () => {
+  const meta = baseMeta.concat([
+    { title: 'THÁNG 1-2027-bản gốc', hidden: true, tables: [] },
+    { title: 'THÁNG 5-2027', hidden: true, protectedRanges: [{}],
+      tables: [1, 2, 3, 4, 5].map(metaTable) }
+  ]);
+  const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
+  assert.ok(res.issues.some(i => /không đúng quy ước/.test(i.message)));
+  assert.ok(res.issues.some(i => /Chỉ có 5\/6 bảng tuần/.test(i.message)));
+});
+
+test('checkWorkbookMeta — cảnh báo chưa có Protect ranges và thiếu tab hệ thống', () => {
+  const meta = baseMeta
+    .map(m => m.title === 'THÁNG 1-2027' ? { ...m, protectedRanges: [] } : m)
+    .filter(m => m.title !== 'MỤC TIÊU');
+  const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
+  assert.ok(res.issues.some(i => /Chưa có vùng bảo vệ/.test(i.message)));
+  assert.ok(res.issues.some(i => /Thiếu tab hệ thống "MỤC TIÊU"/.test(i.message)));
 });

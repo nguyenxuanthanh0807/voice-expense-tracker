@@ -106,12 +106,12 @@
         <h3>✅ Đã phân tích</h3>
         <div class="hint">Sửa lại nếu cần rồi bấm "Ghi vào Google Sheet"</div>
         <div class="prow"><span class="k">Ngày</span>
-          <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026"></div>
-        <div class="prow"><span class="k"><%= categoryCol >= 0 ? 'Nội dung' : 'Danh mục' %></span>
-          <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)"></div>
+          <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026" aria-label="Ngày"></div>
         <% if (categoryCol >= 0) { %>
+          <div class="prow"><span class="k">Nội dung</span>
+            <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)" aria-label="Nội dung"></div>
           <div class="prow"><span class="k">Nhóm</span>
-            <select class="v-edit" id="pGroup">
+            <select class="v-edit" id="pGroup" aria-label="Nhóm">
               <option value="">(chọn nhóm)</option>
               <% (categoryOptions || []).forEach(o => { %>
                 <option value="<%= o %>"><%= o %></option>
@@ -119,20 +119,21 @@
             </select>
           </div>
           <p class="category-hint">Chọn Nhóm để tổng kết tính đúng.</p>
+        <% } else { %>
+          <div class="prow"><span class="k">Nội dung</span>
+            <input class="v-edit" id="pNote" type="text" placeholder="Nội dung chi tiêu" aria-label="Nội dung"></div>
         <% } %>
         <div class="prow"><span class="k">Số tiền</span>
-          <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0"></div>
+          <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0" aria-label="Số tiền"></div>
         <div class="amount-preview" id="amountPreview"></div>
         <% if (payerCol >= 0) { %>
         <div class="prow"><span class="k">Ai trả</span>
-          <select class="v-edit" id="pPayer">
+          <select class="v-edit" id="pPayer" aria-label="Ai trả">
             <option value="em">Em trả</option>
             <option value="anh">Anh trả</option>
           </select>
         </div>
         <% } %>
-        <div class="prow"><span class="k">Ghi chú</span>
-          <input class="v-edit" id="pNote" type="text" placeholder="Nội dung chi tiêu"></div>
         <p class="hint" id="writeTarget"></p>
       </div>
 
@@ -176,6 +177,9 @@
         <p class="category-hint">🟠 Dòng tô cam là chưa chọn Nhóm — chọn Nhóm để tổng kết tính đúng.</p>
       <% } %>
       <% if (recent && recent.length > 0 && historyCols && historyCols.length > 0) { %>
+        <input class="tab-select history-search" id="historySearch" type="search"
+               placeholder="🔍 Tìm trong lịch sử (nội dung, số tiền…)" oninput="filterHistory()"
+               aria-label="Tìm trong lịch sử">
         <div class="table-scroll">
         <table class="history-table">
           <thead>
@@ -310,6 +314,7 @@
     // Tháng của tab đang mở (vd {month:3, year:2027}) — để ngày mặc định khi
     // ghi theo đúng tháng của tab. null = tab không phải tab tháng (du lịch…).
     window.SHEET_MONTH = <%- JSON.stringify(sheetMonth || null) %>;
+    window.CURRENT_USER = <%- JSON.stringify(user ? { name: user.name || '', email: user.email || '' } : null).replace(/</g, '\\u003c') %>;
 
     async function logout() {
       try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
@@ -332,9 +337,9 @@
   <script src="/shared/net.js?v=1"></script>
   <script src="/js/ui-draft.js?v=1"></script>
   <script src="/js/ui-table.js?v=2"></script>
-  <script src="/js/ui-form.js?v=3"></script>
-  <script src="/js/ui-history.js?v=3"></script>
-  <script src="/js/ui-submit.js?v=2"></script>
+  <script src="/js/ui-form.js?v=4"></script>
+  <script src="/js/ui-history.js?v=4"></script>
+  <script src="/js/ui-submit.js?v=3"></script>
   <script src="/js/ui.js?v=41"></script>
   <script src="/js/sheets.js?v=3"></script>
   <script src="/js/sw-register.js?v=1"></script>
