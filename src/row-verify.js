@@ -24,8 +24,12 @@ function toBool(v) {
 }
 
 function dateToken(v) {
-  const m = /(\d{1,2}\/\d{1,2}\/\d{4})/.exec(String(v == null ? '' : v));
-  return m ? m[1] : '';
+  const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v == null ? '' : v));
+  if (!m) return '';
+  // Sheet hiển thị ngày 2 chữ số (07/12/2026) còn input có thể là 7/12/2026
+  const d = String(Number(m[1])).padStart(2, '0');
+  const mo = String(Number(m[2])).padStart(2, '0');
+  return `${d}/${mo}/${m[3]}`;
 }
 
 function sameCellValue(table, col, expected, actual) {
