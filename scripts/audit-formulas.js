@@ -18,22 +18,7 @@ const {
 const { visibleSheets } = require(path.join(__dirname, '..', 'src', 'sheet-meta'));
 
 const ERR_RE = /^#(REF|VALUE|DIV\/0|NAME|N\/A|NUM|NULL)/;
-// Tham chiếu 1 ô (không phải tên hàm, không phải phần của tên bảng)
-const REF_RE = /(^|[^A-Za-z0-9_$])(\$?)([A-Z]{1,2})(\$?)(\d{1,5})(?![0-9A-Za-z_])/g;
-
-/** Các tham chiếu trong công thức trỏ xuống dòng dưới ô chứa nó? */
-function forwardRefs(formula, row1) {
-  if (formula.includes(':')) return [];      // có dải ô (SUM(A1:A5)) → bỏ qua
-  if (formula.includes('[')) return [];      // structured reference của Table
-  const out = [];
-  let m;
-  REF_RE.lastIndex = 0;
-  while ((m = REF_RE.exec(formula)) !== null) {
-    const refRow = Number(m[5]);
-    if (refRow > row1) out.push(`${m[3]}${m[5]}`);
-  }
-  return out;
-}
+const { forwardRefs, isIntentionalForwardRef } = require('../src/formula-audit');
 
 const arg = name => {
   const hit = process.argv.find(a => a.startsWith(`--${name}=`));
@@ -88,7 +73,9 @@ const arg = name => {
         if (!s.startsWith('=')) return;
         formulas++;
         const fwd = forwardRefs(s, row1);
-        if (fwd.length) suspicious.push(`${addr}: ${s.slice(0, 70)} (trỏ ${fwd.join(',')})`);
+        if (fwd.length && !isIntentionalForwardRef(sh.title, addr)) {
+          suspicious.push(`${addr}: ${s.slice(0, 70)} (trỏ ${fwd.join(',')})`);
+        }
       });
     });
 

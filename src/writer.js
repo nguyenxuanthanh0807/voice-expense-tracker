@@ -1,8 +1,8 @@
 // =====================================================
-// WRITER ? ghi 1 d?ng v?o b?ng c?a Sheet
+// WRITER — ghi 1 dòng vào bảng của Sheet
 //
-// G?m: t?m d?ng tr?ng, ghi gi? tr?, copy c?ng th?c/gi? tr? d?ng tr?n,
-// v? g?i ph?n ??nh d?ng/t? m?u (src/format.js).
+// Gồm: tìm dòng trống, ghi giá trị, copy công thức/giá trị dòng trên,
+// và gọi phần định dạng/tô màu (src/format.js).
 // =====================================================
 
 const { SPREADSHEET_ID } = require('./config');

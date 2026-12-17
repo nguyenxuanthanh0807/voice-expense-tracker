@@ -1,5 +1,5 @@
 // =====================================================
-// FORMAT ? t? m?u highlight + ??nh d?ng ng?y c?a b?ng
+// FORMAT — tô màu highlight + định dạng ngày của bảng
 // =====================================================
 
 const { SPREADSHEET_ID, HIGHLIGHT_COLOR, NO_FILL_COLOR, isHighlightColor } = require('./config');
