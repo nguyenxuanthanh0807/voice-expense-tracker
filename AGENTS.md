@@ -37,7 +37,7 @@ shared/                   # module thuần dùng chung server + browser (week.js
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
 test-support/             # Sheets giả (in-memory) + fixtures cho test route
-docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, AI-ADVICE, GOALS, TROUBLESHOOTING
+docs/                     # ARCHITECTURE, FLOWS, SHEET-MODEL, ONBOARDING, RELEASE, AI-ADVICE, GOALS, TROUBLESHOOTING
 ```
 
 ## Commands

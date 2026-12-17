@@ -70,10 +70,13 @@ Script ghi dữ liệu test vào tab `Bản sao của THÁNG 12`, kiểm tra r�
 
 ```bash
 npm test              # phải xanh (gồm cả test route với Sheets giả)
+npm run test:coverage # kiểm tra ngưỡng coverage (85% dòng · 70% nhánh · 85% hàm)
 npm run check         # dry-run, không ghi
 node --check server.js
 npm run check:size    # không file nào > 350 dòng
 ```
+
+Checklist đầy đủ trước khi deploy: xem [RELEASE.md](RELEASE.md). CI tự chạy các bước trên khi push/PR vào `staging`/`master`.
 
 ## 6. Quy tắc an toàn
 
