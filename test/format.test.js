@@ -142,3 +142,58 @@ test('clearPreviousHighlight — bỏ màu dòng cũ, tô vàng dòng mới, g�
   const empty = await clearPreviousHighlight(sheets, 'Tab', 1, makeTable({ columnNames: [] }), 4, 5);
   assert.strictEqual(empty, 0);
 });
+
+test('clearPreviousHighlight — khôi phục màu nền gốc theo cột, không ghi trắng', async () => {
+  const batch = [];
+  const CUSTOM = { red: 0.9, green: 0.95, blue: 1 };
+  const rowData = [
+    { values: Array.from({ length: 8 }, () => ({
+      userEnteredFormat: { backgroundColor: HIGHLIGHT_COLOR }
+    })) },
+    { values: [{ userEnteredFormat: { backgroundColor: CUSTOM } }, ...Array.from({ length: 7 }, () => ({}))] }
+  ];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({ data: { sheets: [{ data: [{ rowData }] }] } }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG NỀN MÀU', lastDataRow: 4 });
+  const n = await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, null);
+  assert.strictEqual(n, 2);
+  const reqs = batch[0].requestBody.requests;
+  // Cột 0 khôi phục màu xanh nhạt gốc, các cột còn lại về nền trắng
+  assert.deepStrictEqual(reqs[0].repeatCell.cell.userEnteredFormat.backgroundColor, CUSTOM);
+  assert.strictEqual(reqs[0].repeatCell.range.startColumnIndex, 0);
+  assert.strictEqual(reqs[0].repeatCell.range.endColumnIndex, 1);
+  assert.deepStrictEqual(reqs[1].repeatCell.cell.userEnteredFormat.backgroundColor, NO_FILL_COLOR);
+  assert.strictEqual(reqs[1].repeatCell.range.startColumnIndex, 1);
+  assert.strictEqual(reqs[1].repeatCell.range.endColumnIndex, 8);
+});
+
+test('clearPreviousHighlight — dòng tô vàng lần trước khôi phục nền mẫu (warm cache)', async () => {
+  const batch = [];
+  const CUSTOM = { red: 0.85, green: 0.93, blue: 1 };
+  const rowData = [
+    { values: [{ userEnteredFormat: { backgroundColor: CUSTOM } }, ...Array.from({ length: 7 }, () => ({}))] }
+  ];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({ data: { sheets: [{ data: [{ rowData }] }] } }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG NỀN MÀU 2', lastDataRow: 4 });
+  await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, 5);   // cold: đọc mẫu + tô vàng dòng 5
+  const n = await clearPreviousHighlight(sheets, 'Tab', 1, table, 5, 6); // warm: khôi phục dòng 5
+  assert.strictEqual(n, 3);                                      // 2 khôi phục màu + 1 tô vàng dòng 6
+  const reqs = batch[1].requestBody.requests;
+  assert.deepStrictEqual(reqs[0].repeatCell.cell.userEnteredFormat.backgroundColor, CUSTOM);
+  assert.strictEqual(reqs[0].repeatCell.range.startRowIndex, 5);
+  assert.strictEqual(reqs[0].repeatCell.range.startColumnIndex, 0);
+  assert.strictEqual(reqs[0].repeatCell.range.endColumnIndex, 1);
+  assert.deepStrictEqual(reqs[1].repeatCell.cell.userEnteredFormat.backgroundColor, NO_FILL_COLOR);
+  assert.strictEqual(reqs[1].repeatCell.range.startRowIndex, 5);
+  assert.deepStrictEqual(reqs[2].repeatCell.cell.userEnteredFormat.backgroundColor, HIGHLIGHT_COLOR);
+  assert.strictEqual(reqs[2].repeatCell.range.startRowIndex, 6);
+});

@@ -113,7 +113,8 @@ function uniqueTableName(meta, base) {
   }
 
   try {
-    // 1) Chèn dòng trống
+    // 1) Chèn dòng trống — inheritFromBefore: true để giữ định dạng nền của bảng,
+    //    sau đó copy nguyên block nguồn (PASTE_NORMAL) nên format + checkbox đi kèm.
     await sheets.spreadsheets.batchUpdate({
       spreadsheetId: SPREADSHEET_ID,
       requestBody: {

@@ -2,7 +2,7 @@
 // WRITER-COPY — copy công thức / dòng phía trên khi chèn dòng mới
 // =====================================================
 
-const { SPREADSHEET_ID } = require('./config');
+const { SPREADSHEET_ID, isHighlightColor } = require('./config');
 const { colLetter, normalizeCell } = require('./tables');
 
 // Cột nhập tay: không copy từ dòng trên khi chèn dòng mới
@@ -131,4 +131,73 @@ async function copyRowFromAbove(sheets, sheetTitle, gid, table, rowIndex, writte
   return requests.length;
 }
 
-module.exports = { copyFormulasFromAbove, copyRowFromAbove };
+/**
+ * Tìm dòng dữ liệu "sạch" (không đang tô vàng highlight) gần nhất phía trên
+ * để làm mẫu định dạng khi chèn dòng mới.
+ * Trả về { rowIndex, bg } (bg: mảng màu nền theo cột) hoặc null.
+ */
+async function findFormatTemplate(sheets, sheetTitle, gid, table, beforeRow0) {
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  const from = table.headerRow + 1;
+  const to = beforeRow0;
+  if (!colCount || to < from) return null;
+  const range = `'${sheetTitle}'!` +
+    `${colLetter(startCol + 1)}${from + 1}:${colLetter(startCol + colCount)}${to + 1}`;
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId: SPREADSHEET_ID,
+    ranges: [range],
+    includeGridData: true,
+    fields: 'sheets(data(rowData(values(userEnteredFormat.backgroundColor))))'
+  });
+  const rowData = ((res.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
+  let fallback = null;
+  for (let i = rowData.length - 1; i >= 0; i--) {
+    const vals = (rowData[i] && rowData[i].values) || [];
+    const bg = [];
+    let highlighted = false;
+    for (let c = 0; c < colCount; c++) {
+      const color = vals[c] && vals[c].userEnteredFormat && vals[c].userEnteredFormat.backgroundColor;
+      const hi = isHighlightColor(color);
+      if (hi) highlighted = true;
+      bg.push(hi ? null : (color || null));
+    }
+    const cand = { rowIndex: from + i, bg };
+    if (!highlighted) return cand;
+    if (!fallback) fallback = cand;
+  }
+  return fallback;
+}
+
+/**
+ * Copy định dạng + data validation (checkbox/dropdown) từ dòng mẫu sang dòng mới.
+ * Không copy giá trị / công thức (phần đó do copyRowFromAbove lo).
+ */
+async function copyFormatFromRow(sheets, gid, table, srcRow0, destRow0) {
+  const startCol = table.startCol || 0;
+  const colCount = (table.columnNames || []).length;
+  if (!colCount || srcRow0 == null || srcRow0 === destRow0) return 0;
+  const source = {
+    sheetId: gid,
+    startRowIndex: srcRow0, endRowIndex: srcRow0 + 1,
+    startColumnIndex: startCol, endColumnIndex: startCol + colCount
+  };
+  const destination = {
+    sheetId: gid,
+    startRowIndex: destRow0, endRowIndex: destRow0 + 1,
+    startColumnIndex: startCol, endColumnIndex: startCol + colCount
+  };
+  const requests = [
+    { copyPaste: { source, destination, pasteType: 'PASTE_FORMAT', pasteOrientation: 'NORMAL' } },
+    { copyPaste: { source, destination, pasteType: 'PASTE_DATA_VALIDATION', pasteOrientation: 'NORMAL' } }
+  ];
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests }
+  });
+  return requests.length;
+}
+
+module.exports = {
+  copyFormulasFromAbove, copyRowFromAbove, findFormatTemplate, copyFormatFromRow
+};

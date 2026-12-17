@@ -149,8 +149,19 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Commit `.env`, `credentials.json` (đã gitignore).
 - Tự ý deploy production khi chưa được yêu cầu.
 - Gửi `backgroundColor: {}` để xoá màu — Sheets hiểu là **đen**; dùng `NO_FILL_COLOR`.
+- Thêm/chèn dòng vào Sheet mà làm mất định dạng (màu nền, font, cỡ chữ, căn lề, border,
+  number format, checkbox/dropdown, công thức).
 
 ### Nên
+- **Thêm/chèn dòng phải giữ nguyên định dạng** (áp dụng cho code, script và mọi AI sửa Sheet):
+  - Dùng `insertDimension` với `inheritFromBefore: true` (hoặc `false` **chỉ khi** style lại
+    toàn bộ khối vừa chèn — vd khối KẾ HOẠCH CHI TIẾT ở `scripts/add-travel-plan.js`).
+  - Copy thêm `PASTE_FORMAT` + `PASTE_DATA_VALIDATION` từ **dòng dữ liệu mẫu sạch** (không
+    phải dòng đang tô vàng highlight) sang dòng mới: `src/writer-copy.js` →
+    `findFormatTemplate`, `copyFormatFromRow`.
+  - Bỏ highlight thì **khôi phục màu nền gốc** (theo dòng mẫu, `rememberTemplateBg` trong
+    `src/format.js`), không ghi đè trắng `NO_FILL_COLOR`.
+  - Luôn thử trên tab `Bản sao của THÁNG 12` trước.
 - Trước khi sửa dữ liệu/công thức trên tab thật: chạy `npm run backup:tab -- --sheet "THÁNG 12" --yes`
   (tạo tab `TỔNG KẾT BACKUP …` + JSON trong `backups/`, đã gitignore) và/hoặc File → Make a copy.
 - Hàm thuần (không I/O) đặt ở `tables.js` / `time.js` để test không cần credentials.
@@ -165,6 +176,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 ## Key Behaviours (dễ làm hỏng)
 
 - App ghi **NGÀY, Nội dung, Tiền chi**; các cột còn lại là công thức của Sheet.
+- Chèn dòng mới (`mode: 'insert'`): app copy **format + data validation** từ dòng dữ liệu
+  mẫu sạch (bỏ qua dòng đang tô vàng) → giữ màu nền, font, border, định dạng số,
+  checkbox/dropdown; khi bỏ highlight thì khôi phục màu nền gốc, không ghi trắng.
 - Mỗi tab tháng có các bảng `TỔNG CHI TUẦN 01..` theo tuần **Thứ 2 → Chủ nhật**:
   tuần 1 bắt đầu từ Thứ 2 của tuần chứa mùng 1, nhãn kéo tới Chủ nhật (có thể sang đầu
   tháng sau). Tháng có 4 tuần (vd 2/2027) thì bảng cuối để `DỰ PHÒNG`; tháng có thể cần

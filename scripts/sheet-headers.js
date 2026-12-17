@@ -150,6 +150,7 @@ function titleRequests(sheetId, p) {
   const r = p.table.range;
   return [
     {
+      // inheritFromBefore: false vì dòng tên bảng được style lại toàn bộ ngay dưới
       insertDimension: {
         range: { sheetId, dimension: 'ROWS', startIndex: p.titleIdx, endIndex: p.titleIdx + 1 },
         inheritFromBefore: false

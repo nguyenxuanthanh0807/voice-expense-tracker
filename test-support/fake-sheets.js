@@ -15,6 +15,7 @@
 'use strict';
 
 const Module = require('module');
+const fmt = require('./fake-format');
 
 let state = { sheets: [], batchLog: [], valueWrites: [], appends: [] };
 // Số lần app xoá cache metadata (writer gọi sau khi chèn dòng) — dùng cho test.
@@ -185,40 +186,16 @@ async function spreadsheetsGet({ ranges, includeGridData }) {
   const sheet = requireSheet(title);
   const endRow = r2 == null ? sheet.grid.length : Math.min(r2, sheet.grid.length);
   const endCol = c2 == null ? 10 : c2;
-  const rowData = [];
-
-  for (let r = r1; r <= endRow; r++) {
-    const values = [];
-    for (let c = c1; c <= endCol; c++) {
-      const bg = sheet.bg.get(key(r - 1, c - 1));
-      const fmt = sheet.fmt.get(key(r - 1, c - 1));
-      const userEnteredFormat = {};
-      if (bg) userEnteredFormat.backgroundColor = bg;
-      if (fmt) userEnteredFormat.numberFormat = fmt;
-      values.push(bg || fmt ? { userEnteredFormat } : {});
-    }
-    rowData.push({ values });
-  }
+  const rowData = fmt.buildRowData(sheet, r1, endRow, c1, endCol);
   return { data: { sheets: [{ data: [{ rowData }] }] } };
 }
 
 // ---------- batchUpdate ----------
-function shiftRows(map, startIndex, delta) {
-  const next = new Map();
-  for (const [k, v] of map) {
-    const [r, c] = k.split(',').map(Number);
-    next.set(r >= startIndex ? key(r + delta, c) : k, v);
-  }
-  map.clear();
-  for (const [k, v] of next) map.set(k, v);
-}
-
 function applyInsertDimension(sheet, req) {
   const r = req.insertDimension.range;
   const count = Math.max(1, (r.endIndex || 0) - (r.startIndex || 0));
   sheet.grid.splice(r.startIndex, 0, ...Array.from({ length: count }, () => []));
-  shiftRows(sheet.bg, r.startIndex, count);
-  shiftRows(sheet.fmt, r.startIndex, count);
+  fmt.shiftMaps(sheet, r.startIndex, count);
   sheet.rowCount += count;
 }
 
@@ -226,37 +203,8 @@ function applyDeleteDimension(sheet, req) {
   const r = req.deleteDimension.range;
   const count = Math.max(1, (r.endIndex || 0) - (r.startIndex || 0));
   sheet.grid.splice(r.startIndex, count);
-  shiftRows(sheet.bg, r.startIndex + count, -count);
+  fmt.shiftMaps(sheet, r.startIndex + count, -count);
   sheet.rowCount -= count;
-}
-
-function applyRepeatCell(sheet, req) {
-  const { range, cell, fields } = req.repeatCell;
-  const f = String(fields || '');
-  const fmt = (cell && cell.userEnteredFormat) || {};
-  for (let r = range.startRowIndex || 0; r < range.endRowIndex; r++) {
-    for (let c = range.startColumnIndex || 0; c < range.endColumnIndex; c++) {
-      if (f.includes('backgroundColor') && fmt.backgroundColor) {
-        sheet.bg.set(key(r, c), fmt.backgroundColor);
-      }
-      if (f.includes('numberFormat') && fmt.numberFormat) {
-        sheet.fmt.set(key(r, c), fmt.numberFormat);
-      }
-    }
-  }
-}
-
-function applyCopyPaste(sheet, req) {
-  const { source, destination } = req.copyPaste;
-  const rows = destination.endRowIndex - destination.startRowIndex;
-  const cols = destination.endColumnIndex - destination.startColumnIndex;
-  for (let i = 0; i < rows; i++) {
-    for (let j = 0; j < cols; j++) {
-      const v = cellValue(sheet, source.startRowIndex + i + 1, source.startColumnIndex + j + 1);
-      if (isEmpty(v)) continue;
-      setCell(sheet, destination.startRowIndex + i + 1, destination.startColumnIndex + j + 1, v);
-    }
-  }
 }
 
 function applyUpdateTable(sheet, req) {
@@ -334,10 +282,10 @@ async function spreadsheetsBatchUpdate({ requestBody }) {
       if (sheet) applyDeleteDimension(sheet, req);
     } else if (req.repeatCell) {
       const sheet = sheetById(req.repeatCell.range.sheetId);
-      if (sheet) applyRepeatCell(sheet, req);
+      if (sheet) fmt.applyRepeatCell(sheet, req);
     } else if (req.copyPaste) {
       const sheet = sheetById(req.copyPaste.destination.sheetId);
-      if (sheet) applyCopyPaste(sheet, req);
+      if (sheet) fmt.applyCopyPaste(sheet, req);
     } else if (req.updateTable) {
       const sheet = state.sheets.find(s => (s.tables || []).some(t => t.tableId === req.updateTable.table.tableId));
       if (sheet) applyUpdateTable(sheet, req);
@@ -457,5 +405,10 @@ module.exports = {
   cell: (title, r, c) => cellValue(requireSheet(title), r + 1, c + 1),
   setCell: (title, r, c, v) => setCell(requireSheet(title), r + 1, c + 1, v),
   bgAt: (title, r, c) => requireSheet(title).bg.get(key(r, c)),
+  setBg: (title, r, c, color) => fmt.setBg(requireSheet(title), r, c, color),
+  setFormat: (title, r, c, patch) => fmt.setFormat(requireSheet(title), r, c, patch),
+  setValidation: (title, r, c, dv) => fmt.setValidation(requireSheet(title), r, c, dv),
+  formatAt: (title, r, c) => fmt.formatAt(requireSheet(title), r, c),
+  validationAt: (title, r, c) => fmt.validationOf(requireSheet(title), r, c),
   parseA1, client: fakeClient
 };

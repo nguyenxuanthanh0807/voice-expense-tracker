@@ -10,9 +10,11 @@ const { colLetter, normalizeCell, isTotalRowIn } = require('./tables');
 const { pickDateFormat } = require('./time');
 const { invalidateMetaCache } = require('./sheets-client');
 const {
-  clearPreviousHighlight, ensureDateTimeColumn, isProtectedCell
+  clearPreviousHighlight, ensureDateTimeColumn, isProtectedCell, rememberTemplateBg
 } = require('./format');
-const { copyFormulasFromAbove, copyRowFromAbove } = require('./writer-copy');
+const {
+  copyFormulasFromAbove, copyRowFromAbove, findFormatTemplate, copyFormatFromRow
+} = require('./writer-copy');
 const { readBackRange, verifyWrittenRow } = require('./row-verify');
 
 // ---------- Ghi 1 dòng vào bảng: dòng trống đầu tiên, hoặc chèn dòng mới ----------
@@ -134,6 +136,24 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
   } else {
     t.write = 0;
   }
+
+  // Chèn dòng mới: copy định dạng + data validation từ dòng dữ liệu mẫu "sạch"
+  // (không phải dòng đang tô vàng) → giữ nguyên màu nền, font, border, định dạng
+  // số, checkbox/dropdown thay vì chỉ dựa vào inheritFromBefore.
+  const tFormat = Date.now();
+  if (mode === 'insert') {
+    try {
+      const tpl = await findFormatTemplate(sheets, sheetTitle, gid, table, targetRow - 1);
+      if (tpl) {
+        await copyFormatFromRow(sheets, gid, table, tpl.rowIndex, targetRow);
+        rememberTemplateBg(gid, table, tpl.bg);
+      }
+    } catch (e) {
+      console.warn('Không copy được định dạng dòng phía trên:', e.message);
+      warnings.push('Không copy được định dạng dòng phía trên: ' + e.message);
+    }
+  }
+  t.format = Date.now() - tFormat;
 
   // Dòng có sẵn trong bảng: chỉ bù những ô công thức còn trống
   const tFormulas = Date.now();

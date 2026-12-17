@@ -164,7 +164,9 @@ async function scanSummary(sheets, title) {
     return;
   }
 
-  // 1) Chèn dòng trống
+  // 1) Chèn dòng trống.
+  //    inheritFromBefore: false có chủ đích — khối plan được style lại TOÀN BỘ ở bước 3
+  //    (màu, font, số, dropdown), không kế thừa style dòng tổng của bảng phía trên.
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId: SPREADSHEET_ID,
     requestBody: {

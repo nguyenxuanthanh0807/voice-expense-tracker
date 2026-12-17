@@ -111,3 +111,10 @@ bảng, không ghi chi tiêu, không thống kê. Thêm tab khác bằng env `RE
 2. App **không ghi** vào tab hệ thống (`Người Dùng`, `NHẬT KÝ`) — bị chặn ở API.
 3. Tab thật và tab test **cùng cấu trúc**; mọi thay đổi cấu trúc phải làm trên tab test trước.
 4. Dòng tổng dùng structured reference → thêm dòng trong bảng là tổng tự cập nhật.
+5. **Thêm/chèn dòng phải giữ nguyên định dạng**: dùng `insertDimension` với
+   `inheritFromBefore: true`, copy `PASTE_FORMAT` + `PASTE_DATA_VALIDATION` từ dòng dữ liệu
+   mẫu sạch (không phải dòng đang tô vàng highlight — xem `src/writer-copy.js`:
+   `findFormatTemplate`, `copyFormatFromRow`), và khi bỏ highlight thì khôi phục màu nền gốc
+   (`src/format.js`: `rememberTemplateBg`) thay vì ghi trắng. `inheritFromBefore: false` chỉ
+   dùng khi style lại toàn bộ khối vừa chèn (vd `scripts/add-travel-plan.js`). Luôn thử trên
+   tab `Bản sao của THÁNG 12` trước.
