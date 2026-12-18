@@ -1,0 +1,39 @@
+name: Health check
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kiểm tra production /api/health
+        run: |
+          curl -sS -o health.json -w "%{http_code}" \
+            https://voice-expense-tracker-murex.vercel.app/api/health > code.txt
+          echo "HTTP $(cat code.txt)"
+          cat health.json
+          echo
+          python3 - <<'PY'
+          import json, sys
+          code = open('code.txt').read().strip()
+          try:
+              data = json.load(open('health.json'))
+          except Exception as e:
+              print('FAIL: không đọc được JSON:', e)
+              sys.exit(1)
+          problems = []
+          if code != '200':
+              problems.append(f'HTTP {code}')
+          if not data.get('ok'):
+              problems.append('ok=false')
+          mt = (data.get('sheet') or {}).get('monthTab') or {}
+          if not mt.get('ok'):
+              problems.append('monthTab.ok=false (expected ' + str(mt.get('expected')) + ')')
+          if problems:
+              print('FAIL: ' + '; '.join(problems))
+              sys.exit(1)
+          print('OK:', data.get('version'), '· tháng', mt.get('expected'))
+          PY

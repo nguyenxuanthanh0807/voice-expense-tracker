@@ -92,6 +92,25 @@ test('POST /api/submit-expense — đổi cột ngày DATE→DATE_TIME lỗi v�
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), 'bún bò');
 });
 
+test('POST /api/submit-expense — đọc lại lệch tạm thời nhưng dữ liệu vẫn đúng: tự đối chiếu, có undoToken', async () => {
+  faults.onNext('values.get', async (args, orig) => {
+    const res = await orig(args);
+    if (isReadBackRow5(args)) {
+      const out = JSON.parse(JSON.stringify(res));
+      if (out.data && out.data.values && out.data.values[0]) {
+        out.data.values[0][6] = 12345; // giả lập lần đọc đầu trả số tiền lệch
+      }
+      return out;
+    }
+    return res;
+  }, { match: isReadBackRow5, skip: 1 });
+  const r = await api('POST', '/api/submit-expense', submit({ note: 'bún bò', amount: 45000 }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.verified, true);
+  assert.ok(r.json.undoToken);
+  assert.ok(!r.json.warnings.some(w => /không khớp/.test(w)));
+});
+
 test('POST /api/submit-expense — dòng bị ghi đè sau khi ghi: 200 + cảnh báo lệch, không ký undo', async () => {
   faults.onNext('values.get', async (args, orig) => {
     // Giả lập instance khác ghi đè ô tiền ngay trước bước đọc lại
