@@ -33,6 +33,8 @@ test('GET /api/health — 200 khi đọc được Sheet, không lộ dữ liệu
   assert.match(r.json.version, /^v\d+\.\d+\.\d+/);
   assert.strictEqual(r.json.sheet.reachable, true);
   assert.ok(r.json.sheet.tabs > 0);
+  assert.ok(r.json.sheet.monthTab && typeof r.json.sheet.monthTab.ok === 'boolean');
+  assert.match(String(r.json.sheet.monthTab.expected || ''), /^\d{4}-\d{2}$/);
   assert.ok(r.json.features && typeof r.json.features.stt === 'boolean');
 
   const raw = JSON.stringify(r.json);

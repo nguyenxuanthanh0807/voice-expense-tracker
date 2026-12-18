@@ -6,9 +6,11 @@
 //    lại kết quả cũ, KHÔNG ghi thêm dòng.
 //  - force: true → bỏ qua bước trên (user xác nhận muốn ghi thêm khoản giống).
 // =====================================================
+const { SPREADSHEET_ID } = require('../config');
 const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache
 } = require('../sheets-client');
+const { readBackRange, verifyWrittenRow } = require('../row-verify');
 const {
   detectTables, isReadOnlySheet, buildRowValues, findRecentDuplicate,
   amountTypeWarning, normalizeCell
@@ -37,6 +39,21 @@ const submitLimiter = createLimiter({
   limit: SUBMIT_RATE_LIMIT,
   windowMs: SUBMIT_RATE_WINDOW_MS
 });
+
+function isReadBackMismatch(result) {
+  return !!(result && result.verified === false && Array.isArray(result.warnings) &&
+    result.warnings.some(w => /Dữ liệu đọc lại không khớp/.test(w)));
+}
+
+async function readRowBackFor(sheets, sheetTitle, table, rowNumber) {
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: readBackRange(sheetTitle, table, rowNumber)
+  });
+  const raw = (res.data.values || [[]])[0] || [];
+  const startCol = table.startCol || 0;
+  return startCol > 0 ? new Array(startCol).fill('').concat(raw) : raw;
+}
 
 module.exports = function register(app) {
 app.post('/api/submit-expense', requireLogin,
@@ -184,6 +201,48 @@ app.post('/api/submit-expense', requireLogin,
       }
       const inserted = await insertRowInTable(sheets, current.title, gid, freshTable,
         rowValues, freshRows, current.protectedRanges, timings);
+
+      // Gia cố ghi đồng thời khác instance: nếu đọc lại bị lệch, thử đối chiếu
+      // xem dữ liệu của mình có nằm ở dòng khác không (do instance khác chèn
+      // lệch dòng). Tìm thấy & dữ liệu khớp → coi như thành công, ký undo đúng dòng.
+      if (isReadBackMismatch(inserted)) {
+        const entry = {
+          date,
+          amount: amountNum,
+          content: note || (freshTable.categoryCol >= 0 ? '' : category) || '',
+          payer,
+          category
+        };
+        const afterRows = await readAllValues(sheets, current.title, { fresh: true });
+        const afterTables = detectTables(afterRows, current.tables || []);
+        const afterTable = afterTables.find(t => t.key === freshTable.key) || freshTable;
+        const matched = findMatchingRowInTable(afterRows, afterTable, entry);
+        if (matched > 0) {
+          try {
+            const readBack = await readRowBackFor(sheets, current.title, afterTable, matched);
+            const mismatch = verifyWrittenRow(afterTable, rowValues, inserted.writtenCols, readBack);
+            if (!mismatch) {
+              return {
+                result: {
+                  ...inserted,
+                  insertedRow: matched,
+                  readBack,
+                  verified: true,
+                  warnings: (inserted.warnings || [])
+                    .filter(w => !/Dữ liệu đọc lại không khớp/.test(w)),
+                  reconciled: true
+                }
+              };
+            }
+          } catch (e) { /* giữ kết quả cũ nếu không đọc lại được */ }
+        }
+        // Chỉ chèn lại khi mode insert (dòng có thể bị mất/đẩy lệch do instance khác)
+        if (inserted.mode === 'insert' && matched === 0) {
+          const retried = await insertRowInTable(sheets, current.title, gid, afterTable,
+            rowValues, afterRows, current.protectedRanges, timings);
+          return { result: retried };
+        }
+      }
       return { result: inserted };
     });
     if (outcome.duplicateRow) {
