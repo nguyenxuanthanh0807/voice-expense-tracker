@@ -25,6 +25,7 @@ const {
   weekRanges, MAX_WEEK
 } = require('../src/week-labels');
 const { parseMonthTab } = require('../src/month-tab');
+const { protectSheet } = require('../src/protect-apply');
 const { getTimestampVN, getTodayVN, getTimeWithSecondsVN } = require('../src/time');
 
 const APPLY = process.argv.includes('--yes');
@@ -181,6 +182,12 @@ function labelUpdates(targetTitle, sourceRows, weeklies, year, month) {
           spreadsheetId: SPREADSHEET_ID,
           requestBody: { valueInputOption: 'RAW', data: updates }
         });
+      }
+      try {
+        const extraEditors = String(arg('editors', '') || '').split(',').map(s => s.trim()).filter(Boolean);
+        await protectSheet(sheets, job.title, { extraEditors });
+      } catch (e) {
+        console.warn(`   ⚠️  ${job.title}: không đặt được vùng bảo vệ:`, e.message);
       }
       done++;
       console.log(`   ✓ ${job.title}`);

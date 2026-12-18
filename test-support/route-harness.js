@@ -147,6 +147,7 @@ function setupRouteTests() {
     if (app.resetGoalRateLimit) app.resetGoalRateLimit();
     if (app.resetSheetRateLimit) app.resetSheetRateLimit();
     if (app.resetCategoryRateLimit) app.resetCategoryRateLimit();
+    if (app.resetEditRateLimit) app.resetEditRateLimit();
   });
 }
 

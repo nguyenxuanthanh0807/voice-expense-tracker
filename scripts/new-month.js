@@ -20,6 +20,7 @@ const {
 } = require('../src/sheets-client');
 const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { parseMonthTab } = require('../src/month-tab');
+const { protectSheet } = require('../src/protect-apply');
 const {
   weekLabelsForMonth, weekSectionLabel, findWeekSectionRow, weekRanges, MAX_WEEK,
   WEEK_TABLE_RE, ANH_TABLE_RE
@@ -270,8 +271,22 @@ function columnsToClear(t) {
   invalidateMetaCache();
   invalidateValuesCache(toTitle);
 
+  let protectInfo = null;
+  if (!process.argv.includes('--no-protect')) {
+    try {
+      const extraEditors = String(arg('editors', '') || '').split(',').map(s => s.trim()).filter(Boolean);
+      protectInfo = await protectSheet(sheets, toTitle, { extraEditors });
+    } catch (e) {
+      console.warn('   ⚠️  Không đặt được vùng bảo vệ:', e.message);
+    }
+  }
+
   console.log(`\n✅ Đã tạo tab "${toTitle}" (gid ${newId}) và xoá ${plan.length} cột giá trị.`);
   console.log('   Công thức / Table / dòng tổng / định dạng giữ nguyên.');
+  if (protectInfo) console.log(`   Đã đặt ${protectInfo.added} vùng bảo vệ (Protect ranges).`);
+  else if (!process.argv.includes('--no-protect')) {
+    console.log(`   ⚠️  Chưa đặt vùng bảo vệ — chạy: npm run protect:ranges -- --sheet "${toTitle}" --yes`);
+  }
   console.log('   Nhớ kiểm tra: npm run month:check -- --sheet "' + toTitle + '"\n');
 })().catch(e => {
   console.error('\n❌ Lỗi:', e.message, '\n');

@@ -1,0 +1,32 @@
+<div class="sheet-modal-backdrop" id="editModal" onclick="if (event.target === this) closeEditEntry()">
+  <div class="sheet-modal" role="dialog" aria-modal="true" aria-labelledby="editEntryTitle">
+    <h3 id="editEntryTitle">✏️ Sửa khoản gần đây</h3>
+    <label class="field-label" for="editDate">Ngày</label>
+    <input class="tab-select" id="editDate" type="text" placeholder="4/12/2026 15:34">
+    <label class="field-label" for="editNote">Nội dung</label>
+    <input class="tab-select" id="editNote" type="text" maxlength="300">
+    <label class="field-label" for="editAmount">Số tiền</label>
+    <input class="tab-select" id="editAmount" type="number" min="0" step="1000" inputmode="numeric">
+    <% if (payerCol >= 0) { %>
+    <label class="field-label" for="editPayer">Ai trả</label>
+    <select class="tab-select" id="editPayer">
+      <option value="em">Em trả</option>
+      <option value="anh">Anh trả</option>
+    </select>
+    <% } %>
+    <% if (categoryCol >= 0) { %>
+    <label class="field-label" for="editCategory">Nhóm</label>
+    <select class="tab-select" id="editCategory">
+      <option value="">—</option>
+      <% (categoryOptions || []).forEach(o => { %>
+        <option value="<%= o %>"><%= o %></option>
+      <% }) %>
+    </select>
+    <% } %>
+    <p class="sheet-error" id="editEntryError" hidden></p>
+    <div class="sheet-modal-actions">
+      <button class="sheet-cancel" type="button" onclick="closeEditEntry()">Huỷ</button>
+      <button class="sheet-create" id="editEntrySave" type="button" onclick="saveEditEntry()">Lưu</button>
+    </div>
+  </div>
+</div>

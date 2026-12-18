@@ -21,6 +21,7 @@ const { detectTables, colLetter, normalizeCell } = require('../src/tables');
 const { weekOf } = require('../src/table-options');
 const { weekLabelsForMonth, parseYearMonth } = require('../src/week-labels');
 const { parseMonthTab } = require('../src/month-tab');
+const { protectSheet } = require('../src/protect-apply');
 
 const APPLY = process.argv.includes('--yes');
 
@@ -262,6 +263,13 @@ function uniqueTableName(meta, base) {
 
     invalidateMetaCache();
     invalidateValuesCache(source.title);
+    try {
+      const extraEditors = String(arg('editors', '') || '').split(',').map(s => s.trim()).filter(Boolean);
+      const p = await protectSheet(sheets, source.title, { extraEditors });
+      if (p.added) console.log(`   Đã bổ sung ${p.added} vùng bảo vệ cho bảng mới.`);
+    } catch (e) {
+      console.warn('   ⚠️  Không đặt được vùng bảo vệ cho bảng mới:', e.message);
+    }
     console.log(`\n✅ Đã thêm "${finalName}" vào "${source.title}".`);
     console.log(`   Kiểm tra: npm run month:check -- --sheet "${source.title}"\n`);
   } catch (e) {

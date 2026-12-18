@@ -20,6 +20,7 @@
               aria-expanded="false" aria-controls="navMenu" onclick="toggleNavMenu(event)">☰</button>
       <div class="nav-menu" id="navMenu">
         <a class="nav-btn" href="/stats">📊 Thống kê</a>
+        <button class="nav-btn" type="button" onclick="openHelp()">❓ Hướng dẫn</button>
         <% if (user) { %>
           <div class="user-chip">
             <% if (user.picture) { %>
@@ -177,9 +178,11 @@
         <p class="category-hint">🟠 Dòng tô cam là chưa chọn Nhóm — chọn Nhóm để tổng kết tính đúng.</p>
       <% } %>
       <% if (recent && recent.length > 0 && historyCols && historyCols.length > 0) { %>
-        <input class="tab-select history-search" id="historySearch" type="search"
-               placeholder="🔍 Tìm trong lịch sử (nội dung, số tiền…)" oninput="filterHistory()"
-               aria-label="Tìm trong lịch sử">
+        <div class="history-filters">
+          <input class="tab-select" id="historySearch" type="search" placeholder="🔍 Tìm trong lịch sử…" oninput="filterHistory()" aria-label="Tìm trong lịch sử">
+          <select class="tab-select" id="historyFilterPayer" onchange="filterHistory()" aria-label="Lọc theo người trả"><option value="">Tất cả người trả</option><option value="anh">Anh trả</option><option value="em">Em trả</option></select>
+          <input class="tab-select" id="historyFilterDate" type="date" onchange="filterHistory()" aria-label="Lọc theo ngày">
+        </div>
         <div class="table-scroll">
         <table class="history-table">
           <thead>
@@ -191,7 +194,7 @@
           <tbody>
             <% recent.forEach((row, ri) => { %>
               <% const meta = (recentMeta && recentMeta[ri]) || {}; %>
-              <tr data-row="<%= meta.row || '' %>" data-amount="<%= meta.amount || 0 %>">
+              <tr data-row="<%= meta.row || '' %>" data-amount="<%= meta.amount || 0 %>" data-date="<%= meta.date || '' %>" data-note="<%= meta.note || '' %>" data-payer="<%= meta.payer ? 'anh' : 'em' %>" data-category="<%= meta.category || '' %>">
                 <% historyCols.forEach(c => { %>
                   <% if (c.i === payerCol) { %>
                     <td class="payer-cell">
@@ -218,7 +221,7 @@
                     <td><%= (row[c.i] || '-') %></td>
                   <% } %>
                 <% }) %>
-                <td class="by-cell"><%= (recentBy[ri] || '—') %></td>
+                <td class="by-cell"><%= (recentBy[ri] || '—') %><% if (meta.editable) { %> <button class="edit-entry-btn" type="button" onclick="openEditEntry(this)" title="Sửa khoản này" aria-label="Sửa khoản này">✏️</button><% } %></td>
               </tr>
             <% }) %>
           </tbody>
@@ -240,23 +243,19 @@
           <% } %>
         </table>
         </div>
+        <% if (typeof historyMoreUrl !== 'undefined' && historyMoreUrl) { %><a class="history-more" href="<%= historyMoreUrl %>">Tải thêm</a><% } %>
       <% } else { %>
         <div class="empty">Chưa có dữ liệu. Hãy bấm mic (hoặc gõ tay) và nói! 🎙️</div>
       <% } %>
     </div>
 
-    <div class="tips">
-      <h3>💡 Ví dụ câu nói</h3>
-      <div class="tip">• "mì cay năm mươi nghìn anh trả"</div>
-      <div class="tip">• "cơm tấm chín lăm k em trả"</div>
-      <div class="tip">• "đổ xăng hai trăm nghìn anh trả"</div>
-      <div class="tip">• "thu nhập hôm nay sáu trăm năm mươi nghìn"</div>
-      <div class="tip">• "bánh mì hai mươi nghìn hôm qua"</div>
-    </div>
+    <%- include('partials/tips') %>
     <% if (typeof appVersion !== 'undefined' && appVersion) { %>
       <footer class="app-footer">Phiên bản <%= appVersion %></footer>
     <% } %>
   </div>
+
+  <%- include('partials/edit-modal') %><%- include('partials/help-modal') %>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -338,7 +337,9 @@
   <script src="/js/ui-draft.js?v=1"></script>
   <script src="/js/ui-table.js?v=2"></script>
   <script src="/js/ui-form.js?v=5"></script>
-  <script src="/js/ui-history.js?v=4"></script>
+  <script src="/js/ui-history-filter.js?v=1"></script>
+  <script src="/js/ui-history.js?v=5"></script>
+  <script src="/js/ui-edit.js?v=1"></script><script src="/js/ui-help.js?v=1"></script>
   <script src="/js/ui-submit.js?v=3"></script>
   <script src="/js/ui.js?v=41"></script>
   <script src="/js/sheets.js?v=3"></script>
