@@ -7,11 +7,18 @@ let isRecording = false;
 let currentTranscript = '';
 let parsedData = null;
 let manualStop = false;
+let fatalStop = false;
 
 // Đếm lỗi liên tiếp để tránh vòng lặp tự khởi động lại vô hạn
 let errorStreak = 0;
 let restartTimer = null;
 const MAX_ERROR_STREAK = 3;
+
+/** Lỗi micro không thể tự phục hồi → phải dừng hẳn, không tự khởi động lại */
+function isFatalMicError(err) {
+  return err === 'not-allowed' || err === 'service-not-allowed' ||
+    err === 'audio-capture' || err === 'language-not-supported';
+}
 
 
 function initSpeechRecognition() {
@@ -121,6 +128,16 @@ function initSpeechRecognition() {
 
   recognition.onerror = (event) => {
     const err = event.error;
+    const stopFatal = (msg) => {
+      fatalStop = true;
+      manualStop = true;
+      isRecording = false;
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+      const btn = document.getElementById('micBtn');
+      if (btn) { btn.classList.remove('listening'); btn.textContent = '🎙️'; }
+      setStatus(msg);
+      focusManualInput();
+    };
 
     if (err === 'no-speech') {
       errorStreak++;
@@ -128,19 +145,17 @@ function initSpeechRecognition() {
     } else if (err === 'aborted') {
       // người dùng tự dừng — bỏ qua
     } else if (err === 'not-allowed' || err === 'service-not-allowed') {
-      setStatus('❌ Trình duyệt chặn micro. Cấp quyền micro cho trình duyệt, hoặc dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
-      focusManualInput();
+      stopFatal('❌ Trình duyệt chặn micro. Cấp quyền micro cho trình duyệt, hoặc dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
     } else if (err === 'audio-capture') {
-      setStatus('❌ Không tìm thấy micro trên máy. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
-      focusManualInput();
+      stopFatal('❌ Không tìm thấy micro trên máy. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
     } else if (err === 'network') {
       errorStreak++;
       setStatus('❌ Lỗi mạng khi nhận giọng nói. Kiểm tra kết nối rồi thử lại, hoặc gõ tay bên dưới.');
       focusManualInput();
     } else if (err === 'language-not-supported') {
-      setStatus('❌ Trình duyệt không hỗ trợ tiếng Việt. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
-      focusManualInput();
+      stopFatal('❌ Trình duyệt không hỗ trợ tiếng Việt. Dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
     } else {
+      errorStreak++;
       setStatus('❌ Lỗi micro: ' + err + ' — dùng ô "⌨️ Hoặc gõ câu nói" bên dưới.');
       focusManualInput();
     }
@@ -165,6 +180,9 @@ function initSpeechRecognition() {
         if (!isRecording || manualStop) return;
         try { recognition.start(); } catch (e) { stopRecordingUI(); }
       }, delay);
+    } else if (fatalStop) {
+      // Lỗi micro nghiêm trọng: giữ nguyên thông báo hướng dẫn, không ghi đè
+      fatalStop = false;
     } else {
       stopRecordingUI();
     }
@@ -179,12 +197,16 @@ function toggleRecording() {
 }
 
 function startRecording() {
+  if (isRecording || serverSttActive ||
+      (typeof transcribing !== 'undefined' && transcribing)) return;
   if (serverSttEnabled && !serverSttBroken) return startServerRecording();
 
   if (!recognition && !initSpeechRecognition()) return;
   manualStop = false;
+  fatalStop = false;
   errorStreak = 0;
   if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+  if (typeof clearDirtyFields === 'function') clearDirtyFields();
   currentTranscript = '';
   parsedData = null;
 
@@ -203,6 +225,12 @@ function startRecording() {
     setStatus('🎙️ Đang ghi âm... Nói đi!');
   } catch (e) {
     console.error('start error:', e);
+    isRecording = false;
+    manualStop = true;
+    const btn = document.getElementById('micBtn');
+    if (btn) { btn.classList.remove('listening'); btn.textContent = '🎙️'; }
+    setStatus('❌ Không bắt đầu được ghi âm. Thử lại hoặc gõ tay bên dưới.');
+    focusManualInput();
   }
 }
 
@@ -245,7 +273,13 @@ function escapeHtml(s) {
   }[c]));
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  await initSttMode();
-  if (!serverSttEnabled) initSpeechRecognition();
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', async () => {
+    await initSttMode();
+    if (!serverSttEnabled) initSpeechRecognition();
+  });
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { isFatalMicError };
+}

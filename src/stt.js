@@ -15,7 +15,11 @@ const STT_ENABLED = !!(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
 
 const TRANSCRIBE_LIMIT = 30;                       // lần/giờ/người
 const TRANSCRIBE_WINDOW_MS = 60 * 60 * 1000;
-const TRANSCRIBE_TIMEOUT_MS = 12 * 1000;           // turbo chậm hơn model cũ một chút
+// turbo chậm hơn model cũ một chút; mặc định 15s (client chờ 20s).
+// Có thể chỉnh qua env STT_TIMEOUT_MS (tối thiểu 3000ms).
+const _sttTimeout = Number(process.env.STT_TIMEOUT_MS);
+const TRANSCRIBE_TIMEOUT_MS = Number.isFinite(_sttTimeout) && _sttTimeout >= 3000
+  ? _sttTimeout : 15 * 1000;
 const STT_INITIAL_PROMPT =
   'Chi tiêu tiếng Việt: mì cay, cơm tấm, xăng, cà phê, trà sữa, đi chợ, tiền nhà, gửi xe.';
 // Giới hạn số email được theo dõi: tránh Map phình vô hạn nếu có nhiều tài khoản.

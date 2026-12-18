@@ -5,6 +5,31 @@
 // Loại dữ liệu người dùng chọn tay bằng nút 💰 Thu nhập / 💸 Chi phí
 let forcedType = '';
 
+// Ô người dùng đã sửa tay — lần parse giọng nói tiếp theo không ghi đè
+const dirtyFields = {};
+function bindDirtyTracking() {
+  if (typeof document === 'undefined') return;
+  ['pDate', 'pCategory', 'pGroup', 'pPayer', 'pAmount', 'pNote'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.dirtyBound) return;
+    el.dataset.dirtyBound = '1';
+    const mark = () => { dirtyFields[id] = true; };
+    el.addEventListener('input', mark);
+    el.addEventListener('change', mark);
+  });
+}
+function clearDirtyFields() {
+  Object.keys(dirtyFields).forEach(k => delete dirtyFields[k]);
+}
+function setFieldIfClean(id, value) {
+  if (dirtyFields[id]) return;
+  const el = document.getElementById(id);
+  if (el) el.value = value;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', bindDirtyTracking);
+}
+
 /** Module định dạng tiền dùng chung (/shared/format.js) */
 function uiMoneyFormat() {
   if (typeof window !== 'undefined' && window.MoneyFormat) return window.MoneyFormat;
@@ -22,23 +47,21 @@ function renderParsed(data) {
     data.typeSource = 'keyword';
   }
 
-  // Điền vào ô cho phép sửa trước khi ghi
-  document.getElementById('pDate').value = withTimeVN(data.date) || '';
+  bindDirtyTracking();
+  // Điền vào ô cho phép sửa trước khi ghi (bỏ qua ô người dùng đã sửa tay)
+  setFieldIfClean('pDate', withTimeVN(data.date) || '');
   // Bảng có cột "Nhóm" (du lịch): Nội dung + Nhóm; bảng tuần: chỉ 1 ô Nội dung
-  const catEl = document.getElementById('pCategory');
-  if (catEl) catEl.value = data.category || '';
+  setFieldIfClean('pCategory', data.category || '');
   const groupSel = document.getElementById('pGroup');
   if (groupSel) {
     const want = String(data.category || '').trim().toLowerCase();
     const hit = Array.from(groupSel.options).find(o => o.value && o.value.toLowerCase() === want);
-    groupSel.value = hit ? hit.value : '';
+    setFieldIfClean('pGroup', hit ? hit.value : '');
   }
-  const payerSel = document.getElementById('pPayer');
-  if (payerSel) payerSel.value = data.payer === 'anh' ? 'anh' : 'em';
-  document.getElementById('pAmount').value = data.amount ? String(data.amount) : '';
+  setFieldIfClean('pPayer', data.payer === 'anh' ? 'anh' : 'em');
+  setFieldIfClean('pAmount', data.amount ? String(data.amount) : '');
   // Ô nội dung/ghi chú duy nhất (đúng như app sẽ ghi)
-  const noteEl = document.getElementById('pNote');
-  if (noteEl) noteEl.value = data.category || data.note || '';
+  setFieldIfClean('pNote', data.category || data.note || '');
 
   // Tự chọn bảng phù hợp: chỉ đổi bảng khi người dùng nói rõ "thu nhập",
   // còn lại giữ nguyên bảng đang mở (tránh ghi nhầm sang Tuần 01).
@@ -64,6 +87,7 @@ function showParsedPanel() {
 /** Khôi phục form đã phân tích từ bản nháp (sau reload / mất mạng) */
 function restoreParsedFromDraft(draft) {
   if (!draft) return;
+  clearDirtyFields();
   const f = draft.fields || {};
   document.getElementById('pDate').value = f.date || '';
   const catEl = document.getElementById('pCategory');
@@ -165,6 +189,7 @@ function formatVND(n) {
 /** Xoá phần đã phân tích để tránh ghi lại lần nữa */
 function resetParsedPanel() {
   if (typeof clearCurrentDraft === 'function') clearCurrentDraft();
+  clearDirtyFields();
   parsedData = null;
   currentTranscript = '';
   forcedType = '';
@@ -220,6 +245,7 @@ function parseManual() {
   box.style.display = 'block';
   box.innerHTML = '<strong>Bạn nhập:</strong> ' + escapeHtml(text);
 
+  clearDirtyFields();
   parsedData = Parser.parse(text);
   renderParsed(parsedData);
   setStatus('Đã phân tích câu gõ tay. Kiểm tra rồi bấm "Ghi vào Google Sheet".');

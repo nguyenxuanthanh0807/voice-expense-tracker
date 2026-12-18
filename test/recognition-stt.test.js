@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { isTransientSttError, sttClientError, encodeWav } =
   require('../public/js/recognition-server.js');
+const { isFatalMicError } = require('../public/js/recognition.js');
 
 test('isTransientSttError — lỗi mạng/chậm là tạm thời, hết hạn mức là cố định', () => {
   assert.strictEqual(isTransientSttError('Mất kết nối mạng, kiểm tra rồi thử lại.'), true);
@@ -15,6 +16,16 @@ test('sttClientError — dịch lỗi fetch/timeout sang câu tiếng Việt', (
   assert.match(sttClientError(new Error('Failed to fetch')), /Mất kết nối mạng/);
   assert.match(sttClientError(new Error('The operation was aborted')), /phản hồi chậm/);
   assert.match(sttClientError(new Error('Vượt giới hạn 30 lần')), /Vượt giới hạn/);
+  assert.match(sttClientError(new Error('Unable to decode audio data')), /Không xử lý được âm thanh/);
+});
+
+test('isFatalMicError — lỗi quyền/mic phải dừng hẳn, không tự khởi động lại', () => {
+  for (const e of ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported']) {
+    assert.strictEqual(isFatalMicError(e), true, e);
+  }
+  assert.strictEqual(isFatalMicError('no-speech'), false);
+  assert.strictEqual(isFatalMicError('network'), false);
+  assert.strictEqual(isFatalMicError('aborted'), false);
 });
 
 test('encodeWav — tạo header WAV 16-bit mono đúng kích thước', () => {

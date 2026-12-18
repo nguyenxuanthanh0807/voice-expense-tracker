@@ -15,7 +15,10 @@ let serverStopTimer = null;
 
 async function initSttMode() {
   try {
-    const r = await fetch('/api/stt-status');
+    const fetcher = (typeof NetFetch !== 'undefined' && NetFetch && NetFetch.fetchWithTimeout)
+      ? NetFetch.fetchWithTimeout : fetch;
+    const r = await fetcher('/api/stt-status', {}, 5000);
+    if (!r.ok) throw new Error('stt-status ' + r.status);
     const j = await r.json();
     const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
       !!window.MediaRecorder;
@@ -27,11 +30,20 @@ async function initSttMode() {
 
 // ================== STT phía server (Cloudflare Whisper) ==================
 
+function stopMediaStream() {
+  if (mediaStream) {
+    try { mediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    mediaStream = null;
+  }
+}
+
 function resetMicButton() {
   isRecording = false;
   const micBtn = document.getElementById('micBtn');
-  micBtn.classList.remove('listening');
-  micBtn.textContent = '🎙️';
+  if (micBtn) {
+    micBtn.classList.remove('listening');
+    micBtn.textContent = '🎙️';
+  }
 }
 
 function pickRecorderMime() {
@@ -48,6 +60,7 @@ async function startServerRecording() {
     setStatus('⏳ Đang nhận diện bản trước...');
     return;
   }
+  if (serverSttActive || isRecording) return;
   if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(location.hostname)) {
     setStatus('⚠️ Đang mở bằng HTTP nên trình duyệt chặn micro. Hãy gõ tay bên dưới.');
     return;
@@ -69,19 +82,44 @@ async function startServerRecording() {
       ? new MediaRecorder(mediaStream, { mimeType: mime })
       : new MediaRecorder(mediaStream);
   } catch (e) {
+    stopMediaStream();
     setStatus('❌ Trình duyệt không hỗ trợ thu âm. Dùng ô gõ tay bên dưới.');
+    focusManualInput();
     return;
   }
 
   audioChunks = [];
   mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) audioChunks.push(e.data); };
   mediaRecorder.onstop = onServerRecordingStop;
-  mediaRecorder.start();
+  mediaRecorder.onerror = () => {
+    stopMediaStream();
+    resetMicButton();
+    serverSttActive = false;
+    setStatus('❌ Lỗi thu âm. Thử lại hoặc gõ tay bên dưới.');
+    focusManualInput();
+  };
+  try {
+    mediaRecorder.start();
+  } catch (e) {
+    stopMediaStream();
+    mediaRecorder = null;
+    setStatus('❌ Không bắt đầu thu âm được. Thử lại hoặc gõ tay bên dưới.');
+    focusManualInput();
+    return;
+  }
+
+  if (typeof clearDirtyFields === 'function') clearDirtyFields();
+  const oldTranscript = document.getElementById('transcriptBox');
+  if (oldTranscript) { oldTranscript.style.display = 'none'; oldTranscript.innerHTML = ''; }
+  const oldParsed = document.getElementById('parsedResult');
+  if (oldParsed) oldParsed.style.display = 'none';
+  const oldSubmit = document.getElementById('submitBtn');
+  if (oldSubmit) oldSubmit.style.display = 'none';
 
   serverSttActive = true;
   isRecording = true;
-  document.getElementById('micBtn').classList.add('listening');
-  document.getElementById('micBtn').textContent = '⏹️';
+  const micBtn = document.getElementById('micBtn');
+  if (micBtn) { micBtn.classList.add('listening'); micBtn.textContent = '⏹️'; }
   setStatus('🎙️ Đang ghi... nói đi!');
   serverStopTimer = setTimeout(() => stopServerRecording(), 8000);
 }
@@ -90,11 +128,11 @@ function stopServerRecording() {
   clearTimeout(serverStopTimer);
   serverStopTimer = null;
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-    try { mediaRecorder.stop(); } catch (e) { serverSttActive = false; }
+    try { mediaRecorder.stop(); } catch (e) { serverSttActive = false; stopMediaStream(); resetMicButton(); }
   } else {
     serverSttActive = false;
     isRecording = false;
-    if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+    stopMediaStream();
     resetMicButton();
   }
 }
@@ -104,7 +142,7 @@ async function onServerRecordingStop() {
   serverStopTimer = null;
   serverSttActive = false;
   isRecording = false;
-  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  stopMediaStream();
   resetMicButton();
 
   const size = audioChunks.reduce((s, b) => s + (b ? b.size : 0), 0);
@@ -156,29 +194,30 @@ async function onServerRecordingStop() {
   }
 }
 
-/** Gọi /api/transcribe, tự thử lại 1 lần nếu lỗi mạng, timeout 20 giây */
+/** Gọi /api/transcribe, tự thử lại 1 lần nếu lỗi mạng, mỗi lần timeout 20 giây */
 async function postTranscribe(wav) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
-
-  const send = () => fetch('/api/transcribe', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream' },
-    body: wav,
-    signal: controller.signal
-  });
+  const sendOnce = async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      return await fetch('/api/transcribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: wav,
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   try {
-    try {
-      return await send();
-    } catch (e) {
-      if (!/load failed|failed to fetch|networkerror|network request failed/i
-        .test(String((e && e.message) || ''))) throw e;
-      await new Promise(r => setTimeout(r, 700));
-      return await send();
-    }
-  } finally {
-    clearTimeout(timer);
+    return await sendOnce();
+  } catch (e) {
+    if (!/load failed|failed to fetch|networkerror|network request failed/i
+      .test(String((e && e.message) || ''))) throw e;
+    await new Promise(r => setTimeout(r, 700));
+    return await sendOnce();
   }
 }
 
@@ -217,6 +256,9 @@ function sttClientError(e) {
   }
   if (/quá chậm|timeout|abort/i.test(m)) {
     return 'Dịch vụ nhận diện phản hồi chậm, thử lại nhé.';
+  }
+  if (/decode|audio data|not supported|NotSupportedError|encoding/i.test(m)) {
+    return 'Không xử lý được âm thanh ghi âm trên trình duyệt này. Thử lại hoặc gõ tay bên dưới.';
   }
   return m || 'Không nhận diện được giọng nói, thử lại nhé.';
 }
