@@ -5,7 +5,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { historyTextMatches } = require('../public/js/ui-history.js');
+const { historyTextMatches, historyRowMatches } = require('../public/js/ui-history-filter.js');
 
 test('historyTextMatches — tìm không dấu vẫn khớp tiếng Việt', () => {
   assert.strictEqual(historyTextMatches('Cà phê sữa', 'ca phe'), true);
@@ -19,4 +19,14 @@ test('historyTextMatches — từ khoá rỗng thì khớp tất cả', () => {
   assert.strictEqual(historyTextMatches('bất kỳ', ''), true);
   assert.strictEqual(historyTextMatches('bất kỳ', '   '), true);
   assert.strictEqual(historyTextMatches('', 'abc'), false);
+});
+
+test('historyRowMatches — lọc theo người trả và ngày', () => {
+  const row = { text: 'Cà phê 25.000 đ', payer: 'em', date: '13/12/2026 13:03:00' };
+  assert.strictEqual(historyRowMatches(row, '', '', ''), true);
+  assert.strictEqual(historyRowMatches(row, 'ca phe', 'em', ''), true);
+  assert.strictEqual(historyRowMatches(row, '', 'anh', ''), false);
+  assert.strictEqual(historyRowMatches(row, '', '', '2026-12-13'), true);
+  assert.strictEqual(historyRowMatches(row, '', '', '2026-12-12'), false);
+  assert.strictEqual(historyRowMatches({ text: 'x', payer: 'em', date: '' }, '', '', '2026-12-13'), false);
 });

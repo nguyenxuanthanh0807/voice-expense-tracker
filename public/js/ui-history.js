@@ -105,33 +105,6 @@ function appendHistoryRow(result) {
   return true;
 }
 
-/** Bỏ dấu tiếng Việt + lower để tìm kiếm lịch sử dễ hơn */
-function historyFold(s) {
-  return String(s == null ? '' : s)
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
-    .toLowerCase();
-}
-
-/** Dòng lịch sử có khớp từ khoá tìm kiếm không */
-function historyTextMatches(text, query) {
-  const q = historyFold(query).trim();
-  if (!q) return true;
-  return historyFold(text).includes(q);
-}
-
-/** Lọc các dòng trong bảng lịch sử theo ô tìm kiếm */
-function filterHistory() {
-  if (typeof document === 'undefined') return;
-  const input = document.getElementById('historySearch');
-  const tbody = document.querySelector('.history-table tbody');
-  if (!tbody) return;
-  const q = input ? input.value : '';
-  Array.from(tbody.children || []).forEach(tr => {
-    tr.style.display = historyTextMatches(tr.textContent || '', q) ? '' : 'none';
-  });
-}
-
 /** "125000" / "125.000" → 125000 */
 function parseNumText(s) {
   return Number(String(s == null ? '' : s).replace(/[^\d-]/g, '')) || 0;
@@ -345,5 +318,5 @@ async function undoLast() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { historyInsertBefore, historyTextMatches };
+  module.exports = { historyInsertBefore };
 }

@@ -121,6 +121,7 @@ require('./src/routes/category')(app);
 require('./src/routes/sheets')(app);
 require('./src/routes/catalog')(app);
 require('./src/routes/submit')(app);
+require('./src/routes/edit')(app);
 require('./src/routes/api')(app);
 
 // ---------- Bắt lỗi cuối cùng ----------

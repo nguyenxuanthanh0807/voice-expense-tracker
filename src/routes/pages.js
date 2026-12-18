@@ -10,8 +10,9 @@ const {
 } = require('../tables');
 const { visibleSheets, findVisibleSheet } = require('../sheet-meta');
 const {
-  serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey
+  serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey, vnNowMs
 } = require('../time');
+const { editWindowMs, isWithinEditWindow } = require('../entry-edit');
 const { readLog } = require('../log');
 const { currentMonthVN } = require('../stats');
 const {
@@ -61,6 +62,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let currentTableLabel = '';
   let tablePicked = false;
   let sheetMonth = null;
+  let historyLimit = 0;
+  let historyMoreUrl = '';
 
   try {
     const requestedSheetId = Number(req.query.sheetId) > 0 ? Number(req.query.sheetId) : null;
@@ -170,23 +173,33 @@ app.get('/dashboard', requireLogin, async (req, res) => {
 
       const recentRowNos = [];
       // Bảng tuần: hiện đủ dòng để còn tích "Ai Chi"; bảng khác giới hạn cho nhẹ
-      const historyLimit = weekOf(table) > 0 ? 100 : 30;
+      const baseLimit = weekOf(table) > 0 ? 100 : 30;
+      const requestedLimit = Number(req.query.historyLimit) || 0;
+      historyLimit = Math.min(500, Math.max(10, requestedLimit || baseLimit));
       const rowDateCol = table.dateCol || 0;
       const rowNoteCol = table.noteCol >= 0 ? table.noteCol : -1;
-      for (let i = table.lastDataRow; i > table.headerRow && recent.length < historyLimit; i--) {
-        const row = (rows[i] || []).slice();
+      let rowIdx = table.lastDataRow;
+      for (; rowIdx > table.headerRow && recent.length < historyLimit; rowIdx--) {
+        const row = (rows[rowIdx] || []).slice();
         // Bỏ dòng chỉ có công thức/checkbox: chưa có ngày, nội dung và số tiền
         const hasDate = String(row[rowDateCol] == null ? '' : row[rowDateCol]).trim() !== '';
         const hasNote = rowNoteCol >= 0 &&
           String(row[rowNoteCol] == null ? '' : row[rowNoteCol]).trim() !== '';
         if (!hasDate && !hasNote && !(rowAmount(row, table) > 0)) continue;
-        if (dateTimes[i]) row[rowDateCol] = dateTimes[i];
+        if (dateTimes[rowIdx]) row[rowDateCol] = dateTimes[rowIdx];
         recent.push(row);
-        recentRowNos.push(i + 1);
+        recentRowNos.push(rowIdx + 1);
       }
       // Sheet xếp dòng cũ ở trên, dòng mới ở dưới → app hiển thị cùng thứ tự
       recent.reverse();
       recentRowNos.reverse();
+      const hasMore = recent.length >= historyLimit && rowIdx > table.headerRow;
+      if (hasMore && historyLimit < 500) {
+        const nextLimit = Math.min(500, historyLimit + baseLimit);
+        historyMoreUrl = `/dashboard?sheetId=${encodeURIComponent(currentSheetId)}` +
+          `&tableKey=${encodeURIComponent(table.key)}&historyLimit=${nextLimit}` +
+          (tablePicked ? '&picked=1' : '');
+      }
 
       // Ai đã nhập? Ghép với tab NHẬT KÝ theo (tab | bảng | ngày ghi)
       try {
@@ -234,11 +247,22 @@ app.get('/dashboard', requireLogin, async (req, res) => {
 
       totals = summarizeTable(rows, table);
       Object.keys(totals.sums).forEach(k => { totalText[k] = formatTotal(totals.sums[k]); });
-      recentMeta = recent.map((row, k) => ({
-        row: recentRowNos[k],
-        payer: payerValue(payerCol >= 0 ? row[payerCol] : null) === true,
-        amount: rowAmount(row, table)
-      }));
+      const editWin = editWindowMs();
+      recentMeta = recent.map((row, k) => {
+        const dateText = String(row[rowDateCol] == null ? '' : row[rowDateCol]).trim();
+        const noteCol = table.noteCol >= 0 ? table.noteCol : 5;
+        const noteText = String(row[noteCol] == null ? '' : row[noteCol]).trim();
+        return {
+          row: recentRowNos[k],
+          payer: payerValue(payerCol >= 0 ? row[payerCol] : null) === true,
+          amount: rowAmount(row, table),
+          date: dateText,
+          note: noteText,
+          category: categoryCol >= 0
+            ? String(row[categoryCol] == null ? '' : row[categoryCol]).trim() : '',
+          editable: isWithinEditWindow(dateText, vnNowMs(), editWin)
+        };
+      });
     }
   } catch (err) {
     console.error('[dashboard]', req.id || '-', err && err.message);
@@ -265,6 +289,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     categoryOptions,
     totals,
     totalText,
+    historyLimit,
+    historyMoreUrl,
     user: req.user || null,
     authRequired: authRequired(),
     canManageSheets: canManageSheets(req.user),

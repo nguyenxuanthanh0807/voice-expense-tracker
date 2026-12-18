@@ -60,6 +60,7 @@ npm run e2e:write -- --yes                 # E2E ghi/hoàn tác trên tab test
 npm run e2e:formulas -- --yes              # E2E công thức trên tab test
 npm run check:assets                       # đối chiếu ?v= views với PRECACHE sw.js
 npm run audit:data                         # dò dòng "Tiền ứng" > 0 nhưng "Tiền chi" = 0 (chỉ đọc)
+npm run check:all                          # chạy tất cả kiểm tra chỉ đọc (assets, size, health, formulas, data)
 npm run protect:ranges -- --sheet "THÁNG 1-2027"          # xem trước vùng bảo vệ
 npm run protect:ranges -- --sheet "THÁNG 1-2027" --yes    # đặt vùng bảo vệ (cột công thức/tiêu đề/tổng)
 npm run archive:log -- --keep 1000         # xem trước archive NHẬT KÝ cũ
