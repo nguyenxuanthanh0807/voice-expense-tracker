@@ -5,6 +5,9 @@ on:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
+permissions:
+  issues: write
+
 jobs:
   health:
     runs-on: ubuntu-latest
@@ -37,3 +40,29 @@ jobs:
               sys.exit(1)
           print('OK:', data.get('version'), '· tháng', mt.get('expected'))
           PY
+
+      - name: Báo lỗi bằng GitHub Issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create health-alert --color d73a4a --description "Health check production lỗi" 2>/dev/null || true
+          body="Health check production lỗi lúc $(date -u +'%Y-%m-%d %H:%M UTC').
+          Chi tiết: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          num=$(gh issue list --state open --label health-alert --json number --jq '.[0].number // empty' || true)
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body "$body"
+          else
+            gh issue create --title "Health check production lỗi" --label health-alert --body "$body"
+          fi
+
+      - name: Đóng cảnh báo khi đã ổn
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for num in $(gh issue list --state open --label health-alert --json number --jq '.[].number' 2>/dev/null || true); do
+            gh issue close "$num" --comment "Health check đã ổn lại lúc $(date -u +'%Y-%m-%d %H:%M UTC')."
+          done
