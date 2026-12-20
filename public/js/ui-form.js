@@ -130,8 +130,8 @@ function bindDatePreview() {
   const input = document.getElementById('pDate');
   if (!input || input.dataset.weekBound) return;
   input.addEventListener('change', () => {
-    // Đổi ngày → bỏ lựa chọn bảng thủ công để quay lại tự chọn tuần theo ngày.
-    clearTablePicked();
+    // Khách đã chọn tay tuần thì giữ nguyên tuần đó; autoSelectTable chỉ tự
+    // chọn tuần theo ngày khi chưa chọn tay (TABLE_PICKED = false).
     if (parsedData) autoSelectTable(parsedData.type, true, input.value);
     updateTargetPreview();
   });

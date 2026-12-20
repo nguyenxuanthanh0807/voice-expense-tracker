@@ -200,9 +200,9 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   01–04/04 vào Tuần 01 tháng 4) — không ghi trùng.
   App **tự chọn bảng tuần theo ngày ghi** (cả client và server), **trừ khi** khách tự
   chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" của form ghi (`?picked=1` → client gửi
-  `tableManual: true`) — khi đó ghi đúng bảng đã chọn, hiện nhắc "⚠️ ngày … thuộc Tuần …"
-  và **hỏi xác nhận** trước khi ghi nếu ngày lệch tuần; đổi ngày hoặc ghi xong thì bỏ
-  `picked` (quay lại tự chọn tuần theo ngày).
+  `tableManual: true`) — khi đó ghi đúng bảng đã chọn, chỉ **nhắc nhở** "⚠️ ngày … thuộc
+  Tuần … (vẫn ghi vào bảng đang chọn)" nếu ngày lệch tuần, **không chặn/confirm**; đổi
+  ngày vẫn giữ bảng đã chọn, ghi xong mới bỏ `picked` (quay lại tự chọn tuần theo ngày).
   Ô chọn ở phần lịch sử chỉ để xem, không ép bảng ghi. Nhãn tuần trên app luôn kèm
   khoảng ngày (`Tuần 03 · 14/12-20/12`) tính theo tháng của tab.
 - Ghi cho **tháng khác** (tab tương lai/tháng cũ): ngày mặc định **theo tháng của tab**

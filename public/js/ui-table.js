@@ -158,11 +158,11 @@ function updateTargetPreview() {
 
   let text = `📋 Sẽ ghi vào: ${label}`;
 
-  // Khách tự chọn tuần nhưng ngày lại thuộc tuần khác → nhắc rõ, và hỏi lại
-  // trước khi ghi (xem submitToSheet).
+  // Khách tự chọn tuần nhưng ngày lại thuộc tuần khác → chỉ nhắc, vẫn ghi
+  // vào bảng khách đang chọn (xem submitToSheet).
   const mm = pickedWeekMismatch();
   if (mm) {
-    text += ` · ⚠️ ngày ${mm.day} thuộc Tuần ${String(mm.dateWeek).padStart(2, '0')}`;
+    text += ` · ⚠️ ngày ${mm.day} thuộc Tuần ${String(mm.dateWeek).padStart(2, '0')} (vẫn ghi vào bảng đang chọn)`;
   }
 
   box.textContent = text;

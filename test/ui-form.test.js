@@ -116,3 +116,51 @@ test('renderParsed — tab du lịch: ô người dùng đã sửa tay không b�
 
   assert.strictEqual(els.pCategory.value, 'Tự nhập');
 });
+
+test('bindDatePreview — đã chọn Tuần 04 tay thì đổi ngày vẫn giữ Tuần 04, chỉ nhắc lệch tuần', () => {
+  const uiTableCode = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'js', 'ui-table.js'), 'utf8'
+  );
+  const listeners = {};
+  const pDate = {
+    value: '16/12/2026 09:00',
+    dataset: {},
+    addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
+    dispatch(type) { (listeners[type] || []).forEach(fn => fn()); }
+  };
+  const options = [
+    { value: 'w3', textContent: 'Tuần 03 · 14/12-20/12', dataset: { kind: 'expense', week: '3' } },
+    { value: 'w4', textContent: 'Tuần 04 · 21/12-27/12', dataset: { kind: 'expense', week: '4' } }
+  ];
+  let tableValue = 'w4';
+  const tableSelect = {
+    disabled: false,
+    options,
+    get value() { return tableValue; },
+    set value(v) { tableValue = v; },
+    get selectedIndex() { return options.findIndex(o => o.value === tableValue); }
+  };
+  const writeTarget = { textContent: '' };
+  const els = { pDate, tableSelect, writeTarget };
+  const win = { TABLE_PICKED: true, PAGE_TABLE_KEY: 'w4', CURRENT_TABLE_KEY: 'w4' };
+  const sandbox = {
+    console,
+    Intl,
+    Date,
+    document: { getElementById: id => els[id] || null, addEventListener() {} },
+    window: win,
+    saveCurrentDraft() {}
+  };
+  win.WeekLabels = require('../shared/week.js');
+  vm.createContext(sandbox);
+  vm.runInContext(uiTableCode, sandbox);
+  vm.runInContext(uiFormCode, sandbox);
+  sandbox.parsedData = { type: 'expense' };
+  sandbox.bindDatePreview();
+  pDate.dispatch('change');
+
+  assert.strictEqual(tableSelect.value, 'w4');
+  assert.strictEqual(win.TABLE_PICKED, true);
+  assert.match(writeTarget.textContent, /Tuần 04/);
+  assert.match(writeTarget.textContent, /thuộc Tuần 03/);
+});

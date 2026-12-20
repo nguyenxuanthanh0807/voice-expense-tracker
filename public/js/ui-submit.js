@@ -88,17 +88,9 @@ async function submitToSheet() {
       throw new Error('Số tiền không được âm.');
     }
 
-    // Khách tự chọn bảng tuần nhưng ngày lệch tuần → hỏi lại trước khi ghi
-    // (server ghi đúng bảng khách chọn khi tableManual=true).
+    // Khách tự chọn bảng tuần nhưng ngày lệch tuần → KHÔNG chặn, chỉ nhắc sau
+    // khi ghi (server ghi đúng bảng khách chọn khi tableManual=true).
     const mm = pickedWeekMismatch();
-    if (mm) {
-      const ok = window.confirm(
-        `Ngày ${mm.day} thuộc Tuần ${String(mm.dateWeek).padStart(2, '0')}, ` +
-        `nhưng đang chọn "${mm.label}".\n\n` +
-        'Bấm OK để vẫn ghi vào bảng đang chọn, Cancel để chọn lại bảng.'
-      );
-      if (!ok) throw new Error('Đã huỷ ghi vì bảng chọn khác tuần của ngày.');
-    }
 
     const typeVal = pickTypeForSubmit(parsedData, tableSelect);
     const tableVal = tableSelect ? tableSelect.value : '';
@@ -192,6 +184,11 @@ async function submitToSheet() {
     // Ghi xong → khoản kế tiếp quay lại tự chọn tuần theo ngày (không dính
     // lựa chọn cũ). Bảng vừa ghi vẫn đang hiện trên màn hình.
     clearTablePicked();
+    if (mm) {
+      setTimeout(() => showToast(
+        `ℹ️ Đã ghi vào "${result.label || mm.label}" — lưu ý ngày ${mm.day} thuộc Tuần ` +
+        `${String(mm.dateWeek).padStart(2, '0')} (vẫn ghi theo tuần đã chọn).`, 'ok'), 700);
+    }
     if (result.weekAdjusted) {
       setTimeout(() => showToast(
         `📅 Ngày ${String(dateVal).split(' ')[0]} thuộc Tuần ` +
