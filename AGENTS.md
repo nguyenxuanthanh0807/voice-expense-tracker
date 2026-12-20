@@ -164,6 +164,11 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Gửi `backgroundColor: {}` để xoá màu — Sheets hiểu là **đen**; dùng `NO_FILL_COLOR`.
 - Thêm/chèn dòng vào Sheet mà làm mất định dạng (màu nền, font, cỡ chữ, căn lề, border,
   number format, checkbox/dropdown, công thức).
+- **Chặn / bắt confirm / tự đổi tuần khách đã chọn tay** (khách đã phàn nàn): khách chọn
+  bảng/tuần nào ở ô "Bảng dữ liệu trong sheet" thì ghi đúng bảng đó; nếu ngày lệch tuần
+  chỉ **nhắc nhở** (dòng preview + toast sau khi ghi), không popup chặn, không tự nhảy tuần
+  khi đổi ngày. Giữ 2 test xanh: `test/ui-form.test.js` (bindDatePreview) và
+  `test/ui-submit-week.test.js`.
 
 ### Nên
 - **Thêm/chèn dòng phải giữ nguyên định dạng** (áp dụng cho code, script và mọi AI sửa Sheet):
