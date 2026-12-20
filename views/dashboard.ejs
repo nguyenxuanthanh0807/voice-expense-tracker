@@ -14,13 +14,13 @@
 </head>
 <body>
   <div class="header">
-    <h1>🎤 Voice Expense Tracker</h1>
+    <h1><%- include('partials/icon', { name: 'mic' }) %> Voice Expense Tracker</h1>
     <div class="header-actions">
       <button class="menu-btn" id="menuBtn" type="button" aria-label="Mở menu"
-              aria-expanded="false" aria-controls="navMenu" onclick="toggleNavMenu(event)">☰</button>
+              aria-expanded="false" aria-controls="navMenu" onclick="toggleNavMenu(event)"><%- include('partials/icon', { name: 'menu' }) %></button>
       <div class="nav-menu" id="navMenu">
-        <a class="nav-btn" href="/stats">📊 Thống kê</a>
-        <button class="nav-btn" type="button" onclick="openHelp()">❓ Hướng dẫn</button>
+        <a class="nav-btn" href="/stats"><%- include('partials/icon', { name: 'chart' }) %> Thống kê</a>
+        <button class="nav-btn" type="button" onclick="openHelp()"><%- include('partials/icon', { name: 'help' }) %> Hướng dẫn</button>
         <% if (user) { %>
           <div class="user-chip">
             <% if (user.picture) { %>
@@ -39,25 +39,25 @@
   <div class="main">
     <% if (typeof loadError !== 'undefined' && loadError) { %>
       <div class="notice load-error" role="alert">
-        <span>⚠️ <%= loadError %></span>
-        <button class="retry-load-btn" type="button" onclick="location.reload()">🔄 Thử lại</button>
+        <span><%= loadError %></span>
+        <button class="retry-load-btn" type="button" onclick="location.reload()"><%- include('partials/icon', { name: 'refresh' }) %> Thử lại</button>
       </div>
     <% } %>
     <% if (warning) { %>
-      <div class="notice">⚠️ <%= warning %></div>
+      <div class="notice" role="status"><%= warning %></div>
     <% } %>
     <% if (typeof monthWarning !== 'undefined' && monthWarning) { %>
-      <div class="notice">🗓️ <%= monthWarning %></div>
+      <div class="notice" role="status"><%= monthWarning %></div>
     <% } %>
     <% if (typeof authRequired !== 'undefined' && !authRequired) { %>
-      <div class="notice">⚠️ Chưa cấu hình đăng nhập Google (<code>GOOGLE_CLIENT_ID</code>) — app đang mở công khai.</div>
+      <div class="notice" role="status">Chưa cấu hình đăng nhập Google (<code>GOOGLE_CLIENT_ID</code>) — app đang mở công khai.</div>
     <% } %>
 
     <div class="card">
       <h2>Nói để ghi nhận thu chi</h2>
 
       <% if (sheetList && sheetList.length > 0) { %>
-        <label class="field-label" for="sheetSelect">📄 Sheet (tab trong Google Docs)</label>
+        <label class="field-label" for="sheetSelect">Sheet (tab trong Google Docs)</label>
         <div class="sheet-row">
           <select class="tab-select" id="sheetSelect" onchange="switchSheet(this.value)">
             <% sheetList.forEach(s => { %>
@@ -69,13 +69,13 @@
           <% } %>
         </div>
       <% } else { %>
-        <div class="sheet-badge">📄 Sheet: <%= sheetTitle %></div>
+        <div class="sheet-badge">Sheet: <%= sheetTitle %></div>
         <% if (canManageSheets) { %>
           <button class="new-sheet-btn" id="newSheetBtn" type="button" onclick="openNewSheet()">+ Tạo sổ</button>
         <% } %>
       <% } %>
 
-      <label class="field-label" for="tableSelect">📋 Bảng dữ liệu trong sheet</label>
+      <label class="field-label" for="tableSelect">Bảng dữ liệu trong sheet</label>
       <% if (tableOptions && tableOptions.length > 0) { %>
         <select class="tab-select" id="tableSelect" onchange="switchTable(this.value, true)">
           <% tableOptions.forEach(o => { %>
@@ -89,11 +89,11 @@
       <% } %>
 
       <div class="mic-wrap">
-        <button class="mic-btn" id="micBtn" type="button" aria-label="Bắt đầu ghi âm" onclick="toggleRecording()">🎙️</button>
+        <button class="mic-btn" id="micBtn" type="button" aria-label="Bắt đầu ghi âm" onclick="toggleRecording()"><span class="mic-ico"><%- include('partials/icon', { name: 'mic' }) %></span><span class="stop-ico"><%- include('partials/icon', { name: 'stop' }) %></span></button>
         <p class="status" id="statusText" role="status" aria-live="polite">Nhấn nút để bắt đầu nói</p>
       </div>
 
-      <label class="field-label" for="manualInput">⌨️ Hoặc gõ câu nói (dùng khi không có micro / HTTP)</label>
+      <label class="field-label" for="manualInput">Hoặc gõ câu nói (dùng khi không có micro / HTTP)</label>
       <div class="manual">
         <input id="manualInput" type="text" placeholder='vd: "mì cay 50k anh trả"'
                onkeydown="if(event.key==='Enter'){parseManual();}">
@@ -104,7 +104,7 @@
       <div class="confidence-warn" id="confidenceWarn" role="status" aria-live="polite"></div>
 
       <div class="parsed" id="parsedResult" aria-live="polite">
-        <h3>✅ Đã phân tích</h3>
+        <h3>Đã phân tích</h3>
         <div class="hint">Sửa lại nếu cần rồi bấm "Ghi vào Google Sheet"</div>
         <div class="prow"><label class="k" for="pDate">Ngày</label>
           <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026" aria-label="Ngày"></div>
@@ -138,20 +138,20 @@
         <p class="hint" id="writeTarget"></p>
       </div>
 
-      <button class="submit-btn" id="submitBtn" type="button" onclick="submitToSheet()">📤 Ghi vào Google Sheet</button>
-      <button class="retry-btn" id="retryBtn" type="button" onclick="restartRecording()">🎙️ Nói lại</button>
-      <button class="retry-btn cancel-btn" id="cancelBtn" type="button" onclick="resetParsedPanel()">✕ Huỷ</button>
+      <button class="submit-btn" id="submitBtn" type="button" onclick="submitToSheet()">Ghi vào Google Sheet</button>
+      <button class="retry-btn" id="retryBtn" type="button" onclick="restartRecording()"><%- include('partials/icon', { name: 'mic' }) %> Nói lại</button>
+      <button class="retry-btn cancel-btn" id="cancelBtn" type="button" onclick="resetParsedPanel()"><%- include('partials/icon', { name: 'x' }) %> Huỷ</button>
 
       <div class="quick">
-        <button onclick="quickMode('expense')">💸 Chi phí</button>
-        <button onclick="quickMode('income')">💰 Thu nhập</button>
+        <button onclick="quickMode('expense')">Chi phí</button>
+        <button onclick="quickMode('income')">Thu nhập</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>📜 Lịch sử — <%= currentTableLabel || sheetTitle %></h2>
+      <h2><%- include('partials/icon', { name: 'history' }) %> Lịch sử — <%= currentTableLabel || sheetTitle %></h2>
       <% if (tableOptions && tableOptions.length > 0) { %>
-        <label class="field-label" for="historyTableSelect">📋 Chọn bảng / tuần để xem và tích "Ai Chi"</label>
+        <label class="field-label" for="historyTableSelect">Chọn bảng / tuần để xem và tích "Ai Chi"</label>
         <select class="tab-select" id="historyTableSelect" onchange="switchTable(this.value)">
           <% const weekOpts = tableOptions.filter(o => o.week > 0); %>
           <% const otherOpts = tableOptions.filter(o => o.week === 0); %>
@@ -172,14 +172,14 @@
         </select>
       <% } %>
       <% if (payerCol >= 0) { %>
-        <p class="payer-hint">✅ Tích = Anh trả · ☐ Bỏ tích = Em trả — ghi thẳng vào Sheet, không cần mở Google Docs.</p>
+        <p class="payer-hint">Tích = Anh trả · Bỏ tích = Em trả — ghi thẳng vào Sheet, không cần mở Google Docs.</p>
       <% } %>
       <% if (categoryCol >= 0) { %>
-        <p class="category-hint">🟠 Dòng tô cam là chưa chọn Nhóm — chọn Nhóm để tổng kết tính đúng.</p>
+        <p class="category-hint">Dòng tô cam là chưa chọn Nhóm — chọn Nhóm để tổng kết tính đúng.</p>
       <% } %>
       <% if (recent && recent.length > 0 && historyCols && historyCols.length > 0) { %>
         <div class="history-filters">
-          <input class="tab-select" id="historySearch" type="search" placeholder="🔍 Tìm trong lịch sử…" oninput="filterHistory()" aria-label="Tìm trong lịch sử">
+          <input class="tab-select" id="historySearch" type="search" placeholder="Tìm trong lịch sử…" oninput="filterHistory()" aria-label="Tìm trong lịch sử">
           <select class="tab-select" id="historyFilterPayer" onchange="filterHistory()" aria-label="Lọc theo người trả"><option value="">Tất cả người trả</option><option value="anh">Anh trả</option><option value="em">Em trả</option></select>
           <input class="tab-select" id="historyFilterDate" type="date" onchange="filterHistory()" aria-label="Lọc theo ngày">
         </div>
@@ -221,7 +221,7 @@
                     <td><%= (row[c.i] || '-') %></td>
                   <% } %>
                 <% }) %>
-                <td class="by-cell"><%= (recentBy[ri] || '—') %><% if (meta.editable) { %> <button class="edit-entry-btn" type="button" onclick="openEditEntry(this)" title="Sửa khoản này" aria-label="Sửa khoản này">✏️</button><% } %></td>
+                <td class="by-cell"><%= (recentBy[ri] || '—') %><% if (meta.editable) { %> <button class="edit-entry-btn" type="button" onclick="openEditEntry(this)" title="Sửa khoản này" aria-label="Sửa khoản này"><%- include('partials/icon', { name: 'pencil' }) %></button><% } %></td>
               </tr>
             <% }) %>
           </tbody>
@@ -245,7 +245,7 @@
         </div>
         <% if (typeof historyMoreUrl !== 'undefined' && historyMoreUrl) { %><a class="history-more" href="<%= historyMoreUrl %>">Tải thêm</a><% } %>
       <% } else { %>
-        <div class="empty">Chưa có dữ liệu. Hãy bấm mic (hoặc gõ tay) và nói! 🎙️</div>
+        <div class="empty">Chưa có dữ liệu. Hãy bấm mic (hoặc gõ tay) và nói!</div>
       <% } %>
     </div>
 
@@ -261,8 +261,8 @@
 
   <div class="undo-bar" id="undoBar">
     <span id="undoText"></span>
-    <button id="undoBtn" onclick="undoLast()">↩ Hoàn tác</button>
-    <button class="undo-close" type="button" onclick="dismissUndo()" aria-label="Đóng" title="Đóng">✕</button>
+    <button id="undoBtn" onclick="undoLast()"><%- include('partials/icon', { name: 'undo' }) %> <span id="undoBtnLabel">Hoàn tác</span></button>
+    <button class="undo-close" type="button" onclick="dismissUndo()" aria-label="Đóng" title="Đóng"><%- include('partials/icon', { name: 'x' }) %></button>
   </div>
 
   <% if (canManageSheets) { %>
@@ -329,18 +329,18 @@
   </script>
   <script src="/js/nav.js?v=1"></script>
   <script src="/js/parser.js?v=30"></script>
-  <script src="/js/recognition.js?v=29"></script>
-  <script src="/js/recognition-server.js?v=2"></script>
+  <script src="/js/recognition.js?v=30"></script>
+  <script src="/js/recognition-server.js?v=3"></script>
   <script src="/shared/week.js?v=1"></script>
   <script src="/shared/format.js?v=1"></script>
   <script src="/shared/net.js?v=1"></script>
   <script src="/js/ui-draft.js?v=1"></script>
   <script src="/js/ui-table.js?v=3"></script>
-  <script src="/js/ui-form.js?v=7"></script>
+  <script src="/js/ui-form.js?v=8"></script>
   <script src="/js/ui-history-filter.js?v=1"></script>
-  <script src="/js/ui-history.js?v=5"></script>
-  <script src="/js/ui-edit.js?v=2"></script><script src="/js/ui-help.js?v=2"></script>
-  <script src="/js/ui-submit.js?v=4"></script>
+  <script src="/js/ui-history.js?v=6"></script>
+  <script src="/js/ui-edit.js?v=3"></script><script src="/js/ui-help.js?v=2"></script>
+  <script src="/js/ui-submit.js?v=5"></script>
   <script src="/js/ui.js?v=42"></script>
   <script src="/js/sheets.js?v=4"></script>
   <script src="/js/sw-register.js?v=1"></script>

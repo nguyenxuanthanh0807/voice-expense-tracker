@@ -14,12 +14,12 @@
 </head>
 <body>
   <div class="header">
-    <h1>📊 Thống kê chi tiêu</h1>
+    <h1><%- include('partials/icon', { name: 'chart' }) %> Thống kê chi tiêu</h1>
     <div class="header-actions">
       <button class="menu-btn" id="menuBtn" type="button" aria-label="Mở menu"
-              aria-expanded="false" aria-controls="navMenu" onclick="toggleNavMenu(event)">☰</button>
+              aria-expanded="false" aria-controls="navMenu" onclick="toggleNavMenu(event)"><%- include('partials/icon', { name: 'menu' }) %></button>
       <div class="nav-menu" id="navMenu">
-        <a class="nav-btn" href="/dashboard">🎤 Ghi chi tiêu</a>
+        <a class="nav-btn" href="/dashboard"><%- include('partials/icon', { name: 'mic' }) %> Ghi chi tiêu</a>
         <% if (user) { %>
           <div class="user-chip">
             <% if (user.picture) { %>
@@ -39,17 +39,17 @@
     <div class="card">
       <h2>Chọn tháng &amp; bảng</h2>
 
-      <label class="field-label" for="sheetSelect">📄 Sheet</label>
+      <label class="field-label" for="sheetSelect">Sheet</label>
       <select class="tab-select" id="sheetSelect"></select>
 
-      <label class="field-label" for="tableSelect">📋 Bảng dữ liệu</label>
+      <label class="field-label" for="tableSelect">Bảng dữ liệu</label>
       <select class="tab-select" id="tableSelect"></select>
 
-      <label class="field-label" for="monthInput">🗓 Tháng</label>
+      <label class="field-label" for="monthInput">Tháng</label>
       <div class="month-row">
-        <button class="month-nav" type="button" onclick="shiftMonth(-1)" aria-label="Tháng trước">‹</button>
+        <button class="month-nav" type="button" onclick="shiftMonth(-1)" aria-label="Tháng trước"><%- include('partials/icon', { name: 'chevron-left' }) %></button>
         <input class="month-input" id="monthInput" type="month" value="<%= defaultMonth %>">
-        <button class="month-nav" type="button" onclick="shiftMonth(1)" aria-label="Tháng sau">›</button>
+        <button class="month-nav" type="button" onclick="shiftMonth(1)" aria-label="Tháng sau"><%- include('partials/icon', { name: 'chevron-right' }) %></button>
       </div>
 
       <p class="hint" id="statusText">Đang tải…</p>
@@ -63,7 +63,7 @@
     </div>
 
     <div class="card" id="profitCard">
-      <h2 id="profitTitle">💰 Thu – Chi – Lời/Lỗ</h2>
+      <h2 id="profitTitle">Thu – Chi – Lời/Lỗ</h2>
       <div class="profit-grid">
         <div class="stat"><span>Tổng thu</span><strong id="profitIncome">—</strong></div>
         <div class="stat"><span>Tổng chi</span><strong id="profitExpense">—</strong></div>
@@ -73,8 +73,8 @@
 
     <div class="card" id="goalsCard">
       <div class="goals-head">
-        <h2>🎯 Mục tiêu của bạn</h2>
-        <button class="goal-add" id="goalAddBtn" type="button" onclick="openGoalForm()">+ Thêm</button>
+        <h2><%- include('partials/icon', { name: 'target' }) %> Mục tiêu của bạn</h2>
+        <button class="goal-add" id="goalAddBtn" type="button" onclick="openGoalForm()"><%- include('partials/icon', { name: 'plus' }) %> Thêm</button>
       </div>
       <div id="goalList"></div>
       <p class="empty" id="goalEmpty">Chưa có mục tiêu cho tháng này.</p>
@@ -87,7 +87,7 @@
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
           <div class="modal-head">
             <h3 class="modal-title" id="goalModalTitle">Thêm mục tiêu</h3>
-            <button class="modal-close" type="button" onclick="closeGoalForm()" aria-label="Đóng">✕</button>
+            <button class="modal-close" type="button" onclick="closeGoalForm()" aria-label="Đóng"><%- include('partials/icon', { name: 'x' }) %></button>
           </div>
 
       <form class="goal-form" id="goalForm" onsubmit="saveGoal(event)">
@@ -157,7 +157,7 @@
         <div class="modal confirm-box" role="dialog" aria-modal="true" aria-labelledby="goalConfirmTitle">
           <div class="modal-head">
             <h3 class="modal-title" id="goalConfirmTitle">Xác nhận</h3>
-            <button class="modal-close" type="button" onclick="closeGoalConfirm()" aria-label="Đóng">✕</button>
+            <button class="modal-close" type="button" onclick="closeGoalConfirm()" aria-label="Đóng"><%- include('partials/icon', { name: 'x' }) %></button>
           </div>
           <p class="confirm-text" id="goalConfirmText"></p>
           <div class="goal-actions-row">
@@ -171,7 +171,7 @@
         <div class="modal confirm-box" role="dialog" aria-modal="true" aria-labelledby="goalCelebrateTitle">
           <div class="modal-head">
             <h3 class="modal-title" id="goalCelebrateTitle">Mục tiêu</h3>
-            <button class="modal-close" type="button" onclick="closeGoalCelebrate()" aria-label="Đóng">✕</button>
+            <button class="modal-close" type="button" onclick="closeGoalCelebrate()" aria-label="Đóng"><%- include('partials/icon', { name: 'x' }) %></button>
           </div>
           <p class="confirm-text" id="goalCelebrateText"></p>
           <div class="goal-actions-row">
@@ -184,11 +184,11 @@
     </div>
 
     <div class="card">
-      <h2>💡 Gợi ý cho bạn</h2>
+      <h2><%- include('partials/icon', { name: 'bulb' }) %> Gợi ý cho bạn</h2>
       <ul class="insights" id="insightList"></ul>
       <p class="empty" id="insightEmpty">Chưa có gợi ý.</p>
       <div class="ai-box" id="aiBox" hidden>
-        <div class="ai-title">🤖 Nhận xét AI</div>
+        <div class="ai-title">Nhận xét AI</div>
         <p id="aiText"></p>
       </div>
     </div>
@@ -217,7 +217,7 @@
       <div class="payer-row"><span>Em</span><strong id="payerEm">—</strong></div>
     </div>
 
-    <p class="readonly">🔒 Trang này chỉ đọc dữ liệu — không ghi/xoá gì trong Google Sheet.</p>
+    <p class="readonly"><%- include('partials/icon', { name: 'lock' }) %> Trang này chỉ đọc dữ liệu — không ghi/xoá gì trong Google Sheet.</p>
     <% if (typeof appVersion !== 'undefined' && appVersion) { %>
       <footer class="app-footer">Phiên bản <%= appVersion %></footer>
     <% } %>
@@ -235,7 +235,7 @@
   <script src="/shared/format.js?v=1"></script>
   <script src="/shared/net.js?v=1"></script>
   <script src="/js/stats-core.js?v=3"></script>
-  <script src="/js/stats-render.js?v=2"></script>
+  <script src="/js/stats-render.js?v=3"></script>
   <script src="/js/stats-goals.js?v=1"></script>
   <script src="/js/stats-goal-form.js?v=1"></script>
   <script src="/js/stats-goal-popups.js?v=1"></script>

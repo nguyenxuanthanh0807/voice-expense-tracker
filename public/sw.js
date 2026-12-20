@@ -8,7 +8,7 @@
 
 // Khi sửa JS/CSS: tăng số này VÀ `?v=` trong views/*.ejs để tránh cache cũ.
 // Kiểm tra tự động: npm run check:assets
-const CACHE = 'vet-v67';
+const CACHE = 'vet-v68';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',
@@ -16,19 +16,19 @@ const PRECACHE = [
   '/shared/format.js?v=1',
   '/shared/net.js?v=1',
   '/js/parser.js?v=30',
-  '/js/recognition.js?v=29',
-  '/js/recognition-server.js?v=2',
+  '/js/recognition.js?v=30',
+  '/js/recognition-server.js?v=3',
   '/js/ui-draft.js?v=1',
   '/js/ui-table.js?v=3',
-  '/js/ui-form.js?v=7',
+  '/js/ui-form.js?v=8',
   '/js/ui-history-filter.js?v=1',
-  '/js/ui-history.js?v=5',
-  '/js/ui-edit.js?v=2',
+  '/js/ui-history.js?v=6',
+  '/js/ui-edit.js?v=3',
   '/js/ui-help.js?v=2',
-  '/js/ui-submit.js?v=4',
+  '/js/ui-submit.js?v=5',
   '/js/ui.js?v=42',
   '/js/stats-core.js?v=3',
-  '/js/stats-render.js?v=2',
+  '/js/stats-render.js?v=3',
   '/js/stats-goals.js?v=1',
   '/js/stats-goal-form.js?v=1',
   '/js/stats-goal-popups.js?v=1',

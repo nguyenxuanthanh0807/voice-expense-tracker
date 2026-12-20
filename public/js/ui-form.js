@@ -200,7 +200,7 @@ function resetParsedPanel() {
   const submit = document.getElementById('submitBtn');
   submit.style.display = 'none';
   submit.disabled = false;
-  submit.textContent = '📤 Ghi vào Google Sheet';
+  submit.textContent = 'Ghi vào Google Sheet';
   document.getElementById('parsedResult').style.display = 'none';
   const retryBtn = document.getElementById('retryBtn');
   if (retryBtn) retryBtn.style.display = 'none';

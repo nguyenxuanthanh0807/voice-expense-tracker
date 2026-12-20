@@ -1,5 +1,6 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     :focus-visible { outline: 3px solid #4c5bd4; outline-offset: 2px; }
+    .icon { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.18em; flex: none; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: #eef1f6; min-height: 100vh; color: #1f2430;
@@ -10,14 +11,14 @@
       display: flex; justify-content: space-between; align-items: center;
       flex-wrap: wrap; gap: 10px;
     }
-    .header h1 { font-size: 18px; font-weight: 600; }
+    .header h1 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
     .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
     .nav-btn {
       color: #fff; text-decoration: none; font-size: 12px;
       background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.45);
       padding: 8px 12px; min-height: 36px; border-radius: 8px;
-      display: inline-flex; align-items: center; justify-content: center;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .nav-btn:hover { background: rgba(255,255,255,.3); }
 
@@ -99,6 +100,7 @@
       flex: none; width: 44px; height: 44px; border-radius: 10px;
       border: 2px solid #e2e6ef; background: #fafbff; color: #4c5bd4;
       font-size: 20px; line-height: 1; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .month-nav:hover { background: #eef1ff; }
     /* iOS/Safari vẽ chữ trong shadow DOM của input ngày/tháng →
@@ -140,12 +142,12 @@
       background: white; border-radius: 14px; padding: 16px;
       box-shadow: 0 4px 18px rgba(20,30,60,.07); min-width: 0;
     }
-    .stat span { display: block; font-size: 12px; color: #5b6478; margin-bottom: 6px; }
+    .stat span { display: block; font-size: 13px; color: #5b6478; margin-bottom: 6px; }
     .stat strong {
       font-size: 20px; color: #2a2f3c;
       white-space: nowrap; font-variant-numeric: tabular-nums;
     }
-    .stat .delta { display: block; font-size: 12px; margin-top: 6px; color: #5b6478; }
+    .stat .delta { display: block; font-size: 13px; margin-top: 6px; color: #5b6478; }
     .stat .delta.up { color: #c0392b; }
     .stat .delta.down { color: #157347; }
 
@@ -169,7 +171,7 @@
     .goal-add {
       flex: none; border: 1px solid #dfe3ff; background: #f5f6ff; color: #4c5bd4;
       border-radius: 999px; padding: 8px 14px; min-height: 36px; font-size: 12px; font-weight: 600;
-      cursor: pointer;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
     }
     .goal-add:hover { background: #eceeff; }
     .goal-copy {
@@ -184,11 +186,11 @@
     .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .goal-title { font-weight: 600; color: #2a2f3c; font-size: 14px; }
     .goal-item.over .goal-title { color: #c0392b; }
-    .goal-sub { font-size: 12px; color: #5b6478; margin-top: 2px; }
+    .goal-sub { font-size: 13px; color: #5b6478; margin-top: 2px; }
     .goal-actions { display: flex; gap: 6px; flex: none; }
     .goal-actions button {
       background: none; border: 1px solid #e2e6ef; border-radius: 8px;
-      padding: 8px 12px; font-size: 12px; color: #4c5bd4; cursor: pointer;
+      padding: 8px 12px; font-size: 13px; color: #4c5bd4; cursor: pointer;
       min-height: 36px;
     }
     .goal-actions button:hover { background: #f3f5ff; }
@@ -212,7 +214,7 @@
       border-radius: 999px; padding: 8px 12px; min-height: 36px; font-size: 12px; cursor: pointer;
     }
     .goal-presets button:hover { background: #eceeff; }
-    .goal-hint { font-size: 12px; color: #5b6478; margin-top: 4px; }
+    .goal-hint { font-size: 13px; color: #5b6478; margin-top: 4px; }
 .goal-error { color: #c0392b; font-weight: 500; }
 .goal-warn { color: #8a5a00; }
     .goal-actions-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -248,6 +250,7 @@
       border: none; background: none; color: #5b6478; font-size: 18px;
       line-height: 1; padding: 6px 8px; min-width: 44px; min-height: 44px;
       cursor: pointer; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .modal-close:hover { background: #f3f5ff; }
     .modal .goal-form { margin-top: 0; padding-top: 0; border-top: none; }
@@ -290,7 +293,7 @@
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .notes .note-count {
-      flex: none; color: #5b6478; font-size: 12px;
+      flex: none; color: #5b6478; font-size: 13px;
       background: #f3f5fa; border-radius: 999px; padding: 2px 8px;
     }
     .notes .note-money { flex: none; color: #4c5bd4; font-weight: 600; text-align: right; }
@@ -301,7 +304,7 @@
     }
     .payer-row:last-child { border-bottom: none; }
     .payer-row .week-label { color: #2a2f3c; }
-    .payer-row .week-sub { color: #5b6478; font-size: 12px; margin-left: 6px; }
+    .payer-row .week-sub { color: #5b6478; font-size: 13px; margin-left: 6px; }
     .payer-row.week-empty .week-label,
     .payer-row.week-empty strong { color: #5b6478; font-weight: 500; }
 

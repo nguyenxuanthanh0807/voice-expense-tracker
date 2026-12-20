@@ -248,6 +248,13 @@ async function togglePayer(checkbox) {
   }
 }
 
+function setUndoLabel(text) {
+  const label = document.getElementById('undoBtnLabel');
+  if (label) { label.textContent = text; return; }
+  const btn = document.getElementById('undoBtn');
+  if (btn) btn.textContent = text;
+}
+
 /** Hiện thanh Hoàn tác (5 phút) */
 function showUndo(result) {
   const bar = document.getElementById('undoBar');
@@ -257,7 +264,7 @@ function showUndo(result) {
 
   text.textContent = `Đã ghi dòng ${result.insertedRow}`;
   btn.disabled = false;
-  btn.textContent = '↩ Hoàn tác';
+  setUndoLabel('Hoàn tác');
   bar.dataset.token = result.undoToken;
   bar.classList.add('show');
 
@@ -282,7 +289,7 @@ async function undoLast() {
   if (!token) return;
 
   btn.disabled = true;
-  btn.textContent = '⏳ Đang xoá...';
+  setUndoLabel('Đang xoá...');
 
   try {
     const res = await fetch('/api/undo', {
@@ -313,7 +320,7 @@ async function undoLast() {
   } catch (err) {
     showToast('❌ ' + err.message, 'err');
     btn.disabled = false;
-    btn.textContent = '↩ Hoàn tác';
+    setUndoLabel('Hoàn tác');
   }
 }
 

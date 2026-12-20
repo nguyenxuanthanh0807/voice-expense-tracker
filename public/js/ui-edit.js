@@ -74,7 +74,7 @@ async function saveEditEntry() {
   if (!amountVal && !noteVal) { showEditError('Cần số tiền hoặc nội dung.'); return; }
 
   const btn = document.getElementById('editEntrySave');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu...'; }
   showEditError('');
   try {
     const res = await editFetch('/api/edit-entry', {

@@ -42,7 +42,7 @@ function resetMicButton() {
   const micBtn = document.getElementById('micBtn');
   if (micBtn) {
     micBtn.classList.remove('listening');
-    micBtn.textContent = '🎙️';
+    micBtn.setAttribute('aria-label', 'Bắt đầu ghi âm');
   }
 }
 
@@ -119,7 +119,7 @@ async function startServerRecording() {
   serverSttActive = true;
   isRecording = true;
   const micBtn = document.getElementById('micBtn');
-  if (micBtn) { micBtn.classList.add('listening'); micBtn.textContent = '⏹️'; }
+  if (micBtn) { micBtn.classList.add('listening'); micBtn.setAttribute('aria-label', 'Dừng ghi âm'); }
   setStatus('🎙️ Đang ghi... nói đi!');
   serverStopTimer = setTimeout(() => stopServerRecording(), 8000);
 }

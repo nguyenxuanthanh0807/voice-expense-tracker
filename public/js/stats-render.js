@@ -170,6 +170,7 @@
 
       const ico = document.createElement('span');
       ico.className = 'ico';
+      ico.setAttribute('aria-hidden', 'true');
       ico.textContent = item.icon || '•';
 
       const body = document.createElement('div');
@@ -267,7 +268,7 @@
     const title = el('profitTitle');
     if (!income || !expense || !net || !note) return;
 
-    if (title) title.textContent = '💰 Thu – Chi – Lời/Lỗ' + (data && data.monthLabel ? ' — ' + data.monthLabel : '');
+    if (title) title.textContent = 'Thu – Chi – Lời/Lỗ' + (data && data.monthLabel ? ' — ' + data.monthLabel : '');
     net.className = 'profit-net';
     note.textContent = '';
 

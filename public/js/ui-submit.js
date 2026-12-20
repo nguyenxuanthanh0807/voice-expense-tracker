@@ -53,7 +53,7 @@ async function submitToSheet() {
   const btn = document.getElementById('submitBtn');
   submitting = true;
   btn.disabled = true;
-  btn.textContent = '⏳ Đang ghi...';
+  btn.textContent = 'Đang ghi...';
 
   try {
     const tableSelect = document.getElementById('tableSelect');
@@ -76,7 +76,7 @@ async function submitToSheet() {
 
     if (!amountVal && !noteVal && !categoryVal) {
       showToast('Chưa có số tiền hoặc nội dung để ghi', 'err');
-      btn.textContent = '📤 Ghi vào Google Sheet';
+      btn.textContent = 'Ghi vào Google Sheet';
       btn.disabled = false;
       submitting = false;
       return;
@@ -237,7 +237,7 @@ async function submitToSheet() {
       : network
         ? 'Mất kết nối mạng. Kiểm tra mạng rồi gửi lại — app sẽ không ghi trùng nếu khoản đã ghi.'
         : raw || 'Gửi thất bại, thử lại nhé.'), 'err');
-    btn.textContent = '📤 Ghi vào Google Sheet';
+    btn.textContent = 'Ghi vào Google Sheet';
     btn.disabled = false;
   } finally {
     submitting = false;

@@ -28,6 +28,7 @@
     h1 { color: #333; margin-bottom: 10px; font-size: 26px; }
     .sub { color: #666; margin-bottom: 26px; font-size: 15px; line-height: 1.5; }
     .icon-mic { font-size: 50px; margin-bottom: 14px; }
+    .icon-mic .icon { width: 52px; height: 52px; color: #4c5bd4; }
     .gsi-wrap { display: flex; justify-content: center; margin: 8px 0 4px; min-height: 44px; }
     .msg {
       margin-top: 18px; font-size: 13px; color: #555; line-height: 1.5;
@@ -37,11 +38,12 @@
     .msg.warn { background: #fff7e6; color: #8a5a00; }
     .feature-list { text-align: left; margin: 22px 0 0; list-style: none; }
     .feature-list li { padding: 6px 0; color: #555; font-size: 13.5px; }
-    .feature-list li::before { content: "✅ "; }
+    .feature-list li::before { content: "✓ "; color: #157347; font-weight: 700; }
     .btn-start {
       display: inline-flex; align-items: center; justify-content: center;
       margin-top: 6px; background: #157347; color: #fff;
       text-decoration: none; padding: 12px 22px; min-height: 44px; border-radius: 10px; font-size: 15px;
+      gap: 6px;
     }
     code { background: #eef1f6; padding: 2px 6px; border-radius: 6px; font-size: 12px; }
     .app-footer { margin-top: 20px; font-size: 12px; color: #5b6478; }
@@ -49,12 +51,12 @@
 </head>
 <body>
   <div class="container">
-    <div class="icon-mic">🎙️</div>
+    <div class="icon-mic" aria-hidden="true"><%- include('partials/icon', { name: 'mic' }) %></div>
     <h1>Voice Expense Tracker</h1>
     <p class="sub">Ghi lại thu chi bằng giọng nói tiếng Việt,<br>điền tự động vào Google Sheets</p>
 
     <% if (loggedIn) { %>
-      <a href="/dashboard" class="btn-start">🎤 Vào app</a>
+      <a href="/dashboard" class="btn-start"><%- include('partials/icon', { name: 'mic' }) %> Vào app</a>
     <% } else if (googleClientId) { %>
       <script src="https://accounts.google.com/gsi/client" async defer></script>
       <div id="g_id_onload"
@@ -79,13 +81,13 @@
           if (wrap.querySelector('iframe, div[role="button"], button')) return;
           var box = document.getElementById('msg');
           if (!box) return;
-          box.textContent = '⚠️ Không tải được nút đăng nhập Google — kiểm tra mạng hoặc trình chặn quảng cáo rồi tải lại trang.';
+          box.textContent = 'Không tải được nút đăng nhập Google — kiểm tra mạng hoặc trình chặn quảng cáo rồi tải lại trang.';
           box.className = 'msg warn';
         }, 5000);
       </script>
     <% } else { %>
       <div class="msg warn">
-        ⚠️ Server chưa cấu hình đăng nhập Google.<br>
+        Server chưa cấu hình đăng nhập Google.<br>
         Thêm biến <code>GOOGLE_CLIENT_ID</code> trên Vercel rồi Redeploy.<br>
         (Xem <code>DEPLOY.md</code> — mục Đăng nhập Google)
       </div>
@@ -112,14 +114,14 @@
           login: 'Bạn cần đăng nhập để vào app.',
           forbidden: 'Email này không có quyền dùng app.'
         };
-        msg.textContent = '❌ ' + (map[err] || 'Không thể đăng nhập.');
+        msg.textContent = (map[err] || 'Không thể đăng nhập.');
         msg.className = 'msg err';
       }
     })();
 
     function onGoogleCredential(response) {
       var msg = document.getElementById('msg');
-      if (msg) { msg.textContent = '⏳ Đang đăng nhập…'; msg.className = 'msg'; }
+      if (msg) { msg.textContent = 'Đang đăng nhập…'; msg.className = 'msg'; }
 
       fetch('/api/auth/google', {
         method: 'POST',
@@ -132,7 +134,7 @@
           location.href = '/dashboard';
         })
         .catch(function (e) {
-          if (msg) { msg.textContent = '❌ ' + e.message; msg.className = 'msg err'; }
+          if (msg) { msg.textContent = e.message; msg.className = 'msg err'; }
         });
     }
   </script>

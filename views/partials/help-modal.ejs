@@ -1,10 +1,10 @@
 <div class="sheet-modal-backdrop" id="helpModal" onclick="if (event.target === this) closeHelp()">
   <div class="sheet-modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <h3 id="helpTitle">❓ Hướng dẫn nhanh</h3>
+    <h3 id="helpTitle"><%- include('icon', { name: 'help' }) %> Hướng dẫn nhanh</h3>
     <div class="help-body">
       <p><strong>Nói thế nào?</strong> Nói ngắn gọn: <em>"mì cay 50k anh trả"</em>, <em>"cơm tấm 95k em trả"</em>, <em>"thu nhập hôm nay 650k"</em>.</p>
-      <p><strong>Không bấm được mic?</strong> Cấp quyền micro cho trình duyệt (biểu tượng 🔒 cạnh địa chỉ), hoặc dùng ô <strong>⌨️ Hoặc gõ câu nói</strong>.</p>
-      <p><strong>Nhập sai?</strong> Sửa ngay trên app trong vòng 30 phút bằng nút ✏️ ở lịch sử, hoặc bấm <strong>↩ Hoàn tác</strong> ngay sau khi ghi (5 phút).</p>
+      <p><strong>Không bấm được mic?</strong> Cấp quyền micro cho trình duyệt (biểu tượng ổ khoá cạnh địa chỉ), hoặc dùng ô <strong>Hoặc gõ câu nói</strong>.</p>
+      <p><strong>Nhập sai?</strong> Sửa ngay trên app trong vòng 30 phút bằng nút sửa ở lịch sử, hoặc bấm <strong>Hoàn tác</strong> ngay sau khi ghi (5 phút).</p>
       <p><strong>Không tự sửa Google Sheet</strong> — chỉ nhập trên app để công thức và tổng không bị lỗi.</p>
       <p><strong>Ai trả?</strong> Nói "anh trả"/"em trả" hoặc chọn ở ô <strong>Ai trả</strong>; tích ở cột "Ai Chi" trong lịch sử để đổi nhanh.</p>
     </div>

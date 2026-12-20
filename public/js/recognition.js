@@ -134,7 +134,7 @@ function initSpeechRecognition() {
       isRecording = false;
       if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
       const btn = document.getElementById('micBtn');
-      if (btn) { btn.classList.remove('listening'); btn.textContent = '🎙️'; }
+      if (btn) { btn.classList.remove('listening'); btn.setAttribute('aria-label', 'Bắt đầu ghi âm'); }
       setStatus(msg);
       focusManualInput();
     };
@@ -221,14 +221,14 @@ function startRecording() {
     recognition.start();
     isRecording = true;
     document.getElementById('micBtn').classList.add('listening');
-    document.getElementById('micBtn').textContent = '⏹️';
+    document.getElementById('micBtn').setAttribute('aria-label', 'Dừng ghi âm');
     setStatus('🎙️ Đang ghi âm... Nói đi!');
   } catch (e) {
     console.error('start error:', e);
     isRecording = false;
     manualStop = true;
     const btn = document.getElementById('micBtn');
-    if (btn) { btn.classList.remove('listening'); btn.textContent = '🎙️'; }
+    if (btn) { btn.classList.remove('listening'); btn.setAttribute('aria-label', 'Bắt đầu ghi âm'); }
     setStatus('❌ Không bắt đầu được ghi âm. Thử lại hoặc gõ tay bên dưới.');
     focusManualInput();
   }
@@ -254,7 +254,7 @@ function stopRecording() {
 function stopRecordingUI() {
   isRecording = false;
   document.getElementById('micBtn').classList.remove('listening');
-  document.getElementById('micBtn').textContent = '🎙️';
+  document.getElementById('micBtn').setAttribute('aria-label', 'Bắt đầu ghi âm');
   if (currentTranscript) {
     setStatus('Đã ghi xong. Kiểm tra rồi bấm "Ghi vào Google Sheet".');
     document.getElementById('submitBtn').style.display = 'block';
