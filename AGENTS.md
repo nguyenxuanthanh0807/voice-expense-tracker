@@ -85,6 +85,17 @@ Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + comman
 - Subagent `reviewer`: chỉ đọc + `git diff|status|log|show`, không chạy lệnh ghi.
 - Permissions: `rm`, `git clean/reset --hard/restore/checkout --`, `git push` sẽ hỏi lại.
 
+### Skill đã cài (`.opencode/skills/`, nguồn ghi trong `SOURCE.md`)
+
+- `ponytail` — mặc định khi viết/sửa code: thang 7 bậc, thay đổi nhỏ nhất đủ đúng, không cắt validation/security/a11y.
+- `planning-and-task-breakdown`, `writing-plans` — chia việc lớn thành task nhỏ có tiêu chí nghiệm thu.
+- `test-driven-development` — test fail trước (đỏ) → sửa tối thiểu → xanh; giữ test nhỏ cho logic có nhánh/tiền/parser.
+- `systematic-debugging`, `debugging-and-error-recovery` — tìm root cause 4 bước trước khi sửa.
+- `code-review-and-quality`, `receiving-code-review` — review 5 trục trước merge; phản hồi review có kiểm chứng.
+- `security-and-hardening` — rà OWASP/input/auth/session/Sheet khi đụng vùng nhạy cảm.
+- `code-simplification` — refactor giữ nguyên hành vi, giảm độ phức tạp.
+- `verification-before-completion` — chạy lệnh verify và dẫn chứng trước khi báo xong.
+
 ## Workflow
 
 1. Sửa code trên nhánh `staging` (hoặc `feat/*` ngắn hạn rồi merge vào `staging`).
