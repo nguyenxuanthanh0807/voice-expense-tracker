@@ -6,3 +6,6 @@ token.json
 *.log
 .next/
 backups/
+graphify-out/
+__pycache__/
+*.pyc

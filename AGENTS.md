@@ -95,6 +95,8 @@ Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + comman
 - `security-and-hardening` — rà OWASP/input/auth/session/Sheet khi đụng vùng nhạy cảm.
 - `code-simplification` — refactor giữ nguyên hành vi, giảm độ phức tạp.
 - `verification-before-completion` — chạy lệnh verify và dẫn chứng trước khi báo xong.
+- `ui-ux-pro-max` (+ `ui-styling`, `design-system`, `design`, `brand`, `banner-design`, `slides`) — design system, màu/font, checklist UX/a11y khi làm giao diện. Script Python (chỉ stdlib): máy này không có `python` trên PATH, chạy bằng `uv run --python 3.12 python .opencode/skills/ui-ux-pro-max/scripts/search.py ...`.
+- `graphify` — knowledge graph codebase local (`graphify-out/`, không commit): hỏi kiến trúc bằng `graphify query`, `path`, `explain`, `callers`, `outline`; sau khi sửa code chạy `graphify update .`. Cài bằng `uv tool install graphifyy --python 3.12`.
 
 ## Workflow
 
@@ -257,3 +259,17 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - STT phía server là **tuỳ chọn**: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`.
   Thiếu → `/api/transcribe` trả 501, client dùng Web Speech.
 - Không commit PII / token / key vào repo.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
+
+Rules:
+- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
