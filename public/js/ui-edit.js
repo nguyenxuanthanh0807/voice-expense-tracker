@@ -2,6 +2,7 @@
 // UI-EDIT — sửa khoản gần đây ngay trên app (modal + gọi API)
 // =====================================================
 let editingEntry = null;
+let editFocusBefore = null;
 
 function editFetch(url, opts, ms) {
   if (typeof NetFetch !== 'undefined' && NetFetch && NetFetch.fetchWithTimeout) {
@@ -39,6 +40,7 @@ function openEditEntry(btn) {
   showEditError('');
   const saveBtn = document.getElementById('editEntrySave');
   if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Lưu'; }
+  editFocusBefore = document.activeElement || btn;
   const modal = document.getElementById('editModal');
   if (modal) modal.classList.add('show');
   const noteEl = document.getElementById('editNote');
@@ -47,8 +49,15 @@ function openEditEntry(btn) {
 
 function closeEditEntry() {
   const modal = document.getElementById('editModal');
+  const wasOpen = !!(modal && modal.classList.contains('show'));
   if (modal) modal.classList.remove('show');
   editingEntry = null;
+  if (!wasOpen) return;
+  const back = editFocusBefore;
+  editFocusBefore = null;
+  if (back && back.focus && document.contains(back)) {
+    try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
 }
 
 async function saveEditEntry() {
@@ -102,8 +111,11 @@ async function saveEditEntry() {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
     const modal = document.getElementById('editModal');
-    if (modal && modal.classList.contains('show')) closeEditEntry();
+    if (!modal || !modal.classList.contains('show')) return;
+    if (e.key === 'Escape') closeEditEntry();
+    if (e.key === 'Tab' && typeof trapModalFocus === 'function') {
+      trapModalFocus(modal.querySelector('.sheet-modal'), e);
+    }
   });
 }

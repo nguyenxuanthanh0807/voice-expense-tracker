@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#667eea">
+  <meta name="theme-color" content="#4c5bd4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Chi tiêu">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -101,17 +101,17 @@
       </div>
 
       <div class="transcript" id="transcriptBox"></div>
-      <div class="confidence-warn" id="confidenceWarn"></div>
+      <div class="confidence-warn" id="confidenceWarn" role="status" aria-live="polite"></div>
 
       <div class="parsed" id="parsedResult" aria-live="polite">
         <h3>✅ Đã phân tích</h3>
         <div class="hint">Sửa lại nếu cần rồi bấm "Ghi vào Google Sheet"</div>
-        <div class="prow"><span class="k">Ngày</span>
+        <div class="prow"><label class="k" for="pDate">Ngày</label>
           <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026" aria-label="Ngày"></div>
         <% if (categoryCol >= 0) { %>
-          <div class="prow"><span class="k">Nội dung</span>
+          <div class="prow"><label class="k" for="pCategory">Nội dung</label>
             <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)" aria-label="Nội dung"></div>
-          <div class="prow"><span class="k">Nhóm</span>
+          <div class="prow"><label class="k" for="pGroup">Nhóm</label>
             <select class="v-edit" id="pGroup" aria-label="Nhóm">
               <option value="">(chọn nhóm)</option>
               <% (categoryOptions || []).forEach(o => { %>
@@ -121,14 +121,14 @@
           </div>
           <p class="category-hint">Chọn Nhóm để tổng kết tính đúng.</p>
         <% } else { %>
-          <div class="prow"><span class="k">Nội dung</span>
+          <div class="prow"><label class="k" for="pNote">Nội dung</label>
             <input class="v-edit" id="pNote" type="text" placeholder="Nội dung chi tiêu" aria-label="Nội dung"></div>
         <% } %>
-        <div class="prow"><span class="k">Số tiền</span>
+        <div class="prow"><label class="k" for="pAmount">Số tiền</label>
           <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0" aria-label="Số tiền"></div>
         <div class="amount-preview" id="amountPreview"></div>
         <% if (payerCol >= 0) { %>
-        <div class="prow"><span class="k">Ai trả</span>
+        <div class="prow"><label class="k" for="pPayer">Ai trả</label>
           <select class="v-edit" id="pPayer" aria-label="Ai trả">
             <option value="em">Em trả</option>
             <option value="anh">Anh trả</option>
@@ -282,7 +282,7 @@
         placeholder="VD: ĐÀ LẠT" oninput="updateNewSheetPreview()">
 
       <p class="sheet-preview" id="newSheetPreview"></p>
-      <p class="sheet-error" id="newSheetError" hidden></p>
+      <p class="sheet-error" id="newSheetError" role="alert" hidden></p>
 
       <div class="sheet-modal-actions">
         <button class="sheet-cancel" type="button" onclick="closeNewSheet()">Huỷ</button>
@@ -339,10 +339,10 @@
   <script src="/js/ui-form.js?v=7"></script>
   <script src="/js/ui-history-filter.js?v=1"></script>
   <script src="/js/ui-history.js?v=5"></script>
-  <script src="/js/ui-edit.js?v=1"></script><script src="/js/ui-help.js?v=1"></script>
+  <script src="/js/ui-edit.js?v=2"></script><script src="/js/ui-help.js?v=2"></script>
   <script src="/js/ui-submit.js?v=4"></script>
-  <script src="/js/ui.js?v=41"></script>
-  <script src="/js/sheets.js?v=3"></script>
+  <script src="/js/ui.js?v=42"></script>
+  <script src="/js/sheets.js?v=4"></script>
   <script src="/js/sw-register.js?v=1"></script>
 </body>
 </html>

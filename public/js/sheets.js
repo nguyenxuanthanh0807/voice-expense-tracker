@@ -123,8 +123,11 @@
   window.updateNewSheetPreview = preview;
 
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
     const modal = el('newSheetModal');
-    if (modal && modal.classList.contains('show')) closeNewSheet();
+    if (!modal || !modal.classList.contains('show')) return;
+    if (e.key === 'Escape') closeNewSheet();
+    if (e.key === 'Tab' && typeof trapModalFocus === 'function') {
+      trapModalFocus(modal.querySelector('.sheet-modal'), e);
+    }
   });
 })();

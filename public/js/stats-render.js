@@ -51,6 +51,10 @@
 
     const days = visibleDays(data);
     if (wrap) wrap.style.width = (days.length * DAY_SLOT_PX) + 'px';
+    const total = Number(data.total) || 0;
+    const totalText = (typeof fmt !== 'undefined' && fmt.format) ? fmt.format(total) : String(total);
+    canvas.setAttribute('aria-label',
+      `Biểu đồ chi tiêu theo ngày trong tháng ${data.month || ''}: ${days.length} ngày, tổng ${totalText} đồng`);
 
     state.chart = new window.Chart(canvas, {
       type: 'bar',
@@ -59,7 +63,7 @@
         datasets: [{
           label: 'Chi (đ)',
           data: days.map(d => d.total),
-          backgroundColor: '#667eea',
+          backgroundColor: '#4c5bd4',
           borderRadius: 4,
           maxBarThickness: 18
         }]

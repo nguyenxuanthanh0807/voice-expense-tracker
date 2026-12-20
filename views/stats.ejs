@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#667eea">
+  <meta name="theme-color" content="#4c5bd4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Chi tiêu">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -143,7 +143,7 @@
         <input class="tab-select" id="goalNote" type="text" maxlength="200" placeholder="Ví dụ: Đi du lịch, Mua xe…">
         <p class="goal-hint">Tên này sẽ hiện trong danh sách mục tiêu.</p>
 
-        <p class="goal-hint goal-error" id="goalFormError" hidden></p>
+        <p class="goal-hint goal-error" id="goalFormError" role="alert" hidden></p>
 
         <div class="goal-actions-row">
           <button class="goal-save" id="goalSaveBtn" type="submit">Lưu mục tiêu</button>
@@ -195,7 +195,7 @@
 
     <div class="card">
       <h2 id="chartTitle">Chi theo ngày</h2>
-      <div class="chart-scroll"><div class="chart-wrap"><canvas id="dailyChart"></canvas></div></div>
+      <div class="chart-scroll"><div class="chart-wrap"><canvas id="dailyChart" role="img" aria-label="Biểu đồ chi tiêu theo ngày trong tháng"></canvas></div></div>
       <p class="empty" id="chartEmpty" hidden>Chưa có khoản chi nào trong tháng này.</p>
     </div>
 
@@ -235,7 +235,7 @@
   <script src="/shared/format.js?v=1"></script>
   <script src="/shared/net.js?v=1"></script>
   <script src="/js/stats-core.js?v=3"></script>
-  <script src="/js/stats-render.js?v=1"></script>
+  <script src="/js/stats-render.js?v=2"></script>
   <script src="/js/stats-goals.js?v=1"></script>
   <script src="/js/stats-goal-form.js?v=1"></script>
   <script src="/js/stats-goal-popups.js?v=1"></script>

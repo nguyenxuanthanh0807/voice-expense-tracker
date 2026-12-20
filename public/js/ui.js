@@ -20,6 +20,25 @@ function showToast(msg, kind) {
   el._t = setTimeout(() => { el.style.display = 'none'; }, 4000);
 }
 
+/** Giữ focus trong modal khi bấm Tab (gọi từ handler keydown của modal) */
+function trapModalFocus(container, event) {
+  if (!container || event.key !== 'Tab') return;
+  const nodes = container.querySelectorAll(
+    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+  );
+  const list = Array.from(nodes).filter(el => !el.disabled && el.offsetParent !== null);
+  if (!list.length) return;
+  const first = list[0];
+  const last = list[list.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 /** Chuyển sang tab (sheet) khác trong cùng Google Doc */
 function switchSheet(gid) {
   if (!gid) return;
