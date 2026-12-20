@@ -19,7 +19,7 @@ const {
 } = require('../src/sheets-client');
 const { detectTables, normalizeCell } = require('../src/tables');
 const { foldVN } = require('../src/month-tab');
-const { buildProtectionPlan, rangesOverlap } = require('../src/protect-plan');
+const { buildProtectionPlan, buildFormulaProtectionPlan, rangesOverlap } = require('../src/protect-plan');
 
 const APPLY = process.argv.includes('--yes');
 const REMOVE = process.argv.includes('--remove');
@@ -90,24 +90,33 @@ const quote = t => `'${String(t).replace(/'/g, "''")}'`;
   const shMeta = meta.find(m => Number(m.sheetId) === Number(sheetId));
   const rows = await readAllValues(sheets, title, { fresh: true });
   const tables = detectTables(rows, (shMeta && shMeta.tables) || []);
-  if (tables.length === 0) {
-    console.error(`\n❌ Không nhận ra bảng nào trong "${title}".\n`);
-    process.exit(1);
-  }
   const fRes = await sheets.spreadsheets.values.get({
     spreadsheetId: SPREADSHEET_ID,
     range: `${quote(title)}!A1:AZ`,
     valueRenderOption: 'FORMULA'
   });
   const formulaRows = fRes.data.values || [];
-  const plan = buildProtectionPlan({ sheetId, tables, formulaRows })
+  const basePlan = tables.length === 0
+    ? []
+    : buildProtectionPlan({ sheetId, tables, formulaRows });
+  // Bảo vệ thêm mọi ô công thức còn thiếu (vd tab TỔNG KẾT có nhiều công thức ngoài bảng)
+  for (const fp of buildFormulaProtectionPlan({ sheetId, formulaRows })) {
+    if (basePlan.some(p => rangesOverlap(p, fp))) continue;
+    basePlan.push(fp);
+  }
+  if (basePlan.length === 0) {
+    console.error(`\n❌ Không nhận ra bảng hay ô công thức nào trong "${title}".\n`);
+    process.exit(1);
+  }
+  const plan = basePlan
     .filter(p => !existing.some(e => e.range && rangesOverlap(p, e.range)));
 
   const serviceEmail = getServiceAccountEmail();
   const extraEditors = String(arg('editors', '') || '').split(',').map(s => s.trim()).filter(Boolean);
   const editors = [serviceEmail, ...(OWNER_EMAILS || []), ...extraEditors].filter(Boolean)
     .filter((v, i, a) => a.indexOf(v) === i);
-  console.log(`\nTab: ${title} (gid ${sheetId}) · bảng: ${tables.length}`);
+  console.log(`\nTab: ${title} (gid ${sheetId}) · bảng: ${tables.length}` +
+    (tables.length === 0 ? ' (bảo vệ ô công thức)' : ''));
   console.log(`Vùng sẽ thêm: ${plan.length} (${WARNING_ONLY ? 'chỉ cảnh báo' : 'chặn sửa, whitelist: ' + editors.join(', ')})`);
   plan.forEach(p => {
     console.log(`   - ${p.description}: rows ${p.startRowIndex}-${p.endRowIndex - 1}, ` +

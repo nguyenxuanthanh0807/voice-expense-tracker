@@ -79,6 +79,32 @@ function buildProtectionPlan({ sheetId, tables, formulaRows }) {
   return out;
 }
 
+/**
+ * Tab không có Bảng (vd TỔNG KẾT du lịch): bảo vệ mọi ô công thức.
+ * Gộp các ô công thức liền nhau trên cùng 1 dòng thành 1 vùng.
+ */
+function buildFormulaProtectionPlan({ sheetId, formulaRows }) {
+  const out = [];
+  const rows = Array.isArray(formulaRows) ? formulaRows : [];
+  rows.forEach((row, r) => {
+    const cells = Array.isArray(row) ? row : [];
+    let start = -1;
+    for (let c = 0; c <= cells.length; c++) {
+      const isFormula = c < cells.length && String(cells[c] == null ? '' : cells[c]).trim().startsWith('=');
+      if (isFormula && start < 0) start = c;
+      if (!isFormula && start >= 0) {
+        out.push({
+          sheetId, startRowIndex: r, endRowIndex: r + 1,
+          startColumnIndex: start, endColumnIndex: c,
+          description: `VET-AUTO: công thức dòng ${r + 1}`
+        });
+        start = -1;
+      }
+    }
+  });
+  return out;
+}
+
 /** Hai vùng có giao nhau không (cùng sheet) */
 function rangesOverlap(a, b) {
   if (!a || !b) return false;
@@ -87,4 +113,6 @@ function rangesOverlap(a, b) {
     a.startColumnIndex < b.endColumnIndex && b.startColumnIndex < a.endColumnIndex;
 }
 
-module.exports = { buildProtectionPlan, rangesOverlap, isTotalFormula };
+module.exports = {
+  buildProtectionPlan, buildFormulaProtectionPlan, rangesOverlap, isTotalFormula
+};

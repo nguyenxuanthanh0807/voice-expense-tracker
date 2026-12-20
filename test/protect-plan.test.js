@@ -5,7 +5,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildProtectionPlan, rangesOverlap, isTotalFormula } = require('../src/protect-plan');
+const { buildProtectionPlan, buildFormulaProtectionPlan, rangesOverlap, isTotalFormula } = require('../src/protect-plan');
 
 const table = {
   label: 'TỔNG CHI TUẦN 01', startCol: 0, headerRow: 0, lastDataRow: 2, endRow: 4,
@@ -28,6 +28,25 @@ test('buildProtectionPlan — bảo vệ tiêu đề, cột công thức, dòng 
   assert.ok(plan.some(p => /dòng tổng/.test(p.description)));
   // Không bảo vệ cột Nội dung / Tiền chi / Ai Chi / Ngày
   assert.ok(!plan.some(p => /Nội dung|Tiền chi|Ai Chi|NGÀY/.test(p.description)));
+});
+
+test('buildFormulaProtectionPlan — gộp ô công thức liền nhau trên cùng dòng', () => {
+  const rows = [
+    ['Chuyến đi', 'ĐÀ LẠT', '', 'CHI TIÊU'],
+    ['', '=B8+B9', '', '=SUM(A2:A9)', '=IF(B10>0;B10;0)'],
+    ['Tổng cộng', '=SUM(B2:B3)', '=B4', '=B5-C5']
+  ];
+  const plan = buildFormulaProtectionPlan({ sheetId: 7, formulaRows: rows });
+  assert.strictEqual(plan.length, 3);
+  assert.deepStrictEqual(
+    plan.map(p => [p.startRowIndex, p.startColumnIndex, p.endColumnIndex]),
+    [[1, 1, 2], [1, 3, 5], [2, 1, 4]]
+  );
+  assert.ok(plan.every(p => p.sheetId === 7 && /công thức dòng/.test(p.description)));
+});
+
+test('buildFormulaProtectionPlan — không có công thức thì rỗng', () => {
+  assert.deepStrictEqual(buildFormulaProtectionPlan({ sheetId: 1, formulaRows: [['a', 'b']] }), []);
 });
 
 test('rangesOverlap — phát hiện giao nhau', () => {
