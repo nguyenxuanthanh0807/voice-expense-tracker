@@ -51,7 +51,8 @@ function renderParsed(data) {
   // Điền vào ô cho phép sửa trước khi ghi (bỏ qua ô người dùng đã sửa tay)
   setFieldIfClean('pDate', withTimeVN(data.date) || '');
   // Bảng có cột "Nhóm" (du lịch): Nội dung + Nhóm; bảng tuần: chỉ 1 ô Nội dung
-  setFieldIfClean('pCategory', data.category || '');
+  // Không khớp danh mục → lấy cả câu nói làm Nội dung (giống pNote bên dưới).
+  setFieldIfClean('pCategory', data.category || data.note || '');
   const groupSel = document.getElementById('pGroup');
   if (groupSel) {
     const want = String(data.category || '').trim().toLowerCase();
