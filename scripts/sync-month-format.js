@@ -120,7 +120,7 @@ function labelUpdates(targetTitle, sourceRows, weeklies, year, month) {
   let needWeeks = 5;
   for (let m = 1; m <= 12; m++) needWeeks = Math.max(needWeeks, weekRanges(year, m).length);
   if (weeklies.length < needWeeks) {
-    console.error(`\n❌ Tab nguồn cần ${needWeeks} bảng TỔNG CHI TUẦN (tháng 6 tuần), hiện có ${weeklies.length}.`);
+    console.error(`\n❌ Tab nguồn cần ${needWeeks} bảng TỔNG CHI TUẦN (tháng nhiều tuần nhất), hiện có ${weeklies.length}.`);
     console.error(`   Thêm bảng tuần: npm run add-week-table -- --sheet "${source.title}" --yes`);
     process.exit(1);
   }

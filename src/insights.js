@@ -128,7 +128,10 @@ function buildInsights(summary, opts = {}) {
   // 7) Nhịp chi của tháng hiện tại
   if (opts.nowMonth && summary.month === opts.nowMonth) {
     const parts = parseDateParts(opts.todayVN || '');
-    const day = parts ? parts.d : 0;
+    const mm = /^(\d{4})-(\d{2})$/.exec(String(summary.month || ''));
+    const sameCalMonth = parts && mm &&
+      parts.y === Number(mm[1]) && parts.m === Number(mm[2]);
+    const day = sameCalMonth ? parts.d : 0;
     if (day > 0 && summary.daysInMonth > 0) {
       const perDay = Math.round(total / day);
       out.push({

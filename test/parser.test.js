@@ -236,6 +236,21 @@ test('parse — ngày mặc định theo tab bị kẹp theo số ngày của th
   }
 });
 
+test('parse — tab tháng 1 mở từ 28/12: ngày mặc định là hôm nay, thiếu năm hiểu năm trước', () => {
+  global.window = {
+    SERVER_DATES: { today: '28/12/2026', yesterday: '27/12/2026' },
+    SHEET_MONTH: { month: 1, year: 2027 }
+  };
+  try {
+    assert.strictEqual(Parser.parse('mì cay 50k').date, '28/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k ngày 28/12').date, '28/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k ngày 29/12').date, '29/12/2026');
+    assert.strictEqual(Parser.parse('mì cay 50k ngày 4/1').date, '4/1/2027');
+  } finally {
+    delete global.window;
+  }
+});
+
 test('parse — tab không phải tab tháng (du lịch/staging) giữ ngày hôm nay', () => {
   global.window = {
     SERVER_DATES: { today: '15/12/2026', yesterday: '14/12/2026' },

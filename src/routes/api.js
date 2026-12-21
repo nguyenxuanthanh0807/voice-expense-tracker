@@ -187,6 +187,10 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       ? monthlyProfit(rows, tables, month)
       : null;
     const todayParts = parseDateParts(getTodayVN());
+    const monthMatch = /^(\d{4})-(\d{2})$/.exec(month);
+    const todayDay = todayParts && monthMatch &&
+      Number(monthMatch[1]) === todayParts.y && Number(monthMatch[2]) === todayParts.m
+      ? todayParts.d : 0;
     const insights = buildInsights({ ...summary, previous }, {
       todayVN: getTodayVN(),
       nowMonth
@@ -207,7 +211,7 @@ app.get('/api/stats', requireLogin, async (req, res) => {
       canEditGoals: canEditGoals(req.user),
       // Cho biểu đồ: tháng đang chạy chỉ cần vẽ tới hôm nay
       isCurrentMonth: month === nowMonth,
-      todayDay: todayParts ? todayParts.d : 0,
+      todayDay,
       aiEnabled: isAiEnabled()
     });
   } catch (err) {

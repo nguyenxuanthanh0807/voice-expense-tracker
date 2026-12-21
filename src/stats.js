@@ -7,7 +7,7 @@
 
 const { parseMoneyCell, isTotalRowIn, normalizeCell } = require('./tables');
 const { weekOf } = require('./table-options');
-const { weekRanges, MAX_WEEK } = require('./week-labels');
+const { weekRanges, weekOwner, MAX_WEEK } = require('./week-labels');
 const { getTodayVN, serialToVN } = require('./time');
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -63,11 +63,14 @@ function parseDateParts(v, defaultYear) {
   return null;
 }
 
-/** Tháng hiện tại theo giờ VN: "2026-12" */
+/** Tháng hiện tại theo giờ VN (tuần chứa mùng 1 thuộc tháng đó): "2026-12" */
 function currentMonthVN(todayVN) {
   const p = parseDateParts(todayVN || getTodayVN());
   if (!p) return '';
-  return `${p.y}-${String(p.m).padStart(2, '0')}`;
+  const owner = weekOwner(p.y, p.m, p.d);
+  const y = owner ? owner.year : p.y;
+  const m = owner ? owner.month : p.m;
+  return `${y}-${String(m).padStart(2, '0')}`;
 }
 
 /** Dịch tháng: shiftMonth("2026-01", -1) → "2025-12" */
@@ -137,7 +140,9 @@ function summarizeMonth(rows, table, month) {
     if (isTotalRowIn(row, table)) continue;
 
     const p = parseDateParts(row[dateCol], year);
-    if (!p || p.y !== year || p.m !== monthNum) continue;
+    if (!p) continue;
+    const owner = weekOwner(p.y, p.m, p.d);
+    if (!owner || owner.year !== year || owner.month !== monthNum) continue;
 
     const amount = amtCol >= 0 ? parseMoneyCell(row[amtCol]) : NaN;
     if (!Number.isFinite(amount) || amount <= 0) continue;
@@ -146,8 +151,11 @@ function summarizeMonth(rows, table, month) {
     count++;
     if (amount > max) max = amount;
 
-    const day = byDay[p.d - 1];
-    if (day) { day.total += amount; day.count++; }
+    // Ngày cuối tháng trước (vd 28-31/12 trong tuần 1 tháng 1) không cộng vào ô ngày tháng 1
+    if (p.y === year && p.m === monthNum) {
+      const day = byDay[p.d - 1];
+      if (day) { day.total += amount; day.count++; }
+    }
 
     const week = tableWeek > 0 ? tableWeek : Math.ceil(p.d / 7);
     const w = weekMap.get(week) || {

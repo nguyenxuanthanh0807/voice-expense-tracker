@@ -17,7 +17,7 @@ const {
   detectTables, buildRowValues, isTotalRowIn, normalizeCell, colLetter
 } = require('../src/tables');
 const { isReadOnlySheet } = require('../src/sheet-tabs');
-const { parseMonthTab, monthOfDate, monthLabel } = require('../src/month-tab');
+const { parseMonthTab, billingMonthOfDate, monthLabel } = require('../src/month-tab');
 const {
   WEEK_TABLE_RE, ANH_TABLE_RE, INCOME_TABLE_RE, weekRanges
 } = require('../src/week-labels');
@@ -93,9 +93,8 @@ function quoteTitle(title) {
   } else if (weekly.length < expectedWeeks) {
     warnings.push(`Có ${weekly.length} bảng tuần — tháng này cần đủ ${expectedWeeks} ` +
       `(TUẦN 01..${String(expectedWeeks).padStart(2, '0')}). Chạy add-week-table.`);
-  } else if (weekly.length > expectedWeeks) {
-    warnings.push(`Có ${weekly.length} bảng tuần — nhiều hơn ${expectedWeeks} bảng của tháng này.`);
   }
+  // Bảng tuần thừa (tab cũ có 5–6 bảng, tuần dự phòng) → để trống, không cảnh báo.
   if (!anh) warnings.push('Không thấy bảng TIỀN CHI CỦA ANH (nếu không dùng thì bỏ qua).');
 
   for (const t of tables) {
@@ -145,7 +144,7 @@ function quoteTitle(title) {
       for (let i = t.headerRow + 1; i <= t.lastDataRow; i++) {
         const row = rows[i] || [];
         if (isTotalRowIn(row, t)) continue;
-        const p = monthOfDate(row[dc]);
+        const p = billingMonthOfDate(row[dc], tabMonth);
         if (!p) continue;
         const sameMonth = p.month === tabMonth.month;
         const sameYear = tabMonth.year == null || p.year == null || p.year === tabMonth.year;

@@ -216,13 +216,24 @@ test('sortSheetsForPicker — tab tháng mới nhất trước, tab khác giữ 
   ]);
 });
 
-test('monthMismatch — chặn ghi lệch tháng/năm, bỏ qua tab không phải tab tháng', () => {
+test('monthMismatch — chặn ghi lệch tháng/năm theo tuần của tháng, bỏ qua tab không phải tab tháng', () => {
   assert.deepStrictEqual(
     monthMismatch('THÁNG 12-2026', '1/1/2027 10:00').tabLabel,
     'Tháng 12/2026'
   );
   assert.strictEqual(monthMismatch('THÁNG 12-2026', '14/12/2026 10:00'), null);
   assert.strictEqual(monthMismatch('THÁNG 1-2027', '1/1/2027'), null);
+  // 28-31/12 thuộc tháng 1/2027 tuần 1 (tuần chứa mùng 1)
+  assert.strictEqual(monthMismatch('THÁNG 1-2027', '28/12/2026'), null);
+  assert.strictEqual(monthMismatch('THÁNG 1-2027', '31/12/2026 09:00'), null);
+  const dec28 = monthMismatch('THÁNG 12-2026', '28/12/2026');
+  assert.ok(dec28);
+  assert.strictEqual(dec28.entryMonth, 1);
+  assert.strictEqual(dec28.entryYear, 2027);
+  assert.strictEqual(monthMismatch('THÁNG 12-2026', '27/12/2026'), null);
+  // Thiếu năm: suy theo tháng của tab (28/12 trong tab tháng 1 = 28/12/2026)
+  assert.strictEqual(monthMismatch('THÁNG 1-2027', '28/12'), null);
+  assert.ok(monthMismatch('THÁNG 12-2026', '28/12'));
   // Cùng tháng nhưng khác năm
   assert.ok(monthMismatch('THÁNG 1-2027', '1/1/2028'));
   // Tab không có năm → chỉ so tháng
@@ -256,14 +267,49 @@ test('resolveMonthTab — mất tab pin thì mở tab tháng hiện tại (tên 
   assert.strictEqual(out.sheetId, 1194278633);
 });
 
-test('entryDateParts — thiếu năm dùng năm của tab', () => {
+test('entryDateParts — thiếu năm dùng năm của tab (28/12 trong tab tháng 1 → năm trước)', () => {
   assert.deepStrictEqual(entryDateParts('15/3', 2027), { d: 15, m: 3, y: 2027 });
   assert.deepStrictEqual(entryDateParts('15/3/2026', 2027), { d: 15, m: 3, y: 2026 });
+  const jan = { month: 1, year: 2027 };
+  assert.deepStrictEqual(entryDateParts('28/12', 2027, jan), { d: 28, m: 12, y: 2026 });
+  assert.deepStrictEqual(entryDateParts('5/1', 2027, jan), { d: 5, m: 1, y: 2027 });
+  assert.deepStrictEqual(entryDateParts('29/3', 2027, { month: 4, year: 2027 }), { d: 29, m: 3, y: 2027 });
   // Không truyền năm tab → vẫn lấy năm hôm nay (giờ VN)
   const noYear = entryDateParts('15/3');
   assert.ok(noYear && noYear.y >= 2000);
   // Ngày không đọc được → null
   assert.strictEqual(entryDateParts('mì cay', 2027), null);
+});
+
+test('resolveMonthTab — từ 28/12 tự mở tab THÁNG 1-2027; 27/12 vẫn tab tháng 12', () => {
+  const meta = [
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(900, 'THÁNG 1-2027', 1)
+  ];
+  assert.strictEqual(
+    resolveMonthTab(meta, { pinnedGid: 1194278633, todayVN: '27/12/2026' }).sheetId,
+    1194278633
+  );
+  assert.strictEqual(
+    resolveMonthTab(meta, { pinnedGid: 1194278633, todayVN: '28/12/2026' }).sheetId,
+    900
+  );
+  assert.strictEqual(
+    resolveMonthTab(meta, { pinnedGid: 1194278633, todayVN: '3/1/2027' }).sheetId,
+    900
+  );
+});
+
+test('monthRolloverWarning — 28/12 báo chuyển sang tab tháng 1', () => {
+  const meta = [
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(900, 'THÁNG 1-2027', 1)
+  ];
+  const w = monthRolloverWarning(meta, 1194278633, '28/12/2026');
+  assert.match(w, /THÁNG 1-2027/);
+  assert.match(w, /Tháng 1\/2027/);
+  const noJan = monthRolloverWarning([tab(1194278633, 'THÁNG 12', 0)], 1194278633, '28/12/2026');
+  assert.match(noJan, /Chưa có tab Tháng 1\/2027/);
 });
 
 test('monthRolloverWarning — chỉ nhắc khi tab đúng quy ước và lệch/thiếu', () => {

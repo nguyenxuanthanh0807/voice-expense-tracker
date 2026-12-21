@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 require('../test-support/env');
 const {
-  weekRanges, weekOfDay, weekLabelsForMonth, EMPTY_LABEL
+  weekRanges, weekOfDay, weekOwner, weekLabelsForMonth, EMPTY_LABEL
 } = require('../shared/week');
 const { pickWeekTable } = require('../src/table-options');
 const {
@@ -22,11 +22,11 @@ const tableForWeek = week => ({
   label: `TỔNG CHI TUẦN ${pad2(week)}`
 });
 
-test('weekRanges — mọi tháng 2026–2030: phủ kín ngày, không trùng, đúng Thứ 2 → CN', () => {
+test('weekRanges — mọi tháng 2026–2030: 4–5 tuần, đúng Thứ 2 → CN, mỗi ngày thuộc đúng 1 tháng', () => {
   for (let year = 2026; year <= 2030; year++) {
     for (let month = 1; month <= 12; month++) {
       const ranges = weekRanges(year, month);
-      assert.ok(ranges.length >= 4 && ranges.length <= 6, `${month}/${year}`);
+      assert.ok(ranges.length >= 4 && ranges.length <= 5, `${month}/${year}`);
       let nextDay = 1;
       ranges.forEach((r, i) => {
         assert.strictEqual(r.week, i + 1);
@@ -37,16 +37,25 @@ test('weekRanges — mọi tháng 2026–2030: phủ kín ngày, không trùng, 
         assert.strictEqual(start.getUTCDay(), 1, `tuần ${r.week} ${month}/${year} bắt đầu Thứ 2`);
         assert.strictEqual(end.getUTCDay(), 0, `tuần ${r.week} ${month}/${year} kết thúc CN`);
         assert.strictEqual((end - start) / 86400000, 6, `tuần ${r.week} đủ 7 ngày`);
+        assert.strictEqual(r.end.d, r.toDay, `tuần ${r.week} kết thúc trong tháng`);
         nextDay = r.toDay + 1;
       });
-      assert.strictEqual(nextDay, ranges[ranges.length - 1].toDay + 1);
       const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      assert.strictEqual(ranges[ranges.length - 1].toDay, days);
-      // Mỗi ngày thuộc đúng 1 tuần
+      // Mỗi ngày thuộc đúng 1 tuần (tháng của Chủ nhật); ngày cuối tháng sang tháng sau → 0
       for (let d = 1; d <= days; d++) {
+        const owner = weekOwner(year, month, d);
+        assert.ok(owner);
         const hit = ranges.filter(r => d >= r.fromDay && d <= r.toDay);
-        assert.strictEqual(hit.length, 1, `${d}/${month}/${year} thuộc đúng 1 tuần`);
-        assert.strictEqual(weekOfDay(year, month, d), hit[0].week);
+        if (owner.year === year && owner.month === month) {
+          assert.strictEqual(hit.length, 1, `${d}/${month}/${year} thuộc đúng 1 tuần`);
+          assert.strictEqual(weekOfDay(year, month, d), hit[0].week);
+          assert.strictEqual(owner.week, hit[0].week);
+        } else {
+          assert.strictEqual(hit.length, 0, `${d}/${month}/${year} thuộc tháng sau`);
+          assert.strictEqual(weekOfDay(year, month, d), 0);
+          assert.strictEqual(owner.year * 12 + owner.month,
+            year * 12 + month + 1, `${d}/${month}/${year} chỉ sang tháng kế`);
+        }
       }
       const labels = weekLabelsForMonth(year, month);
       assert.strictEqual(labels.length, 6);
@@ -55,7 +64,7 @@ test('weekRanges — mọi tháng 2026–2030: phủ kín ngày, không trùng, 
   }
 });
 
-test('pickWeekTable — mọi ngày 2026–2030 chọn đúng bảng tuần của tháng, không nhảy sai tháng', () => {
+test('pickWeekTable — mọi ngày 2026–2030 chọn đúng bảng tuần; ngày cuối tháng thuộc tháng sau giữ nguyên', () => {
   for (let year = 2026; year <= 2030; year++) {
     for (let month = 1; month <= 12; month++) {
       const ranges = weekRanges(year, month);
@@ -63,15 +72,21 @@ test('pickWeekTable — mọi ngày 2026–2030 chọn đúng bảng tuần củ
       const tabMonth = { month, year };
       const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
       for (let d = 1; d <= days; d++) {
+        const owner = weekOwner(year, month, d);
         const parts = entryDateParts(`${d}/${month}/${year}`, year);
-        const want = weekOfDay(year, month, d);
         const res = pickWeekTable(tables, tables[0], parts, tabMonth);
-        assert.strictEqual(res.table.key, tables[want - 1].key, `${d}/${month}/${year}`);
-        if (want === 1) assert.strictEqual(res.adjusted, null);
-        else assert.deepStrictEqual(res.adjusted, { from: 1, to: want });
+        if (owner.month === month && owner.year === year) {
+          assert.strictEqual(res.table.key, tables[owner.week - 1].key, `${d}/${month}/${year}`);
+          if (owner.week === 1) assert.strictEqual(res.adjusted, null);
+          else assert.deepStrictEqual(res.adjusted, { from: 1, to: owner.week });
+        } else {
+          // Ngày thuộc tuần 1 tháng sau → tab tháng này không tự chuyển
+          assert.strictEqual(res.table.key, tables[0].key, `${d}/${month}/${year}`);
+          assert.strictEqual(res.adjusted, null);
+        }
       }
-      // Ngày sang tháng khác → không tự chuyển tuần
-      const other = entryDateParts(`1/${month === 12 ? 1 : month + 1}/${month === 12 ? year + 1 : year}`, year);
+      // Ngày thuộc tháng khác hẳn → không tự chuyển tuần
+      const other = entryDateParts(`15/${month === 12 ? 1 : month + 1}/${month === 12 ? year + 1 : year}`, year);
       const keep = pickWeekTable(tables, tables[0], other, tabMonth);
       assert.strictEqual(keep.table.key, tables[0].key);
       assert.strictEqual(keep.adjusted, null);
@@ -104,14 +119,23 @@ test('entryDateParts — thiếu năm lấy năm của tab, có năm thì giữ 
   assert.strictEqual(entryDateParts('32/13/2027', 2027), null);
 });
 
-test('ca biên thực tế — 29–31/3, 1–4/4, 31/5 (Tuần 06), 1/6, tháng 4 tuần', () => {
-  assert.strictEqual(weekOfDay(2027, 3, 29), 5);
-  assert.strictEqual(weekOfDay(2027, 3, 31), 5);
+test('ca biên thực tế — 28–31/12 → tháng 1, 29–31/3 → tháng 4, 31/5 → tháng 6', () => {
+  assert.strictEqual(monthMismatch('THÁNG 1-2027', '28/12/2026'), null);
+  assert.ok(monthMismatch('THÁNG 12-2026', '28/12/2026'));
+  assert.strictEqual(monthMismatch('THÁNG 4-2027', '29/3/2027'), null);
+  assert.ok(monthMismatch('THÁNG 3-2027', '29/3/2027'));
+  assert.strictEqual(monthMismatch('THÁNG 6-2027', '31/5/2027'), null);
+  assert.ok(monthMismatch('THÁNG 5-2027', '31/5/2027'));
+
+  assert.strictEqual(weekOfDay(2027, 3, 29), 0);
+  assert.strictEqual(weekOfDay(2027, 3, 31), 0);
+  assert.deepStrictEqual(weekOwner(2027, 3, 29), { year: 2027, month: 4, week: 1 });
   assert.strictEqual(weekOfDay(2027, 4, 1), 1);
   assert.strictEqual(weekOfDay(2027, 4, 4), 1);
-  assert.strictEqual(weekOfDay(2027, 5, 31), 6);
+  assert.strictEqual(weekOfDay(2027, 5, 31), 0);
+  assert.deepStrictEqual(weekOwner(2027, 5, 31), { year: 2027, month: 6, week: 1 });
   assert.strictEqual(weekOfDay(2027, 6, 1), 1);
   assert.strictEqual(weekRanges(2027, 2).length, 4);
-  assert.strictEqual(weekRanges(2027, 5).length, 6);
-  assert.strictEqual(weekRanges(2027, 8).length, 6);
+  assert.strictEqual(weekRanges(2027, 5).length, 5);
+  assert.strictEqual(weekRanges(2027, 8).length, 5);
 });

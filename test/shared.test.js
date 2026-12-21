@@ -9,6 +9,8 @@ test('shared/week — server dùng chung đúng module với browser', () => {
   assert.strictEqual(serverWeek, sharedWeek);
   assert.strictEqual(typeof sharedWeek.weekOfDay, 'function');
   assert.strictEqual(typeof sharedWeek.weekRanges, 'function');
+  assert.strictEqual(typeof sharedWeek.weekOwner, 'function');
+  assert.strictEqual(typeof sharedWeek.inferYear, 'function');
 });
 
 test('shared/week — mẫu nhận diện bảng/nhãn dùng chung', () => {

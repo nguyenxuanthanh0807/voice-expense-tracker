@@ -7,7 +7,7 @@
 const { normalizeCell } = require('./tables');
 const { payerColumnOf } = require('./table-totals');
 const {
-  weekOfDay, weekRanges, EMPTY_LABEL_RE, MAX_WEEK: MONTH_WEEKS
+  weekOwner, weekRanges, EMPTY_LABEL_RE, MAX_WEEK: MONTH_WEEKS
 } = require('./week-labels');
 
 const WEEK_RE = /tuần\s*0?(\d{1,2})/;
@@ -140,11 +140,13 @@ function pickTableForSubmit(tables, tableKey, type) {
 function pickWeekTable(tables, table, dateParts, tabMonth) {
   const fromWeek = weekOf(table);
   if (!(fromWeek > 0) || !dateParts) return { table, adjusted: null };
+  const owner = weekOwner(dateParts.y, dateParts.m, dateParts.d);
+  if (!owner) return { table, adjusted: null };
   const sameMonth = !tabMonth ||
-    (dateParts.m === tabMonth.month && (!tabMonth.year || dateParts.y === tabMonth.year));
+    (owner.month === tabMonth.month && (!tabMonth.year || owner.year === tabMonth.year));
   if (!sameMonth) return { table, adjusted: null };
 
-  const toWeek = weekOfDay(dateParts.y, dateParts.m, dateParts.d, MONTH_WEEKS);
+  const toWeek = owner.week <= MONTH_WEEKS ? owner.week : 0;
   if (!toWeek || toWeek === fromWeek) return { table, adjusted: null };
   const target = (tables || []).find(t => t.kind === 'expense' && weekOf(t) === toWeek);
   return target

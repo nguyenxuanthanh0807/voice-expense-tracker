@@ -103,6 +103,61 @@ test('POST /api/submit-expense — tab copy/staging vẫn tự chọn tuần đ�
   assert.strictEqual(other.json.weekAdjusted, undefined);
 });
 
+test('POST /api/submit-expense — 28/12 ghi vào tab tháng 1 tuần 1; tab tháng 12 báo lệch', async () => {
+  const H = fixtures.HEADER.slice();
+  const rows = [
+    ['TỔNG CHI TUẦN 01'],
+    H.slice(),
+    ['', '', '', '', '', '', '', false],
+    ['TỔNG', '=SUM(B3:B3)', '=SUM(C3:C3)', '', '', '', '', ''],
+    [],
+    ['TỔNG CHI TUẦN 05'],
+    H.slice(),
+    ['', '', '', '', '', '', '', false],
+    ['TỔNG', '=SUM(B8:B8)', '=SUM(C8:C8)', '', '', '', '', '']
+  ];
+  const meta = (name, startRowIndex, endRowIndex) => ({
+    name,
+    tableId: 'tbl-' + name,
+    range: { startRowIndex, endRowIndex, startColumnIndex: 0, endColumnIndex: H.length },
+    columnProperties: H.map((columnName, columnIndex) => ({
+      columnIndex,
+      columnName,
+      columnType: columnIndex === 0 ? 'DATE'
+        : columnIndex === 7 ? 'BOOLEAN'
+          : columnIndex === 6 ? 'CURRENCY' : 'TEXT'
+    }))
+  });
+  const wb = fixtures.workbook();
+  wb[0].title = 'THÁNG 1-2027';
+  wb[0].rows = rows;
+  wb[0].tables = [meta('TỔNG CHI TUẦN 01', 1, 4), meta('TỔNG CHI TUẦN 05', 6, 9)];
+  wb[0].protectedRanges = [];
+  fake.load(wb);
+  app.invalidateUsersCache();
+
+  // 28/12/2026 thuộc tháng 1/2027 tuần 1 → không bị chặn lệch tháng, tự chọn Tuần 01
+  const r = await api('POST', '/api/submit-expense', submit({
+    sheetId: fixtures.TEST_GID,
+    tableKey: 'TỔNG CHI TUẦN 05',
+    date: '28/12/2026 09:00', note: 'Cuối năm 50k', amount: 50000
+  }));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.tableKey, 'TỔNG CHI TUẦN 01');
+  assert.deepStrictEqual(r.json.weekAdjusted, { from: 5, to: 1 });
+
+  // Cùng ngày 28/12 trên tab tháng 12 → 409 lệch tháng (khuyên sang tháng 1)
+  const wbDec = weekWorkbook();
+  fake.load(wbDec);
+  const dec = await api('POST', '/api/submit-expense', submit({
+    sheetId: fixtures.TEST_GID,
+    tableKey: 'TỔNG CHI TUẦN 04',
+    date: '28/12/2026 09:00', note: 'Cuối năm 60k', amount: 60000
+  }));
+  assert.strictEqual(dec.status, 409);
+  assert.strictEqual(dec.json.monthMismatch, true);
+});
+
 test('POST /api/submit-expense — Origin lạ bị chặn (CSRF)', async () => {  const r = await api('POST', '/api/submit-expense', submit(), { origin: 'https://evil.example' });
   assert.strictEqual(r.status, 403);
   assert.match(r.json.error, /Origin/);

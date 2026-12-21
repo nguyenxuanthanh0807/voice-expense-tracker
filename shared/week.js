@@ -4,12 +4,10 @@
 //
 // Quy ước:
 //  - Mỗi tuần bắt đầu Thứ 2, kết thúc Chủ nhật (7 ngày).
-//  - Tuần 1 bắt đầu từ Thứ 2 của tuần chứa mùng 1 (có thể là cuối tháng trước).
-//  - Dữ liệu trong tháng: tuần cuối chỉ chứa các ngày thuộc tháng đó; nhãn vẫn
-//    kéo tới Chủ nhật (có thể sang đầu tháng sau) → nhãn tuần giao thoa có thể
-//    trùng giữa 2 tab kề nhau, nhưng dữ liệu chỉ ghi theo tháng của NGÀY ghi.
-//  - Tối đa 6 tuần/tháng (vd 5/2027, 8/2027); tháng 4 tuần (2/2027) → tuần 5
-//    trở đi để trống, nhãn "DỰ PHÒNG".
+//  - Tuần thuộc THÁNG CỦA CHỦ NHẬT: tuần chứa mùng 1 của tháng nào thì là
+//    tuần 1 của tháng đó (có thể bắt đầu từ cuối tháng trước). Vd 28/12-03/01
+//    là tuần 1 tháng 1; 21/12-27/12 chốt tháng 12.
+//  - Mỗi tháng có 4–5 tuần; tháng 4 tuần thì các bảng thừa để "DỰ PHÒNG".
 //
 // Hàm thuần, không I/O.
 // =====================================================
@@ -40,8 +38,77 @@
     return `${pad2(date.getUTCDate())}/${pad2(date.getUTCMonth() + 1)}`;
   }
 
+  function validYMD(year, month, day) {
+    const y = Number(year);
+    const m = Number(month);
+    const d = Number(day);
+    if (!(y > 1900) || !(m >= 1 && m <= 12)) return null;
+    if (!Number.isInteger(d) || d < 1 || d > daysInMonth(y, m)) return null;
+    return { y, m, d };
+  }
+
   /**
-   * Các tuần của tháng.
+   * Ngày thuộc tháng/tuần nào: tuần tính theo tháng của Chủ nhật.
+   * Vd 28/12/2026 → { year: 2027, month: 1, week: 1 }.
+   * @returns {{year:number, month:number, week:number}|null}
+   */
+  function weekOwner(year, month, day) {
+    const v = validYMD(year, month, day);
+    if (!v) return null;
+    const date = new Date(Date.UTC(v.y, v.m - 1, v.d));
+    const dow = date.getUTCDay(); // 0 = CN
+    const sunday = new Date(date.getTime() + (dow === 0 ? 0 : 7 - dow) * 86400000);
+    const sundayDay = sunday.getUTCDate();
+    return {
+      year: sunday.getUTCFullYear(),
+      month: sunday.getUTCMonth() + 1,
+      week: Math.floor((sundayDay - 1) / 7) + 1
+    };
+  }
+
+  /**
+   * Năm cho ngày thiếu năm (vd gõ "28/12" trong tab THÁNG 1-2027):
+   * chọn năm sao cho ngày đó thuộc đúng tháng/năm của tab (28/12 → 2026).
+   * @returns {number|null} null nếu không có tab tháng hợp lệ
+   */
+  function inferYear(day, month, tabMonth) {
+    const ty = Number(tabMonth && tabMonth.year);
+    const tm = Number(tabMonth && tabMonth.month);
+    if (!(ty > 1900) || !(tm >= 1 && tm <= 12)) return null;
+    const v = validYMD(ty, month, day);
+    if (!v) return null;
+    for (const y of [ty, ty - 1, ty + 1]) {
+      const o = weekOwner(y, v.m, v.d);
+      if (o && o.year === ty && o.month === tm) return y;
+    }
+    return ty;
+  }
+
+  /** Năm cho ngày ghi: năm khách ghi, hoặc suy theo tab (28/12 trong tab tháng 1 → 2026) */
+  function entryYear(day, month, explicitYear, tabMonth, fallbackYear) {
+    if (explicitYear != null) return Number(explicitYear);
+    if (tabMonth && Number(tabMonth.year) > 1900) {
+      const y = inferYear(day, month, tabMonth);
+      return y != null ? y : Number(tabMonth.year);
+    }
+    return Number(fallbackYear);
+  }
+
+  /** Ngày mặc định khi không nói ngày: hôm nay nếu tab là tháng hiện tại theo tuần, không thì cùng ngày trong tháng tab */
+  function defaultEntryDate(tabMonth, today) {
+    const t = { d: today.d, m: today.mo, y: today.y };
+    if (!tabMonth || !(Number(tabMonth.year) > 1900)) return t;
+    const owner = weekOwner(today.y, today.mo, today.d);
+    if (owner && owner.month === Number(tabMonth.month) && owner.year === Number(tabMonth.year)) return t;
+    return {
+      d: Math.min(today.d, daysInMonth(Number(tabMonth.year), Number(tabMonth.month))),
+      m: Number(tabMonth.month),
+      y: Number(tabMonth.year)
+    };
+  }
+
+  /**
+   * Các tuần của tháng (chỉ các tuần có Chủ nhật trong tháng).
    * @returns {Array<{week:number,fromDay:number,toDay:number,label:string,
    *   start:{d:number,m:number,y:number}, end:{d:number,m:number,y:number}}>}
    */
@@ -52,36 +119,29 @@
     const firstSunday = firstDow === 0 ? 1 : 1 + (7 - firstDow);
 
     const out = [];
-    let day = 1;
-    for (let week = 1; week <= maxWeeks && day <= days; week++) {
-      const to = week === 1 ? firstSunday : Math.min(day + 6, days);
-
-      // Thứ 2 của tuần chứa ngày bắt đầu (có thể thuộc tháng trước)
-      const startDate = week === 1
-        ? new Date(Date.UTC(year, month - 1, 1 - (firstDow === 0 ? 6 : firstDow - 1)))
-        : new Date(Date.UTC(year, month - 1, day));
-      // Chủ nhật của tuần (có thể sang đầu tháng sau)
-      const endDate = new Date(startDate.getTime() + 6 * 86400000);
+    for (let week = 1; week <= maxWeeks; week++) {
+      const sundayDay = firstSunday + 7 * (week - 1);
+      if (sundayDay > days) break;
+      const endDate = new Date(Date.UTC(year, month - 1, sundayDay));
+      const startDate = new Date(endDate.getTime() - 6 * 86400000);
 
       out.push({
         week,
-        fromDay: day,
-        toDay: to,
+        fromDay: week === 1 ? 1 : sundayDay - 6,
+        toDay: sundayDay,
         label: `${dm(startDate)}-${dm(endDate)}`,
         start: { d: startDate.getUTCDate(), m: startDate.getUTCMonth() + 1, y: startDate.getUTCFullYear() },
         end: { d: endDate.getUTCDate(), m: endDate.getUTCMonth() + 1, y: endDate.getUTCFullYear() }
       });
-      day = to + 1;
     }
     return out;
   }
 
-  /** Ngày `day` thuộc tuần số mấy (1..6); 0 nếu không hợp lệ */
+  /** Ngày `day` thuộc tuần số mấy CỦA THÁNG (year, month); 0 nếu thuộc tháng khác/không hợp lệ */
   function weekOfDay(year, month, day, maxWeeks = MAX_WEEK) {
-    const d = Number(day);
-    if (!(d >= 1 && d <= 31)) return 0;
-    const hit = weekRanges(year, month, maxWeeks).find(r => d >= r.fromDay && d <= r.toDay);
-    return hit ? hit.week : 0;
+    const o = weekOwner(year, month, day);
+    if (!o || o.year !== Number(year) || o.month !== Number(month)) return 0;
+    return o.week <= maxWeeks ? o.week : 0;
   }
 
   /** Nhãn cho đủ `maxWeeks` bảng: tuần không có → "DỰ PHÒNG" */
@@ -132,6 +192,10 @@
     EMPTY_LABEL_RE,
     pad2,
     daysInMonth,
+    weekOwner,
+    inferYear,
+    entryYear,
+    defaultEntryDate,
     weekRanges,
     weekOfDay,
     weekLabelsForMonth,

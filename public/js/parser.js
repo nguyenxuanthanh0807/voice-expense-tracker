@@ -295,6 +295,9 @@ const Parser = (function () {
     return `${p.d}/${p.mo}/${p.y}`;
   }
 
+  const wk = () => (typeof window !== 'undefined' && window.WeekLabels) ||
+    (typeof require === 'function' ? require('../../shared/week.js') : null);
+
   /**
    * Tháng của tab đang mở (server render `window.SHEET_MONTH`).
    * null = tab không phải tab tháng (du lịch, bản sao staging…).
@@ -306,10 +309,6 @@ const Parser = (function () {
     const year = Number(v.year);
     if (!(month >= 1 && month <= 12) || !(year > 1900)) return null;
     return { month, year };
-  }
-
-  function daysInMonth(year, month) {
-    return new Date(Date.UTC(year, month, 0)).getUTCDate();
   }
 
   /** Cộng/trừ ngày trên {d,m,y} (dùng UTC để qua tháng/năm vẫn đúng) */
@@ -343,20 +342,17 @@ const Parser = (function () {
       const d = parseInt(m[1], 10);
       const mo = parseInt(m[2], 10);
       // Thiếu năm → năm của tab đang mở (vd ghi "15/3" trong tab THÁNG 3-2027
-      // phải ra 15/3/2027, không phải 2026)
-      let y = m[3] ? parseInt(m[3], 10) : (tab ? tab.year : today.y);
+      // phải ra 15/3/2027); gõ "28/12" trong tab THÁNG 1-2027 → 28/12/2026
+      let y = wk().entryYear(d, mo, m[3] ? parseInt(m[3], 10) : null, tab, today.y);
       if (y < 100) y += 2000;
       if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
         return `${d}/${mo}/${y}`;
       }
     }
 
-    // Không nói ngày → đang mở tab tháng khác tháng hiện tại (ghi trước/ghi bù)
-    // thì mặc định cùng ngày trong tháng của tab (kẹp theo số ngày của tháng).
-    if (tab && (tab.month !== today.mo || tab.year !== today.y)) {
-      const d = Math.min(today.d, daysInMonth(tab.year, tab.month));
-      return `${d}/${tab.month}/${tab.year}`;
-    }
+    // Không nói ngày → tab tháng khác tháng hiện tại (theo tuần) thì cùng ngày trong tháng tab
+    const cur = tab ? wk().defaultEntryDate(tab, today) : null;
+    if (cur && (cur.m !== today.mo || cur.y !== today.y)) return `${cur.d}/${cur.m}/${cur.y}`;
     return partsToDate(today);
   }
 

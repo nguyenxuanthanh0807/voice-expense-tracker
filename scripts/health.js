@@ -3,7 +3,7 @@
 // HEALTH — kiểm tra cấu trúc tất cả tab dữ liệu (CHỈ ĐỌC)
 //
 // Dùng: npm run health
-// Kiểm tra: đủ bảng tuần (kể cả tháng 6 tuần), cột tiền/ngày, bảng thu nhập.
+// Kiểm tra: đủ bảng tuần (mỗi tháng 4–5 tuần), cột tiền/ngày, bảng thu nhập.
 // KHÔNG ghi gì vào Sheet.
 // =====================================================
 'use strict';

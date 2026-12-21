@@ -13,10 +13,11 @@ nhầm vào tab tháng cũ.
 
 - Tab pin (`SHEET_GID`) quyết định chế độ:
   - Pin là tab tháng (`THÁNG 12`, `THÁNG 12-2026`): app tự mở tab của **tháng hiện
-    tại theo giờ VN** khi tab đó tồn tại.
+    tại theo tuần** (tuần chứa mùng 1 thuộc tháng đó) khi tab đó tồn tại.
   - Pin không phải tab tháng (`Bản sao của …`, `DU LỊCH …`): app **giữ nguyên pin**.
-- Hôm nay 14/12/2026 → production vẫn mở `THÁNG 12`.
-- 1/1/2027 có `THÁNG 1-2027` → tự mở tab tháng 1.
+- Hôm nay 14/12/2026 → production vẫn mở `THÁNG 12` (tuần `21/12-27/12` chốt tháng 12).
+- Từ **28/12/2026** (tuần `28/12-03/01`) có `THÁNG 1-2027` → tự mở tab tháng 1;
+  ngày `28–31/12` ghi vào `THÁNG 1-2027` · Tuần 01, tính vào tổng tháng 1.
 - Pin sớm tháng sau (`THÁNG 1-2027`) → app giữ tháng 1, không kéo về tháng 12.
 - Chưa tạo tab tháng mới → vẫn mở tab cũ + banner cảnh báo; ghi ngày lệch tháng
   sẽ bị **hỏi xác nhận** (409 `monthMismatch`).
@@ -28,13 +29,16 @@ Mở đúng tab tháng muốn ghi (vd `THÁNG 3-2027` dù chưa tới tháng 3) 
 
 - **Ngày mặc định theo tháng của tab**: hôm nay 15/12/2026, mở `THÁNG 3-2027` mà không
   nói ngày → app điền `15/3/2027` (cùng ngày, kẹp theo số ngày của tháng; tháng 2 → 28).
-- **Thiếu năm → lấy năm của tab**: "15/3" trong `THÁNG 3-2027` → `15/3/2027`.
+- **Thiếu năm → suy theo tháng của tab**: "15/3" trong `THÁNG 3-2027` → `15/3/2027`;
+  "28/12" trong `THÁNG 1-2027` → `28/12/2026` (tuần 1 tháng 1 bắt đầu từ 28/12).
   Ghi đủ năm thì tôn trọng năm khách ghi (`15/3/2026` vẫn là 2026).
 - Bảng tuần tự chọn theo ngày: `15/3/2027` → `TUẦN 03` của tháng 3.
 - Banner dashboard báo *"Đang mở THÁNG 3-2027 — khoản ghi vào đây sẽ tính cho Tháng 3/2027"*
   và chỉ đường về tab tháng hiện tại.
-- **Tổng tháng tính theo NGÀY ghi**, không theo tên tab. Cố ghi ngày tháng 12 vào tab
-  tháng 3 → app hỏi xác nhận; nếu vẫn ghi, khoản đó **không** vào tổng tháng 3.
+- **Tổng tháng tính theo tháng của TUẦN** (tuần chứa mùng 1), không theo tên tab:
+  `28–31/12` thuộc tháng 1/2027 nên tính vào tổng tháng 1 (không vào tháng 12). Cố ghi
+  ngày tháng 12 (vd `21/12`) vào tab tháng 3 → app hỏi xác nhận; nếu vẫn ghi, khoản đó
+  **không** vào tổng tháng 3.
 - Tab tháng đang **ẩn** trong Google Sheets không hiện trong ô chọn → unhide trước khi ghi.
 
 ## Backup trước khi sửa tab thật

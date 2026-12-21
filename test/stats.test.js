@@ -219,4 +219,38 @@ test('isValidMonth / parseDateParts / currentMonthVN', () => {
 
   assert.strictEqual(currentMonthVN('7/12/2026'), '2026-12');
   assert.strictEqual(currentMonthVN('7/1/2026'), '2026-01');
+  // 28/12 thuộc tháng 1/2027 (tuần chứa mùng 1); 27/12 vẫn tháng 12
+  assert.strictEqual(currentMonthVN('27/12/2026'), '2026-12');
+  assert.strictEqual(currentMonthVN('28/12/2026'), '2027-01');
+});
+
+test('summarizeMonth — 28-31/12 tính vào tháng 1 (bảng tuần 1), không tính vào tháng 12', () => {
+  const rows = [
+    HEADER.slice(),
+    ['28/12/2026 08:00', '', 50000, '', '', 'đồ ăn', 50000, false],
+    ['31/12/2026 09:00', '', 20000, '', '', 'xăng', 20000, false],
+    ['1/1/2027 10:00', '', 30000, '', '', 'cà phê', 30000, false]
+  ];
+  const table = {
+    label: 'TỔNG CHI TUẦN 01', key: 'TỔNG CHI TUẦN 01',
+    headerRow: 0, lastDataRow: 3, dateCol: 0, noteCol: 5, amountCol: 6,
+    columnNames: HEADER.slice()
+  };
+  const jan = summarizeMonth(rows, table, '2027-01');
+  assert.strictEqual(jan.total, 100000);
+  assert.strictEqual(jan.count, 3);
+  assert.strictEqual(jan.byWeek[0].week, 1);
+  assert.strictEqual(jan.byWeek[0].total, 100000);
+  assert.strictEqual(jan.byWeek[0].from, 1);
+  assert.strictEqual(jan.byWeek[0].to, 3);
+  assert.strictEqual(jan.byWeek[0].label, '28/12-03/01');
+  // Ngày 28-31/12 không nhét vào ô ngày 28-31 của tháng 1
+  assert.strictEqual(jan.byDay[0].total, 30000);
+  assert.strictEqual(jan.byDay[27].total, 0);
+  assert.strictEqual(jan.byDay[30].total, 0);
+
+  // Tháng 12 không nhận các dòng 28-31/12 (kể cả nằm trong tab tháng 12)
+  const dec = summarizeMonth(rows, table, '2026-12');
+  assert.strictEqual(dec.total, 0);
+  assert.strictEqual(dec.count, 0);
 });

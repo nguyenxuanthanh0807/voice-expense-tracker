@@ -118,7 +118,7 @@ app.post('/api/submit-expense', requireLogin,
     const focused = tableManual === true
       ? { table, adjusted: null }
       : pickWeekTable(tables, table,
-        entryDateParts(date, tabMonth && tabMonth.year), tabMonth);
+        entryDateParts(date, tabMonth && tabMonth.year, tabMonth), tabMonth);
     table = focused.table;
     const weekAdjusted = focused.adjusted;
 

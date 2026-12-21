@@ -33,6 +33,15 @@ test('pickWeekTable — đang ở bảng tuần thì chuyển theo ngày', () =>
   const otherMonth = pickWeekTable(list, list[0], { d: 9, m: 12, y: 2026 }, { month: 1, year: 2027 });
   assert.strictEqual(otherMonth.table.key, 'TỔNG CHI TUẦN 01');
 
+  // 28/12/2026 thuộc tháng 1/2027 tuần 1 (dù ngày là tháng 12)
+  const dec28 = pickWeekTable(list, list[2], { d: 28, m: 12, y: 2026 }, { month: 1, year: 2027 });
+  assert.strictEqual(dec28.table.key, 'TỔNG CHI TUẦN 01');
+  assert.deepStrictEqual(dec28.adjusted, { from: 3, to: 1 });
+  // 27/12/2026 vẫn thuộc tháng 12 → tab tháng 1 giữ nguyên
+  const dec27 = pickWeekTable(list, list[0], { d: 27, m: 12, y: 2026 }, { month: 1, year: 2027 });
+  assert.strictEqual(dec27.table.key, 'TỔNG CHI TUẦN 01');
+  assert.strictEqual(dec27.adjusted, null);
+
   // Không phải bảng tuần → giữ nguyên
   const ledger = { key: 'TIỀN CHI CỦA ANH', label: 'TIỀN CHI CỦA ANH', kind: 'expense' };
   assert.strictEqual(

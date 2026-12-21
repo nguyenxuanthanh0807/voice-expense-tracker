@@ -28,18 +28,18 @@ test('isWeeklyTable / weekNumberOf — nhận diện bảng tuần, bỏ bảng 
   assert.strictEqual(weekNumberOf(weekTable(6)), 6);
 });
 
-test('checkSheetHealth — tháng 6 tuần (5/2027) đủ 6 bảng + thu nhập thì OK', () => {
-  const tables = [1, 2, 3, 4, 5, 6].map(n => weekTable(n)).concat([incomeTable]);
+test('checkSheetHealth — tháng 5/2027 cần 5 bảng tuần, đủ 5 + thu nhập thì OK', () => {
+  const tables = [1, 2, 3, 4, 5].map(n => weekTable(n)).concat([incomeTable]);
   const res = checkSheetHealth({ title: 'THÁNG 5-2027' }, tables);
   assert.strictEqual(res.ok, true);
   assert.deepStrictEqual(res.issues, []);
 });
 
-test('checkSheetHealth — thiếu bảng tuần 06 thì báo lỗi', () => {
-  const tables = [1, 2, 3, 4, 5].map(n => weekTable(n)).concat([incomeTable]);
+test('checkSheetHealth — thiếu bảng tuần 05 thì báo lỗi', () => {
+  const tables = [1, 2, 3, 4].map(n => weekTable(n)).concat([incomeTable]);
   const res = checkSheetHealth({ title: 'THÁNG 5-2027' }, tables);
   assert.strictEqual(res.ok, false);
-  assert.ok(res.issues.some(i => i.level === 'error' && /Thiếu bảng tuần 06/.test(i.message)));
+  assert.ok(res.issues.some(i => i.level === 'error' && /Thiếu bảng tuần 05/.test(i.message)));
 });
 
 test('checkSheetHealth — cột tiền TEXT cảnh báo; tab chỉ đọc bỏ qua', () => {
@@ -94,11 +94,11 @@ test('checkWorkbookMeta — cảnh báo tên tab gần đúng và thiếu bảng
   const meta = baseMeta.concat([
     { title: 'THÁNG 1-2027-bản gốc', hidden: true, tables: [] },
     { title: 'THÁNG 5-2027', hidden: true, protectedRanges: [{}],
-      tables: [1, 2, 3, 4, 5].map(metaTable) }
+      tables: [1, 2, 3, 4].map(metaTable) }
   ]);
   const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
   assert.ok(res.issues.some(i => /không đúng quy ước/.test(i.message)));
-  assert.ok(res.issues.some(i => /Chỉ có 5\/6 bảng tuần/.test(i.message)));
+  assert.ok(res.issues.some(i => /Chỉ có 4\/5 bảng tuần/.test(i.message)));
 });
 
 test('checkWorkbookMeta — cảnh báo chưa có Protect ranges và thiếu tab hệ thống', () => {

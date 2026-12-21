@@ -15,7 +15,7 @@ require('dotenv').config();
 const { getSheetsClient, getSpreadsheetMeta, readAllValues } = require('../src/sheets-client');
 const { detectTables, isReadOnlySheet, isBackupSheet } = require('../src/tables');
 const { weekOf } = require('../src/table-options');
-const { weekOfDay, MAX_WEEK } = require('../src/week-labels');
+const { weekOwner } = require('../src/week-labels');
 const { entryDateParts, tabMonthOfTitle } = require('../src/month-tab');
 const { visibleSheets } = require('../src/sheet-meta');
 
@@ -28,7 +28,7 @@ function arg(name, fallback) {
 
 const pad2 = n => String(n).padStart(2, '0');
 
-/** Các dòng lệch tuần của 1 tab: [{ row, table, week, date, dateWeek }] */
+/** Các dòng lệch tuần của 1 tab: [{ row, table, week, date, dateWeek, dateMonth, dateYear }] */
 function findMismatches(rows, tables, tabMonth) {
   const out = [];
   for (const t of tables) {
@@ -37,13 +37,18 @@ function findMismatches(rows, tables, tabMonth) {
     for (let i = t.headerRow + 1; i <= t.lastDataRow; i++) {
       const row = rows[i] || [];
       const dateCell = row[t.dateCol];
-      const parts = entryDateParts(dateCell, tabMonth && tabMonth.year);
+      const parts = entryDateParts(dateCell, tabMonth && tabMonth.year, tabMonth);
       if (!parts) continue;
-      if (tabMonth && (parts.m !== tabMonth.month ||
-          (tabMonth.year && parts.y !== tabMonth.year))) continue;
-      const dateWeek = weekOfDay(parts.y, parts.m, parts.d, MAX_WEEK);
-      if (dateWeek && dateWeek !== w) {
-        out.push({ row: i + 1, table: t.key, week: w, date: String(dateCell).trim(), dateWeek });
+      const owner = weekOwner(parts.y, parts.m, parts.d);
+      if (!owner) continue;
+      const inTab = !tabMonth || (owner.month === tabMonth.month &&
+        (!tabMonth.year || owner.year === tabMonth.year));
+      if (!inTab || owner.week !== w) {
+        out.push({
+          row: i + 1, table: t.key, week: w, date: String(dateCell).trim(),
+          dateWeek: owner.week, dateMonth: owner.month, dateYear: owner.year,
+          wrongTab: !inTab
+        });
       }
     }
   }
@@ -80,8 +85,11 @@ function findMismatches(rows, tables, tabMonth) {
     const bad = findMismatches(rows, tables, tabMonthOfTitle(sh.title));
     console.log(`\n📄 ${sh.title}: ${bad.length} dòng lệch tuần`);
     for (const b of bad) {
+      const where = b.wrongTab
+        ? `thuộc Tháng ${b.dateMonth}/${b.dateYear} · Tuần ${pad2(b.dateWeek)}`
+        : `thuộc Tuần ${pad2(b.dateWeek)}`;
       console.log(`  dòng ${b.row} | ${b.table} (Tuần ${pad2(b.week)}) | ` +
-        `ngày ${b.date} → thuộc Tuần ${pad2(b.dateWeek)}`);
+        `ngày ${b.date} → ${where}`);
     }
     total += bad.length;
   }

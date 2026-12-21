@@ -47,7 +47,7 @@ function sharedWeekLib() {
   return null;
 }
 
-/** Ngày "9/1/2027" → tuần 1..6 (Thứ 2 → CN) — tính bằng shared/week.js */
+/** Ngày "9/1/2027" → tuần của tháng (1..5); 0 nếu thuộc tháng khác tab */
 function weekOfDate(dateStr) {
   const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(String(dateStr || '').trim());
   if (!m) return 0;
@@ -56,19 +56,26 @@ function weekOfDate(dateStr) {
   let year = m[3] ? Number(m[3]) : null;
   if (year != null && year < 100) year += 2000;
   if (!(month >= 1 && month <= 12) || day < 1) return 0;
+  const tab = (typeof window !== 'undefined' && window.SHEET_MONTH) || null;
+  const tabYear = tab && Number(tab.year) > 1900 ? Number(tab.year) : null;
+  const lib = sharedWeekLib();
   if (year == null) {
-    // Thiếu năm → ưu tiên năm của tab đang mở (giống parser), rồi mới tới hôm nay.
-    const tab = (typeof window !== 'undefined' && window.SHEET_MONTH) || null;
-    if (tab && Number(tab.year) > 1900) {
-      year = Number(tab.year);
+    // Thiếu năm → ưu tiên tháng của tab đang mở (28/12 trong tab tháng 1 = 2026),
+    // rồi mới tới năm hôm nay.
+    if (tabYear != null) {
+      const inferred = lib && lib.inferYear ? lib.inferYear(day, month, tab) : null;
+      year = inferred != null ? inferred : tabYear;
     } else {
       const today = (window.SERVER_DATES && window.SERVER_DATES.today) || '';
       const y = /\/(\d{4})$/.exec(today);
       year = y ? Number(y[1]) : new Date().getFullYear();
     }
   }
-  const lib = sharedWeekLib();
-  return lib ? lib.weekOfDay(year, month, day) : 0;
+  const owner = lib && lib.weekOwner ? lib.weekOwner(year, month, day) : null;
+  if (!owner) return 0;
+  // Đang mở tab tháng → chỉ trả tuần khi ngày thuộc đúng tháng/năm của tab
+  if (tabYear != null && (owner.year !== tabYear || owner.month !== Number(tab.month))) return 0;
+  return owner.week;
 }
 
 /**

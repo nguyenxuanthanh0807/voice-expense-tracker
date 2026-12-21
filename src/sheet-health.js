@@ -6,7 +6,7 @@
 
 const { normalizeCell } = require('./tables');
 const { isReadOnlySheet, isSystemSheet } = require('./sheet-tabs');
-const { parseMonthTab, foldVN, monthOfDate } = require('./month-tab');
+const { parseMonthTab, foldVN, billingMonthOfDate } = require('./month-tab');
 const { getTodayVN } = require('./time');
 const {
   weekRanges, WEEK_TABLE_RE, ANH_TABLE_RE, INCOME_TABLE_RE
@@ -112,7 +112,7 @@ function checkWorkbookMeta(meta, opts = {}) {
   const list = Array.isArray(meta) ? meta : [];
   const issues = [];
   const add = (level, sheet, message) => issues.push({ level, sheet, message });
-  const today = monthOfDate(opts.todayVN || getTodayVN());
+  const today = billingMonthOfDate(opts.todayVN || getTodayVN());
   const next = today
     ? (today.month === 12 ? { month: 1, year: today.year + 1 } : { month: today.month + 1, year: today.year })
     : null;

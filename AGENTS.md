@@ -198,11 +198,11 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   mẫu sạch (bỏ qua dòng đang tô vàng) → giữ màu nền, font, border, định dạng số,
   checkbox/dropdown; khi bỏ highlight thì khôi phục màu nền gốc, không ghi trắng.
 - Mỗi tab tháng có các bảng `TỔNG CHI TUẦN 01..` theo tuần **Thứ 2 → Chủ nhật**:
-  tuần 1 bắt đầu từ Thứ 2 của tuần chứa mùng 1, nhãn kéo tới Chủ nhật (có thể sang đầu
-  tháng sau). Tháng có 4 tuần (vd 2/2027) thì bảng cuối để `DỰ PHÒNG`; tháng có thể cần
-  **6 bảng** (vd 5/2027, 8/2027). Nhãn tuần giao thoa có thể trùng giữa 2 tab kề nhau,
-  nhưng **dữ liệu chỉ ghi vào tab của tháng NGÀY ghi** (vd 29–31/03 vào Tuần 05 tháng 3;
-  01–04/04 vào Tuần 01 tháng 4) — không ghi trùng.
+  tuần thuộc **tháng của Chủ nhật** (tuần chứa mùng 1 thuộc tháng đó). Vd `21/12-27/12`
+  chốt tháng 12; `28/12-03/01` là **Tuần 01 tháng 1** (ghi vào tab `THÁNG 1-2027`);
+  `29–31/03` → Tuần 01 tháng 4; `26–30/04` → Tuần 01 tháng 5. Mỗi tháng có **4–5 tuần**
+  (không còn 6 tuần); bảng tuần thừa trong tab cũ để trống / `DỰ PHÒNG` (không xoá dòng).
+  Dữ liệu ghi vào tab của **tháng tuần**, không theo tháng của ngày ghi — không ghi trùng.
   App **tự chọn bảng tuần theo ngày ghi** (cả client và server), **trừ khi** khách tự
   chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" của form ghi (`?picked=1` → client gửi
   `tableManual: true`) — khi đó ghi đúng bảng đã chọn, chỉ **nhắc nhở** "⚠️ ngày … thuộc
@@ -211,10 +211,12 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
   Ô chọn ở phần lịch sử chỉ để xem, không ép bảng ghi. Nhãn tuần trên app luôn kèm
   khoảng ngày (`Tuần 03 · 14/12-20/12`) tính theo tháng của tab.
 - Ghi cho **tháng khác** (tab tương lai/tháng cũ): ngày mặc định **theo tháng của tab**
-  (hôm nay 15/12 mở `THÁNG 3-2027` → `15/3/2027`); thiếu năm thì lấy năm của tab;
-  tuần tự chọn theo ngày. Tổng tháng tính theo **NGÀY ghi**, không theo tên tab.
+  (hôm nay 15/12 mở `THÁNG 3-2027` → `15/3/2027`); thiếu năm suy theo tháng của tab
+  (gõ `28/12` trong `THÁNG 1-2027` → `28/12/2026`); tuần tự chọn theo ngày.
+  Tổng tháng tính theo **tháng của tuần** (tuần chứa mùng 1), không theo tên tab.
   Xem `docs/MONTH-ROLLOVER.md`.
-- Qua tháng mới: production tự mở tab `THÁNG M-YYYY` của tháng hiện tại (giờ VN) khi
+- Qua tháng mới: production tự mở tab `THÁNG M-YYYY` của **tháng hiện tại theo tuần**
+  (từ Thứ 2 tuần chứa mùng 1 tháng sau, vd 28/12/2026 → mở `THÁNG 1-2027`) khi
   tab pin `SHEET_GID` cũng là tab tháng; tab staging `Bản sao của …` luôn giữ pin.
   Ghi lệch tháng trả 409 `monthMismatch` (app hỏi xác nhận). Xem `docs/MONTH-ROLLOVER.md`.
   Tắt auto bằng `AUTO_MONTH_TAB=0`.
