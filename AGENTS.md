@@ -100,6 +100,7 @@ Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + comman
 - `ui-ux-pro-max` (+ `ui-styling`, `design-system`, `design`, `brand`, `banner-design`, `slides`) — design system, màu/font, checklist UX/a11y khi làm giao diện. Script Python (chỉ stdlib): máy này không có `python` trên PATH, chạy bằng `uv run --python 3.12 python .opencode/skills/ui-ux-pro-max/scripts/search.py ...`.
 - `graphify` — knowledge graph codebase local (`graphify-out/`, không commit): hỏi kiến trúc bằng `graphify query`, `path`, `explain`, `callers`, `outline`; sau khi sửa code chạy `graphify update .`. Cài bằng `uv tool install graphifyy --python 3.12`.
 - `sheet-ops` — quy trình an toàn khi đụng Google Sheet (luật tuần/tháng, backup, cấm xoá dòng, lệnh kiểm tra).
+- `voice-stt` — pipeline nhận giọng nói (Web Speech/Whisper, tiền xử lý audio, prompt, parser, checklist test tay).
 - `skill-creator` — tạo/cải thiện skill theo chuẩn (nguồn `anthropics/skills`, Apache-2.0).
 
 ## Workflow
