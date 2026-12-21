@@ -3,6 +3,9 @@
 // + thu âm MediaRecorder, chuyển WAV, gọi /api/transcribe
 // =====================================================
 
+const AudioProc = (typeof AudioProcess !== 'undefined' && AudioProcess) ||
+  (typeof require === 'function' ? require('./audio-process.js') : null);
+
 // ---- STT phía server (Cloudflare Whisper) ----
 let serverSttEnabled = false;
 let serverSttBroken = false;
@@ -68,7 +71,10 @@ async function startServerRecording() {
 
   try {
     mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      audio: {
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+        channelCount: { ideal: 1 }
+      }
     });
   } catch (e) {
     setStatus('❌ ' + micErrorMessage(e) + ' Hoặc dùng ô "⌨️ Gõ câu nói" bên dưới.');
@@ -156,6 +162,10 @@ async function onServerRecordingStop() {
   try {
     const blob = new Blob(audioChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
     const wav = await blobToWav16k(blob);
+    if (!wav) {
+      setStatus('😅 Không nghe thấy giọng nói, nói lại gần micro hơn...');
+      return;
+    }
     const r = await postTranscribe(wav);
     if (typeof handleUnauthorized === 'function' && handleUnauthorized(r)) return;
 
@@ -263,7 +273,11 @@ function sttClientError(e) {
   return m || 'Không nhận diện được giọng nói, thử lại nhé.';
 }
 
-/** Chuyển blob âm thanh (webm/mp4) thành WAV 16-bit mono 16kHz */
+/**
+ * Chuyển blob âm thanh (webm/mp4) thành WAV 16-bit mono 16kHz:
+ * lọc ù tần số thấp → cắt khoảng lặng → chuẩn hoá âm lượng.
+ * Trả null nếu không có tiếng nói (không gọi API, khỏi tốn quota).
+ */
 async function blobToWav16k(blob) {
   const buf = await blob.arrayBuffer();
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -272,42 +286,21 @@ async function blobToWav16k(blob) {
   const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
   const src = offline.createBufferSource();
   src.buffer = decoded;
-  src.connect(offline.destination);
+  const hp = offline.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 80;
+  src.connect(hp);
+  hp.connect(offline.destination);
   src.start();
   const rendered = await offline.startRendering();
-  const data = rendered.getChannelData(0);
+  let data = rendered.getChannelData(0);
   try { await ctx.close(); } catch (e) {}
-  return encodeWav(data, rate);
-}
-
-/** Mã hoá PCM float thành file WAV 16-bit */
-function encodeWav(samples, sampleRate) {
-  const buffer = new ArrayBuffer(44 + samples.length * 2);
-  const view = new DataView(buffer);
-  const writeStr = (off, s) => {
-    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
-  };
-  writeStr(0, 'RIFF');
-  view.setUint32(4, 36 + samples.length * 2, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  view.setUint32(40, samples.length * 2, true);
-  let off = 44;
-  for (let i = 0; i < samples.length; i++, off += 2) {
-    const s = Math.max(-1, Math.min(1, samples[i]));
-    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-  }
-  return buffer;
+  data = AudioProc.trimSilence(data, rate);
+  if (!AudioProc.hasSpeech(data, rate)) return null;
+  data = AudioProc.normalizePeak(data);
+  return AudioProc.encodeWav(data, rate);
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { isTransientSttError, sttClientError, encodeWav };
+  module.exports = { isTransientSttError, sttClientError, encodeWav: AudioProc.encodeWav };
 }

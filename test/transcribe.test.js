@@ -83,7 +83,11 @@ test('buildSttRequest — model turbo gửi JSON + language vi', () => {
   assert.strictEqual(body.task, 'transcribe');
   assert.strictEqual(body.vad_filter, true);
   assert.strictEqual(body.condition_on_previous_text, false);
+  assert.strictEqual(body.no_speech_threshold, 0.6);
+  assert.strictEqual(body.hallucination_silence_threshold, 1.5);
   assert.match(body.initial_prompt, /tiếng Việt/);
+  assert.match(body.initial_prompt, /anh trả/);
+  assert.match(body.initial_prompt, /nghìn/);
 });
 
 test('buildSttRequest — model cũ gửi binary (không có tham số language)', () => {

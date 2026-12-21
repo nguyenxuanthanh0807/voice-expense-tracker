@@ -281,3 +281,24 @@ test('parse — tự sửa "Sang" thành danh mục Xăng', () => {
   assert.strictEqual(r.category, 'Xăng');
   assert.match(r.note, /xăng/);
 });
+
+test('parse — bỏ từ đệm khi parse, giữ câu gốc ở note', () => {
+  const r = Parser.parse('ừ thì cà phê 30 nghìn anh trả nha');
+  assert.strictEqual(r.amount, 30000);
+  assert.strictEqual(r.category, 'Cà phê');
+  assert.strictEqual(r.payer, 'anh');
+  assert.match(r.note, /ừ thì/);
+});
+
+test('parse — không bỏ "em" (người trả) khi lọc từ đệm', () => {
+  const r = Parser.parse('ờ em trả cà phê 20 nghìn nhé');
+  assert.strictEqual(r.payer, 'em');
+  assert.strictEqual(r.amount, 20000);
+});
+
+test('parse — sửa đơn vị tiền mất dấu hay gặp khi ồn', () => {
+  assert.strictEqual(Parser.correctText('50 nghin'), '50 nghìn');
+  assert.strictEqual(Parser.parse('mì cay 50 nghin').amount, 50000);
+  assert.strictEqual(Parser.parse('tiền trọ 2 trieu').amount, 2000000);
+  assert.strictEqual(Parser.parse('tiền trọ 2 trieu').category, 'Tiền nhà');
+});

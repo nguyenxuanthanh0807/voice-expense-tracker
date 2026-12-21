@@ -21,7 +21,10 @@ const _sttTimeout = Number(process.env.STT_TIMEOUT_MS);
 const TRANSCRIBE_TIMEOUT_MS = Number.isFinite(_sttTimeout) && _sttTimeout >= 3000
   ? _sttTimeout : 15 * 1000;
 const STT_INITIAL_PROMPT =
-  'Chi tiêu tiếng Việt: mì cay, cơm tấm, xăng, cà phê, trà sữa, đi chợ, tiền nhà, gửi xe.';
+  'Ghi chép chi tiêu bằng tiếng Việt. Ví dụ: mì cay 50 nghìn, cơm tấm 35 ngàn, ' +
+  'đổ xăng 100 nghìn, cà phê 25 nghìn, trà sữa 30 nghìn, đi chợ 200 nghìn, ' +
+  'tiền nhà 3 triệu, gửi xe 5 nghìn, hai mươi lăm nghìn, một trăm rưỡi, ' +
+  'hai triệu rưỡi, anh trả, em trả, hôm nay, hôm qua, hôm kia.';
 // Giới hạn số email được theo dõi: tránh Map phình vô hạn nếu có nhiều tài khoản.
 // Lưu ý: đây là giới hạn BEST-EFFORT theo từng instance (Vercel chạy nhiều instance);
 // lớp bảo vệ thật vẫn là quota của nhà cung cấp STT.
@@ -121,6 +124,8 @@ function buildSttRequest(model, audioBuffer, opts = {}) {
         task: 'transcribe',
         vad_filter: true,
         condition_on_previous_text: false,
+        no_speech_threshold: 0.6,
+        hallucination_silence_threshold: 1.5,
         initial_prompt: prompt
       })
     };
