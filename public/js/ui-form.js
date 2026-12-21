@@ -138,6 +138,7 @@ function bindDatePreview() {
   const input = document.getElementById('pDate');
   if (!input || input.dataset.weekBound) return;
   input.addEventListener('change', () => {
+    if (typeof setFieldError === 'function') setFieldError('pDate', '');
     // Khách đã chọn tay tuần thì giữ nguyên tuần đó; autoSelectTable chỉ tự
     // chọn tuần theo ngày khi chưa chọn tay (TABLE_PICKED = false).
     if (parsedData) autoSelectTable(parsedData.type, true, input.value);
@@ -150,7 +151,10 @@ function bindDatePreview() {
 function bindAmountPreview() {
   const input = document.getElementById('pAmount');
   if (!input || input.dataset.previewBound) return;
-  input.addEventListener('input', updateAmountPreview);
+  input.addEventListener('input', () => {
+    if (typeof setFieldError === 'function') setFieldError('pAmount', '');
+    updateAmountPreview();
+  });
   input.dataset.previewBound = '1';
 }
 

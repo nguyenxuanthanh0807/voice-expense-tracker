@@ -9,6 +9,33 @@ let pendingRequestId = '';
 let pendingSignature = '';
 let lastSubmitAmbiguous = false;
 
+/** Gắn/bỏ lỗi inline cho 1 ô (aria-invalid + hint cạnh ô) */
+function setFieldError(id, msg) {
+  const input = document.getElementById(id);
+  const err = document.getElementById(id + 'Error');
+  if (input) {
+    if (msg && typeof input.setAttribute === 'function') input.setAttribute('aria-invalid', 'true');
+    else if (!msg && typeof input.removeAttribute === 'function') input.removeAttribute('aria-invalid');
+  }
+  if (err) {
+    err.textContent = msg || '';
+    err.hidden = !msg;
+  }
+}
+
+function clearFieldErrors() {
+  setFieldError('pDate', '');
+  setFieldError('pAmount', '');
+}
+
+function failFieldValidation(id, msg, btn) {
+  setFieldError(id, msg);
+  showToast(msg, 'err');
+  btn.textContent = 'Ghi vào Google Sheet';
+  btn.disabled = false;
+  submitting = false;
+}
+
 function newRequestId() {
   try {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -56,6 +83,7 @@ async function submitToSheet() {
   btn.textContent = 'Đang ghi...';
 
   try {
+    clearFieldErrors();
     const tableSelect = document.getElementById('tableSelect');
     const sheetSelect = document.getElementById('sheetSelect');
 
@@ -75,17 +103,16 @@ async function submitToSheet() {
     const noteVal = noteInput ? (noteInput.value || '').trim() : '';
 
     if (!amountVal && !noteVal && !categoryVal) {
-      showToast('Chưa có số tiền hoặc nội dung để ghi', 'err');
-      btn.textContent = 'Ghi vào Google Sheet';
-      btn.disabled = false;
-      submitting = false;
+      failFieldValidation('pAmount', 'Chưa có số tiền hoặc nội dung để ghi', btn);
       return;
     }
     if (!isValidDateInput(dateVal)) {
-      throw new Error('Ngày không hợp lệ — dùng dạng 4/12/2026 hoặc 4/12.');
+      failFieldValidation('pDate', 'Ngày không hợp lệ — dùng dạng 4/12/2026 hoặc 4/12.', btn);
+      return;
     }
     if (amountVal < 0) {
-      throw new Error('Số tiền không được âm.');
+      failFieldValidation('pAmount', 'Số tiền không được âm.', btn);
+      return;
     }
 
     // Khách tự chọn bảng tuần nhưng ngày lệch tuần → KHÔNG chặn, chỉ nhắc sau

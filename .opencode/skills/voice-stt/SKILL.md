@@ -43,9 +43,10 @@ Thứ tự trong `blobToWav16k`:
 - Lỗi dịch sang tiếng Việt ở `sttErrorMessage`; lỗi mạng/chậm là tạm thời, hết quota thì
   chuyển fallback Web Speech (`serverSttBroken`).
 
-## 4. Parser (`public/js/parser.js` + `shared/parser-dict.js`)
+## 4. Parser (`public/js/parser.js` + `shared/parser-dict.js` + `shared/parser-amount.js`)
 
-- Từ điển `CATEGORY_RULES` + `CORRECTIONS` ở `shared/parser-dict.js` (sửa ở đó, không nhồi lại parser).
+- Từ điển `CATEGORY_RULES` + `CORRECTIONS` ở `shared/parser-dict.js`; parse số tiền ở
+  `shared/parser-amount.js` (sửa ở đó, không nhồi lại parser).
 - `correctText` sửa lỗi ASR theo cụm (ưu tiên cụm dài); `stripFillers` bỏ từ đệm
   ("ừ, ờ, à, thì, nha, nhé" — **không** bỏ "anh"/"em").
 - `parse` trả `{ date, amount, payer, category, note, type, typeSource, tab }`;

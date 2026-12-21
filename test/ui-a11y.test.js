@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 const uiCode = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'ui.js'), 'utf8');
 const uiFormCode = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'ui-form.js'), 'utf8');
+const uiSubmitCode = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'ui-submit.js'), 'utf8');
 
 function loadUi() {
   const attrs = {};
@@ -57,6 +58,30 @@ function loadForm(win) {
   sandbox.updateAmountPreview = () => {};
   return { sandbox, els, calls };
 }
+
+test('setFieldError — gắn aria-invalid + hiện/ẩn hint lỗi cạnh ô', () => {
+  const attrs = {};
+  const input = {
+    setAttribute(k, v) { attrs[k] = v; },
+    removeAttribute(k) { delete attrs[k]; }
+  };
+  const err = { textContent: '', hidden: true };
+  const sandbox = {
+    console,
+    document: {
+      getElementById: id => ({ pDate: input, pDateError: err }[id] || null)
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(uiSubmitCode, sandbox);
+  sandbox.setFieldError('pDate', 'Ngày không hợp lệ');
+  assert.strictEqual(attrs['aria-invalid'], 'true');
+  assert.strictEqual(err.textContent, 'Ngày không hợp lệ');
+  assert.strictEqual(err.hidden, false);
+  sandbox.setFieldError('pDate', '');
+  assert.strictEqual(attrs['aria-invalid'], undefined);
+  assert.strictEqual(err.hidden, true);
+});
 
 test('showParsedPanel — cuộn tới khung kết quả, giảm chuyển động khi reduced-motion', () => {
   const reduce = loadForm({ matchMedia: () => ({ matches: true }) });

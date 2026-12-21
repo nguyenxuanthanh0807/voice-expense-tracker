@@ -33,7 +33,7 @@ src/
   routes/                 # pages, auth, api, stt, advice, goals, payer
 views/                    # EJS: welcome, dashboard, stats
 public/                   # parser.js, recognition.js, ui-*.js, stats-*.js, sw.js, icons
-shared/                   # module thuần dùng chung server + browser (week.js, format.js)
+shared/                   # module thuần dùng chung server + browser (week.js, format.js, parser-dict.js, parser-amount.js)
 scripts/                  # check, explain, audit, E2E, migrate...
 test/                     # node:test
 test-support/             # Sheets giả (in-memory) + fixtures cho test route

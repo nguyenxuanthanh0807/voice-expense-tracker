@@ -10,7 +10,7 @@
     .header {
       background: linear-gradient(135deg, #4c5bd4 0%, #764ba2 100%);
       color: white;
-      padding: 16px 22px;
+      padding: calc(16px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) 16px calc(22px + env(safe-area-inset-left));
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -252,6 +252,9 @@
       color: #1e7b34; margin: -2px 0 6px;
     }
     .amount-preview.bad { color: #c0392b; }
+    .field-error { color: #c0392b; font-size: 12px; line-height: 1.4; margin: -2px 0 6px; }
+    .field-error[hidden] { display: none; }
+    .prow input.v-edit[aria-invalid="true"] { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.2); }
 
     .confidence-warn {
       display: none; margin-top: 8px; font-size: 13px; line-height: 1.45;
@@ -361,7 +364,7 @@
     .undo-bar .undo-close:hover { background: rgba(255,255,255,.12); color: #fff; }
 
     @media (max-width: 520px) {
-      .header { padding: 12px 14px; gap: 8px; }
+      .header { padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 12px calc(14px + env(safe-area-inset-left)); gap: 8px; }
       .header h1 { font-size: 15px; }
       .user-chip { font-size: 12px; gap: 6px; }
       .avatar { width: 26px; height: 26px; }

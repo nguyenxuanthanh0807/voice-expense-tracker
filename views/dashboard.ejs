@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#4c5bd4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Chi tiêu">
@@ -107,7 +107,7 @@
         <h3>Đã phân tích</h3>
         <div class="hint">Sửa lại nếu cần rồi bấm "Ghi vào Google Sheet"</div>
         <div class="prow"><label class="k" for="pDate">Ngày</label>
-          <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026" aria-label="Ngày"></div>
+          <input class="v-edit" id="pDate" type="text" inputmode="numeric" placeholder="4/12/2026" aria-label="Ngày"></div><p class="field-error" id="pDateError" role="alert" hidden></p>
         <% if (categoryCol >= 0) { %>
           <div class="prow"><label class="k" for="pCategory">Nội dung</label>
             <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)" aria-label="Nội dung"></div>
@@ -126,7 +126,7 @@
         <% } %>
         <div class="prow"><label class="k" for="pAmount">Số tiền</label>
           <input class="v-edit" id="pAmount" type="number" inputmode="numeric" min="0" step="1000" placeholder="0" aria-label="Số tiền"></div>
-        <div class="amount-preview" id="amountPreview"></div>
+        <div class="amount-preview" id="amountPreview"></div><p class="field-error" id="pAmountError" role="alert" hidden></p>
         <% if (payerCol >= 0) { %>
         <div class="prow"><label class="k" for="pPayer">Ai trả</label>
           <select class="v-edit" id="pPayer" aria-label="Ai trả">
@@ -328,7 +328,7 @@
     });
   </script>
   <script src="/js/nav.js?v=1"></script>
-  <script src="/shared/parser-dict.js?v=1"></script><script src="/js/parser.js?v=31"></script>
+  <script src="/shared/parser-dict.js?v=1"></script><script src="/shared/parser-amount.js?v=1"></script><script src="/js/parser.js?v=32"></script>
   <script src="/js/audio-process.js?v=1"></script>
   <script src="/js/recognition.js?v=31"></script>
   <script src="/js/recognition-server.js?v=5"></script>
@@ -337,11 +337,11 @@
   <script src="/shared/net.js?v=1"></script>
   <script src="/js/ui-draft.js?v=1"></script>
   <script src="/js/ui-table.js?v=3"></script>
-  <script src="/js/ui-form.js?v=9"></script>
+  <script src="/js/ui-form.js?v=10"></script>
   <script src="/js/ui-history-filter.js?v=1"></script>
   <script src="/js/ui-history.js?v=6"></script>
   <script src="/js/ui-edit.js?v=3"></script><script src="/js/ui-help.js?v=2"></script>
-  <script src="/js/ui-submit.js?v=5"></script>
+  <script src="/js/ui-submit.js?v=6"></script>
   <script src="/js/ui.js?v=43"></script>
   <script src="/js/sheets.js?v=4"></script>
   <script src="/js/sw-register.js?v=1"></script>
