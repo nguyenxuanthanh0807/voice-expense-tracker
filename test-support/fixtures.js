@@ -218,11 +218,84 @@ function workbookWithRecentDuplicate(note, amount, dateTime) {
   return workbook({ rows });
 }
 
+const TRAVEL_GOLDEN_DATA_TITLE = 'DU LỊCH ĐÀ LẠT';
+const TRAVEL_GOLDEN_SUMMARY_TITLE = 'TỔNG KẾT ĐÀ LẠT';
+const TRAVEL_GOLDEN_DATA_GID = 1226073559;
+const TRAVEL_GOLDEN_SUMMARY_GID = 1528538788;
+
+/** 2 tab gốc ĐÀ LẠT rút gọn: đủ nhãn ô nhập + khối kế hoạch + công thức trỏ tab dữ liệu */
+function travelTemplateSheets() {
+  const summaryRows = [];
+  const put = (rowNo, col, value) => {
+    while (summaryRows.length < rowNo) summaryRows.push([]);
+    while (summaryRows[rowNo - 1].length <= col) summaryRows[rowNo - 1].push('');
+    summaryRows[rowNo - 1][col] = value;
+  };
+  put(1, 0, 'TỔNG KẾT CHUYẾN ĐI');
+  put(3, 0, 'Chuyến đi'); put(3, 1, 'ĐÀ LẠT'); put(3, 3, 'CHI TIÊU'); put(3, 7, 'KẾ HOẠCH CHI TIẾT');
+  put(4, 0, 'Từ ngày'); put(4, 1, 46380); put(4, 3, 'Ngân sách dự kiến'); put(4, 4, 6500000);
+  put(4, 7, 'Chọn Nhóm từ danh sách; cột Dự kiến tự cộng vào bảng THEO NHÓM ở trên.');
+  put(5, 0, 'Đến ngày'); put(5, 1, 46383);
+  put(5, 3, 'Đã chi'); put(5, 4, `=SUM('${TRAVEL_GOLDEN_DATA_TITLE}'!C2:C)`);
+  ['Ngày', 'Giờ', 'Hoạt động', 'Địa điểm', 'Nhóm', 'Dự kiến', 'Ai trả', 'Ghi chú']
+    .forEach((h, i) => put(5, 7 + i, h));
+  put(6, 3, 'Còn lại (quỹ - đã chi)'); put(6, 4, '=B11-E5');
+  put(6, 7, 46380); put(6, 8, 0.5833333333); put(6, 9, 'Lên xe');
+  put(6, 10, 'Phong Phú'); put(6, 11, 'Di chuyển'); put(6, 12, 750000); put(6, 14, 'chiều đi');
+  put(7, 0, 'QUỸ CHUYẾN ĐI');
+  put(7, 3, 'Còn so ngân sách'); put(7, 4, '=IF(E4>0;E4-E5;"")');
+  put(7, 7, 46381); put(7, 8, 0.375); put(7, 9, 'Đi ăn'); put(7, 11, 'Ăn uống'); put(7, 12, 150000);
+  put(8, 0, 'Anh góp'); put(8, 1, 3500000);
+  put(8, 3, '% đã dùng'); put(8, 4, '=IF(B11>0;E5/B11;IF(E4>0;E5/E4;0))');
+  put(9, 0, 'Em góp'); put(9, 1, 3000000);
+  put(10, 0, 'Quỹ góp'); put(10, 1, 0);
+  put(11, 0, 'Tổng quỹ'); put(11, 1, '=B8+B9+B10');
+  put(12, 0, 'THEO NHÓM');
+  ['Nhóm', 'Dự kiến', 'Thực tế', 'Chênh lệch', 'Kiểm tra']
+    .forEach((h, i) => put(13, i, h));
+  put(14, 0, 'Ăn uống');
+  put(14, 1, '=SUMIF($L$6:$L$35;A14;$M$6:$M$35)');
+  put(14, 2, `=SUMIF('${TRAVEL_GOLDEN_DATA_TITLE}'!E:E;A14;'${TRAVEL_GOLDEN_DATA_TITLE}'!C:C)`);
+  put(14, 3, '=B14-C14');
+  put(21, 0, 'Tổng cộng'); put(21, 1, '=SUM(B14:B20)'); put(21, 2, '=E5');
+  put(24, 0, 'Anh'); put(24, 2, `=SUMIF('${TRAVEL_GOLDEN_DATA_TITLE}'!D:D;TRUE;'${TRAVEL_GOLDEN_DATA_TITLE}'!C:C)`);
+  put(25, 0, 'Em'); put(25, 2, `=SUMPRODUCT(('${TRAVEL_GOLDEN_DATA_TITLE}'!D2:D<>TRUE)*'${TRAVEL_GOLDEN_DATA_TITLE}'!C2:C)`);
+  put(26, 0, 'Tổng Anh + Em'); put(26, 2, '=SUM(C24:C25)');
+  put(27, 0, 'Ghi chú'); put(27, 1, 'Tích "Ai chi" nếu Anh trả; bỏ trống = Em trả.');
+  put(30, 0, 'CHƯA PHÂN NHÓM');
+  put(31, 0, 'Ngày'); put(31, 1, 'Nội dung'); put(31, 2, 'Số tiền');
+  put(36, 7, 'Tổng plan'); put(36, 12, '=SUM($M$6:$M$35)');
+  put(61, 0, `=IFERROR(QUERY('${TRAVEL_GOLDEN_DATA_TITLE}'!A2:F; "select A, B, C where E is null and C > 0"; 0);"")`);
+
+  return [
+    {
+      sheetId: TRAVEL_GOLDEN_DATA_GID,
+      title: TRAVEL_GOLDEN_DATA_TITLE,
+      rows: [
+        ['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết'],
+        ['11/12/2026', 'Vé xe', 1500000, true, 'Di chuyển', '']
+      ]
+    },
+    {
+      sheetId: TRAVEL_GOLDEN_SUMMARY_GID,
+      title: TRAVEL_GOLDEN_SUMMARY_TITLE,
+      rows: summaryRows
+    }
+  ];
+}
+
+function workbookWithTravelTemplate() {
+  return workbook().concat(travelTemplateSheets());
+}
+
 module.exports = {
   TEST_GID, USERS_GID, LOG_GID, SUMMARY_GID,
   TEST_TITLE, USERS_TITLE, LOG_TITLE, SUMMARY_TITLE,
   OWNER, MEMBER, HEADER, LOG_HEADERS, USERS_HEADERS, TABLE_NAME,
   INCOME_HEADER, INCOME_TABLE_NAME,
+  TRAVEL_GOLDEN_DATA_TITLE, TRAVEL_GOLDEN_SUMMARY_TITLE,
+  TRAVEL_GOLDEN_DATA_GID, TRAVEL_GOLDEN_SUMMARY_GID,
   tableMeta, incomeTableMeta, defaultRows, rowsWithoutTemplate,
-  workbook, workbookWithIncome, workbookWithRecentDuplicate
+  workbook, workbookWithIncome, workbookWithRecentDuplicate,
+  travelTemplateSheets, workbookWithTravelTemplate
 };

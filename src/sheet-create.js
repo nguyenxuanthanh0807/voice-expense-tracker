@@ -1,8 +1,9 @@
 // =====================================================
 // SHEET-CREATE — tạo tab mới từ mẫu (du lịch / trống)
 //
-// Chỉ THÊM tab mới; không sửa tab cũ. Nếu lỗi giữa chừng thì xoá
-// đúng các tab vừa tạo (không đụng tab khác).
+// Du lịch: nhân bản từ 2 tab gốc ĐÀ LẠT (sheet-clone.js).
+// Trống: tạo 1 tab dữ liệu cơ bản như trước.
+// Chỉ THÊM tab mới; lỗi giữa chừng thì xoá đúng tab vừa tạo.
 // =====================================================
 
 const { SPREADSHEET_ID } = require('./config');
@@ -11,23 +12,12 @@ const {
 } = require('./sheets-client');
 const { normalizeCell, colLetter } = require('./tables');
 const { buildTemplate } = require('./sheet-templates');
-const { DATE_ONLY_FORMAT, DATE_TIME_FORMAT } = require('./time');
+const { DATE_TIME_FORMAT } = require('./time');
 const {
-  VND_FORMAT, PERCENT_FORMAT,
-  HEADER_BG, SECTION_BG, HEADER_ROW_BG, TOTAL_BG, INPUT_BG, WHITE,
+  VND_FORMAT, HEADER_BG, WHITE,
   repeatCell, setValidation, columnWidth
 } = require('./sheet-style');
-const { planFormatRequests } = require('./sheet-plan');
-
-async function deleteSheets(sheets, ids) {
-  if (!ids || ids.length === 0) return;
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: {
-      requests: ids.map(sheetId => ({ deleteSheet: { sheetId } }))
-    }
-  });
-}
+const { cloneTravelSheet, deleteSheets } = require('./sheet-clone');
 
 async function setupDataSheet(sheets, sheetId, tpl) {
   const lastCol = colLetter(tpl.dataHeaders.length);
@@ -92,143 +82,6 @@ async function setupDataSheet(sheets, sheetId, tpl) {
   });
 }
 
-async function setupSummarySheet(sheets, sheetId, tpl) {
-  const s = tpl.summary;
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: SPREADSHEET_ID,
-    range: `'${tpl.summaryTitle}'!A1:H${s.rows.length}`,
-    valueInputOption: 'USER_ENTERED',
-    requestBody: { values: s.rows }
-  });
-
-  if (s.unassignedFormula && s.unassignedStartRow) {
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: SPREADSHEET_ID,
-      range: `'${tpl.summaryTitle}'!A${s.unassignedStartRow}`,
-      valueInputOption: 'USER_ENTERED',
-      requestBody: { values: [[s.unassignedFormula]] }
-    });
-  }
-
-  const requests = [
-    {
-      updateSheetProperties: {
-        properties: { sheetId, gridProperties: { frozenRowCount: 1 } },
-        fields: 'gridProperties.frozenRowCount'
-      }
-    },
-    columnWidth(sheetId, 0, 200),
-    columnWidth(sheetId, 1, 140),
-    columnWidth(sheetId, 2, 140),
-    columnWidth(sheetId, 3, 130),
-    columnWidth(sheetId, 4, 220),
-    {
-      mergeCells: {
-        range: {
-          sheetId, startRowIndex: 0, endRowIndex: 1,
-          startColumnIndex: 0, endColumnIndex: 5
-        },
-        mergeType: 'MERGE_ALL'
-      }
-    },
-    repeatCell(sheetId, 0, 1, 0, 5, {
-      userEnteredFormat: {
-        backgroundColor: HEADER_BG,
-        textFormat: { bold: true, fontSize: 14, foregroundColor: WHITE },
-        horizontalAlignment: 'CENTER',
-        verticalAlignment: 'MIDDLE'
-      }
-    }, 'userEnteredFormat(backgroundColor,textFormat,horizontalAlignment,verticalAlignment)')
-  ];
-
-  s.sectionRows.forEach(row1 => {
-    const r = row1 - 1;
-    requests.push(repeatCell(sheetId, r, r + 1, 0, 5, {
-      userEnteredFormat: { backgroundColor: SECTION_BG, textFormat: { bold: true } }
-    }, 'userEnteredFormat(backgroundColor,textFormat)'));
-  });
-
-  if (s.headerRow) {
-    const r = s.headerRow - 1;
-    requests.push(repeatCell(sheetId, r, r + 1, 0, 5, {
-      userEnteredFormat: {
-        backgroundColor: HEADER_ROW_BG,
-        textFormat: { bold: true },
-        horizontalAlignment: 'CENTER'
-      }
-    }, 'userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)'));
-  }
-
-  if (s.unassignedHeaderRow) {
-    const r = s.unassignedHeaderRow - 1;
-    requests.push(repeatCell(sheetId, r, r + 1, 0, 3, {
-      userEnteredFormat: {
-        backgroundColor: HEADER_ROW_BG,
-        textFormat: { bold: true },
-        horizontalAlignment: 'CENTER'
-      }
-    }, 'userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)'));
-  }
-
-  if (s.unassignedStartRow) {
-    const r = s.unassignedStartRow - 1;
-    requests.push(repeatCell(sheetId, r, r + 30, 0, 1, {
-      userEnteredFormat: { numberFormat: DATE_ONLY_FORMAT }
-    }, 'userEnteredFormat.numberFormat'));
-    requests.push(repeatCell(sheetId, r, r + 30, 2, 3, {
-      userEnteredFormat: { numberFormat: VND_FORMAT }
-    }, 'userEnteredFormat.numberFormat'));
-  }
-
-  s.inputRows.forEach(row1 => {
-    const r = row1 - 1;
-    const isDate = row1 === s.fromRow || row1 === s.toRow;
-    requests.push(repeatCell(sheetId, r, r + 1, 1, 2, {
-      userEnteredFormat: {
-        backgroundColor: INPUT_BG,
-        numberFormat: isDate ? DATE_ONLY_FORMAT : VND_FORMAT
-      }
-    }, 'userEnteredFormat(backgroundColor,numberFormat)'));
-  });
-
-  // B:D của bảng nhóm (gồm dòng tổng) là tiền
-  requests.push(repeatCell(sheetId, s.categoryStart - 1, s.totalRows[0], 1, 4, {
-    userEnteredFormat: { numberFormat: VND_FORMAT }
-  }, 'userEnteredFormat.numberFormat'));
-
-  // C của bảng người (gồm dòng tổng) là tiền
-  requests.push(repeatCell(sheetId, s.payerStart - 1, s.payerTotal, 2, 3, {
-    userEnteredFormat: { numberFormat: VND_FORMAT }
-  }, 'userEnteredFormat.numberFormat'));
-
-  requests.push(repeatCell(sheetId, s.percentRow - 1, s.percentRow, 1, 2, {
-    userEnteredFormat: { numberFormat: PERCENT_FORMAT }
-  }, 'userEnteredFormat.numberFormat'));
-
-  (s.totalRows || []).forEach(row1 => {
-    const r = row1 - 1;
-    requests.push(repeatCell(sheetId, r, r + 1, 0, 5, {
-      userEnteredFormat: { backgroundColor: TOTAL_BG, textFormat: { bold: true } }
-    }, 'userEnteredFormat(backgroundColor,textFormat)'));
-  });
-
-  requests.push(repeatCell(sheetId, s.noteRow - 1, s.noteRow, 0, 5, {
-    userEnteredFormat: { wrapStrategy: 'WRAP' }
-  }, 'userEnteredFormat.wrapStrategy'));
-
-  // Khối KẾ HOẠCH CHI TIẾT (A:H): màu, định dạng số, dropdown, độ rộng cột
-  if (s.plan) {
-    requests.push(...planFormatRequests(sheetId, s.plan, {
-      categories: tpl.categories
-    }));
-  }
-
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId: SPREADSHEET_ID,
-    requestBody: { requests }
-  });
-}
-
 /**
  * Tạo tab mới từ mẫu.
  * @returns {Promise<{dataSheetId:number,dataTitle:string,summarySheetId:number|null,summaryTitle:string|null}>}
@@ -247,42 +100,40 @@ async function createSheetFromTemplate(sheets, { template, name }) {
     throw new Error(`Tab "${tpl.summaryTitle}" đã tồn tại.`);
   }
 
-  const addRequests = [{ addSheet: { properties: { title: tpl.dataTitle } } }];
-  if (tpl.summaryTitle) {
-    addRequests.push({ addSheet: { properties: { title: tpl.summaryTitle } } });
+  if (template === 'travel') {
+    const result = await cloneTravelSheet(sheets, {
+      name: tpl.name,
+      dataTitle: tpl.dataTitle,
+      summaryTitle: tpl.summaryTitle,
+      meta
+    });
+    invalidateMetaCache();
+    invalidateValuesCache(result.dataTitle);
+    invalidateValuesCache(result.summaryTitle);
+    return result;
   }
 
   const res = await sheets.spreadsheets.batchUpdate({
     spreadsheetId: SPREADSHEET_ID,
-    requestBody: { requests: addRequests }
+    requestBody: { requests: [{ addSheet: { properties: { title: tpl.dataTitle } } }] }
   });
-  const replies = res.data.replies || [];
-  const dataSheetId = replies[0]?.addSheet?.properties?.sheetId;
-  const summarySheetId = tpl.summaryTitle
-    ? replies[1]?.addSheet?.properties?.sheetId
-    : null;
+  const dataSheetId = res.data.replies?.[0]?.addSheet?.properties?.sheetId;
   if (dataSheetId == null) throw new Error('Không tạo được tab dữ liệu.');
 
   try {
     await setupDataSheet(sheets, dataSheetId, tpl);
-    if (tpl.summary && summarySheetId != null) {
-      await setupSummarySheet(sheets, summarySheetId, tpl);
-    }
   } catch (e) {
-    await deleteSheets(sheets, [dataSheetId, summarySheetId].filter(x => x != null))
-      .catch(() => {});
+    await deleteSheets(sheets, [dataSheetId]).catch(() => {});
     throw e;
   }
 
   invalidateMetaCache();
   invalidateValuesCache(tpl.dataTitle);
-  if (tpl.summaryTitle) invalidateValuesCache(tpl.summaryTitle);
-
   return {
     dataSheetId,
     dataTitle: tpl.dataTitle,
-    summarySheetId,
-    summaryTitle: tpl.summaryTitle
+    summarySheetId: null,
+    summaryTitle: null
   };
 }
 

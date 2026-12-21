@@ -53,6 +53,9 @@ module.exports = function register(app) {
         if (msg.includes('đã tồn tại')) {
           return res.status(409).json({ error: msg });
         }
+        if (msg.includes('tab mẫu gốc')) {
+          return res.status(500).json({ error: msg });
+        }
         console.error('Create sheet error:', err);
         return res.status(500).json({
           error: 'Không tạo được sổ mới.', detail: msg

@@ -16,6 +16,7 @@
 
 const Module = require('module');
 const fmt = require('./fake-format');
+const ops = require('./fake-sheet-ops');
 
 let state = { sheets: [], batchLog: [], valueWrites: [], appends: [] };
 // Số lần app xoá cache metadata (writer gọi sau khi chèn dòng) — dùng cho test.
@@ -207,13 +208,6 @@ function applyDeleteDimension(sheet, req) {
   sheet.rowCount -= count;
 }
 
-function applyUpdateTable(sheet, req) {
-  const table = req.updateTable && req.updateTable.table;
-  if (!table) return;
-  const target = (sheet.tables || []).find(t => t.tableId === table.tableId);
-  if (target && table.columnProperties) target.columnProperties = clone(table.columnProperties);
-}
-
 function applyAppendCells(sheet, req) {
   const rows = (req.appendCells && req.appendCells.rows) || [];
   let last = 0;
@@ -228,26 +222,6 @@ function applyAppendCells(sheet, req) {
         : (v.numberValue != null ? v.numberValue
           : (v.boolValue != null ? v.boolValue : ''));
       setCell(sheet, last + i + 1, c + 1, val);
-    });
-  });
-}
-
-function applyUpdateCells(sheet, req) {
-  const { range, rows } = req.updateCells || {};
-  if (!range || !rows) return;
-  const startRow = range.startRowIndex || 0;
-  const startCol = range.startColumnIndex || 0;
-  rows.forEach((row, i) => {
-    ((row && row.values) || []).forEach((cell, j) => {
-      const v = cell && cell.userEnteredValue;
-      if (!v || Object.keys(v).length === 0) {
-        setCell(sheet, startRow + i + 1, startCol + j + 1, '');
-        return;
-      }
-      const val = v.stringValue != null ? v.stringValue
-        : (v.numberValue != null ? v.numberValue
-          : (v.boolValue != null ? v.boolValue : ''));
-      setCell(sheet, startRow + i + 1, startCol + j + 1, val);
     });
   });
 }
@@ -288,13 +262,16 @@ async function spreadsheetsBatchUpdate({ requestBody }) {
       if (sheet) fmt.applyCopyPaste(sheet, req);
     } else if (req.updateTable) {
       const sheet = state.sheets.find(s => (s.tables || []).some(t => t.tableId === req.updateTable.table.tableId));
-      if (sheet) applyUpdateTable(sheet, req);
+      if (sheet) ops.applyUpdateTable(sheet, req);
     } else if (req.appendCells) {
       const sheet = sheetById(req.appendCells.sheetId);
       if (sheet) applyAppendCells(sheet, req);
     } else if (req.updateCells) {
       const sheet = sheetById(req.updateCells.range.sheetId);
-      if (sheet) applyUpdateCells(sheet, req);
+      if (sheet) ops.applyUpdateCells(sheet, req, setCell);
+    } else if (req.setDataValidation) {
+      const sheet = sheetById(req.setDataValidation.range.sheetId);
+      if (sheet) ops.applySetDataValidation(sheet, req, fmt);
     } else if (req.addSheet) {
       const sheet = applyAddSheet(req);
       replies.push({
@@ -302,6 +279,18 @@ async function spreadsheetsBatchUpdate({ requestBody }) {
           properties: { sheetId: sheet.sheetId, title: sheet.title, index: sheet.index }
         }
       });
+    } else if (req.duplicateSheet) {
+      const src = sheetById(req.duplicateSheet.sourceSheetId);
+      const sheet = src ? ops.applyDuplicateSheet(state, src, req.duplicateSheet) : null;
+      replies.push({
+        duplicateSheet: sheet
+          ? { properties: { sheetId: sheet.sheetId, title: sheet.title, index: sheet.index } }
+          : {}
+      });
+    } else if (req.updateSheetProperties) {
+      const p = (req.updateSheetProperties.properties) || {};
+      const sheet = sheetById(p.sheetId);
+      if (sheet) ops.applyUpdateSheetProperties(sheet, req);
     } else if (req.deleteSheet) {
       applyDeleteSheet(req);
       replies.push({ deleteSheet: {} });

@@ -12,7 +12,7 @@
 
 require('dotenv').config();
 const app = require('../server');
-const { buildTemplate } = require('../src/sheet-templates');
+const { buildTemplate, TRAVEL_GOLDEN } = require('../src/sheet-templates');
 const { createSheetFromTemplate } = require('../src/sheet-create');
 const { normalizeCell } = require('../src/tables');
 
@@ -52,6 +52,15 @@ const TEMPLATE = arg('template', 'travel');
   if (clash.length > 0) {
     console.error(`\n❌ Đã tồn tại: ${clash.join(', ')}`);
     process.exit(1);
+  }
+
+  if (TEMPLATE === 'travel') {
+    const missing = [TRAVEL_GOLDEN.dataTitle, TRAVEL_GOLDEN.summaryTitle]
+      .filter(t => !titles.has(normalizeCell(t)));
+    if (missing.length > 0) {
+      console.error(`\n❌ Thiếu tab mẫu gốc: ${missing.join(', ')}`);
+      process.exit(1);
+    }
   }
 
   if (!YES) {

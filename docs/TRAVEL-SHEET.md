@@ -2,6 +2,11 @@
 
 Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi giọng nói** và **Sheet ghi tay**.
 
+> **Mẫu gốc:** 2 tab `DU LỊCH ĐÀ LẠT` + `TỔNG KẾT ĐÀ LẠT` là khuôn mẫu cho mọi sổ du lịch
+> mới. Không xoá/đổi tên 2 tab này; muốn đổi layout/danh sách nhóm thì sửa trực tiếp
+> trên ĐÀ LẠT rồi các sổ tạo sau sẽ giống theo. Khi tạo sổ mới, app nhân bản 2 tab gốc
+> rồi xoá dữ liệu chuyến cũ (tên chuyến, ngày, tiền góp, ngân sách, plan, khoản chi).
+
 ## Cấu trúc
 
 ### Tab `DU LỊCH ĐÀ LẠT`
@@ -11,29 +16,26 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 
 - **Ngày/Nội dung/Tiền chi**: app tự ghi khi nói.
 - **Ai chi**: checkbox — **tích = Anh trả, bỏ trống = Em trả**.
-- **Nhóm**: chọn từ danh sách: Ăn uống, Di chuyển, Lưu trú, Vé & tour, Mua sắm, Y tế, Khác.
+- **Nhóm**: chọn từ danh sách: Ăn uống, Di chuyển, Lưu trú, Vé & tour, Mua sắm, Y tế, Thuê xe.
 - **Chi tiết**: ghi chú thêm.
 
 ### Tab `TỔNG KẾT ĐÀ LẠT` (chỉ đọc với app)
 
 - Ngày đi / ngày về: bấm vào ô để chỉnh.
-- Quỹ chuyến đi: Anh góp, Em góp, Tổng quỹ.
-- Ngân sách dự kiến, Đã chi, Còn lại, % đã dùng.
+- Quỹ chuyến đi: Anh góp, Em góp, **Quỹ góp**, Tổng quỹ = tổng 3 khoản.
+- Chi tiêu (cột D:E): Ngân sách dự kiến, Đã chi, Còn lại, Còn so ngân sách, % đã dùng.
 - **THEO NHÓM**: `Nhóm | Dự kiến | Thực tế | Chênh lệch | Kiểm tra`.
-  - Cột **Dự kiến**: chị tự nhập.
+  - Cột **Dự kiến**: lấy từ cột Dự kiến của bảng KẾ HOẠCH CHI TIẾT (`SUMIF` theo Nhóm).
   - Cột **Thực tế**: tự tính từ tab dữ liệu.
   - Cột **Chênh lệch** = **Dự kiến − Thực tế**: dương = còn dư, âm = vượt dự kiến.
-    (vd dự kiến 300.000, thực tế 40.000 → `+260.000`; thực tế 310.000 → `-10.000`.)
   - Dòng **Tổng cộng**: tổng dự kiến, tổng thực tế (= Đã chi), chênh lệch.
   - Cột **Kiểm tra** báo `✓ Khớp` / `⚠ N khoản chưa phân nhóm (số tiền)` / `⚠ Dự kiến còn/vượt`.
-- **KẾ HOẠCH CHI TIẾT** (A–H, nằm giữa THEO NGƯỜI và CHƯA PHÂN NHÓM):
+- **KẾ HOẠCH CHI TIẾT** (cột H–O, từ dòng 3):
   `Ngày | Giờ | Hoạt động | Địa điểm | Nhóm | Dự kiến | Ai trả | Ghi chú`.
-  - Cột **Dự kiến** của bảng THEO NHÓM **không nhập tay nữa** mà là
-    `=SUMIF(Nhóm)` trỏ vào bảng này — sửa plan là số dự kiến tự đổi.
+  - Cột **Dự kiến** của bảng THEO NHÓM là `=SUMIF(Nhóm)` trỏ vào bảng này — sửa plan là số dự kiến tự đổi.
   - Dòng **Tổng plan** cộng cả bảng; ô kiểm tra báo `✓ Đã cộng đủ vào THEO NHÓM`
     hoặc `⚠ Lệch …` khi có dòng chưa chọn Nhóm.
   - **Nhóm** lấy đúng danh sách của bảng THEO NHÓM, **Ai trả** chọn `Anh`/`Em` (dropdown).
-  - Khối này phải đứng **trước** CHƯA PHÂN NHÓM vì `QUERY` ở đó tự tràn xuống dưới.
 - **CHƯA PHÂN NHÓM**: bảng nhỏ liệt kê `Ngày | Nội dung | Số tiền` các khoản chưa chọn Nhóm.
 - **THEO NGƯỜI**: Anh/Em theo **Thực tế**; dòng tổng check với **Đã chi**.
 - Trên app, dòng chưa chọn Nhóm được tô cam.
@@ -52,20 +54,15 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 
 - Khi bảng có cột **Nhóm**, form nhập hiện thêm ô **Nhóm** để chọn trước khi ghi.
 - Trong bảng **Lịch sử**, cột **Nhóm** là dropdown; đổi là ghi thẳng vào Sheet.
-- Danh sách nhóm lấy theo mẫu du lịch: Ăn uống, Di chuyển, Lưu trú, Vé & tour, Mua sắm, Y tế, Khác.
+- Danh sách nhóm lấy theo mẫu du lịch: Ăn uống, Di chuyển, Lưu trú, Vé & tour, Mua sắm, Y tế, Thuê xe.
 
 ## Lưu ý
 
 - **Không đổi tên 2 tab** sau khi tạo: công thức tab tổng kết đang trỏ theo tên tab.
 - **Không xoá dòng** trong tab dữ liệu; muốn bỏ dữ liệu thì xoá giá trị ô.
-- Chuyến tạo **trước bản sửa dấu** (công thức `=C-B`) thì chạy `npm run fix:travel-sign`
-  (xem trước) rồi `npm run fix:travel-sign -- --yes` (ghi) để đảo thành `=B-C`.
-  Chỉ đổi cột **D Chênh lệch**, không đụng cột khác.
-- Chuyến tạo **trước bản có bảng kế hoạch** thì chạy
-  `npm run backup:tab -- --sheet "TỔNG KẾT <tên>" --yes` rồi
-  `npm run add-travel-plan -- --sheet "TỔNG KẾT <tên>"` (xem trước) và `-- --yes` (ghi).
-  Script chèn khối plan trước CHƯA PHÂN NHÓM, tạo dòng "mồi" giữ nguyên số dự kiến cũ,
-  rồi đổi cột Dự kiến sang `SUMIF`; chạy lại lần 2 sẽ dừng (không ghi trùng).
+- Chuyến cũ chưa có bảng kế hoạch / chưa đúng layout Đà Lạt thì chạy
+  `node scripts/migrate-travel-sheet.js --name "<tên chuyến>"` (xem trước),
+  backup 2 tab rồi thêm `--yes` để chuyển sang layout mới (giữ dữ liệu cũ).
 - Thêm dòng tay: kéo ô checkbox `Ai chi` xuống để có checkbox cho dòng mới.
 - App tự chèn dòng mới khi hết dòng trống; công thức tổng kết tự cập nhật.
 
@@ -76,7 +73,7 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 1. Mở dashboard.
 2. Bấm **“+ Tạo sổ”** cạnh ô chọn Sheet.
 3. Chọn mẫu **Du lịch**, nhập tên chuyến (vd `ĐÀ NẴNG`).
-4. App tạo 2 tab và tự chuyển sang tab mới.
+4. App nhân bản 2 tab gốc ĐÀ LẠT, xoá dữ liệu cũ và tự chuyển sang tab mới.
 
 Hoặc dùng script:
 

@@ -7,7 +7,7 @@ const assert = require('node:assert');
 
 const {
   buildTemplate, validateName, travelTemplate, blankTemplate, quoteTitle,
-  flipDiffFormula
+  flipDiffFormula, TRAVEL_CATEGORIES, TRAVEL_GOLDEN
 } = require('../src/sheet-templates');
 
 test('validateName — nhận tên hợp lệ', () => {
@@ -24,68 +24,20 @@ test('validateName — chặn tên rỗng / sai / trùng hệ thống', () => {
   assert.strictEqual(validateName('x'.repeat(41)).ok, false);
 });
 
-test('travelTemplate — đúng tên tab, header và tab tổng kết', () => {
+test('travelTemplate — đúng tên tab, header, nhóm và trỏ về tab gốc ĐÀ LẠT', () => {
   const tpl = travelTemplate('ĐÀ LẠT');
   assert.strictEqual(tpl.dataTitle, 'DU LỊCH ĐÀ LẠT');
   assert.strictEqual(tpl.summaryTitle, 'TỔNG KẾT ĐÀ LẠT');
   assert.deepStrictEqual(tpl.dataHeaders, [
     'Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết'
   ]);
-  assert.ok(tpl.categories.includes('Ăn uống'));
-  assert.strictEqual(tpl.summary.rows.length, 64);
-  assert.deepStrictEqual(tpl.summary.totalRows, [27, 31]);
-  assert.strictEqual(tpl.summary.rows[18][0], 'Nhóm');
-  assert.strictEqual(tpl.summary.rows[18][1], 'Dự kiến');
-  assert.strictEqual(tpl.summary.rows[18][2], 'Thực tế');
-  assert.strictEqual(tpl.summary.rows[26][0], 'Tổng cộng');
-  assert.strictEqual(tpl.summary.rows[30][0], 'Tổng Anh + Em');
-  assert.strictEqual(tpl.summary.rows[62][0], 'CHƯA PHÂN NHÓM');
-  assert.strictEqual(tpl.summary.rows[63][0], 'Ngày');
-  assert.strictEqual(tpl.summary.unassignedStartRow, 65);
-  assert.match(tpl.summary.unassignedFormula, /QUERY\(/);
-});
-
-test('travelTemplate — khối KẾ HOẠCH CHI TIẾT nằm trước CHƯA PHÂN NHÓM', () => {
-  const tpl = travelTemplate('ĐÀ LẠT');
-  const s = tpl.summary;
-  assert.strictEqual(s.plan.titleRow, 34);
-  assert.strictEqual(s.plan.firstRow, 37);
-  assert.strictEqual(s.plan.lastRow, 60);
-  assert.strictEqual(s.plan.totalRow, 61);
-  assert.strictEqual(s.rows[33][0], 'KẾ HOẠCH CHI TIẾT');
-  assert.deepStrictEqual(s.rows[35], [
-    'Ngày', 'Giờ', 'Hoạt động', 'Địa điểm', 'Nhóm', 'Dự kiến', 'Ai trả', 'Ghi chú'
+  assert.deepStrictEqual(TRAVEL_CATEGORIES, [
+    'Ăn uống', 'Di chuyển', 'Lưu trú', 'Vé & tour', 'Mua sắm', 'Y tế', 'Thuê xe'
   ]);
-  assert.strictEqual(s.rows[37].length, 8);            // dòng nhập rỗng
-  assert.strictEqual(s.rows[60][0], 'Tổng plan');
-  assert.strictEqual(s.rows[60][5], '=SUM($F$37:$F$60)');
-  assert.match(s.rows[60][7], /Đã cộng đủ vào THEO NHÓM/);
-  // Dự kiến theo nhóm trỏ vào khối plan cùng tab
-  assert.strictEqual(s.rows[19][1], '=SUMIF($E$37:$E$60;A20;$F$37:$F$60)');
-  // Plan đứng trước khối QUERY để không bị tràn đè
-  assert.ok(s.plan.titleRow < s.unassignedTitleRow);
-});
-
-test('travelTemplate — công thức tổng kết trỏ đúng tab dữ liệu', () => {
-  const tpl = travelTemplate('ĐÀ LẠT');
-  const flat = tpl.summary.rows.flat().join('\n');
-  assert.match(flat, /'DU LỊCH ĐÀ LẠT'!C2:C/);
-  assert.match(flat, /SUMIF\('DU LỊCH ĐÀ LẠT'!E:E;A20;/);
-  assert.match(flat, /SUMIF\('DU LỊCH ĐÀ LẠT'!D:D;TRUE;/);
-  assert.match(flat, /SUMIF\('DU LỊCH ĐÀ LẠT'!E:E;A20;/);
-  assert.match(flat, /=SUM\(B20:B26\)/);
-  assert.match(flat, /SUM\(C20:C26\)/);
-  assert.match(flat, /=SUM\(C29:C30\)/);
-  assert.match(flat, /=B14/);
-  assert.match(flat, /=B27-C27/);
-  assert.ok(flat.includes('=SUMIF($E$37:$E$60;A20;$F$37:$F$60)'));
-  assert.doesNotMatch(flat, /^=C\d+-B\d+$/m);   // không còn chiều cũ Thực tế - Dự kiến
-  assert.match(flat, /IF\(SUM\(C20:C26\)<>B14/);
-  assert.match(flat, /COUNTIFS\(/);
-  assert.match(flat, /khoản chưa phân nhóm/);
-  assert.match(flat, /IF\(B27<>B13/);
-  assert.match(flat, /IF\(C31=B14/);
-  assert.match(flat, /SUMPRODUCT\(/);
+  assert.strictEqual(TRAVEL_GOLDEN.dataTitle, 'DU LỊCH ĐÀ LẠT');
+  assert.strictEqual(TRAVEL_GOLDEN.summaryTitle, 'TỔNG KẾT ĐÀ LẠT');
+  assert.strictEqual(tpl.summary, null);
+  assert.deepStrictEqual(tpl.cloneFrom, TRAVEL_GOLDEN);
 });
 
 test('blankTemplate — chỉ có tab dữ liệu', () => {
