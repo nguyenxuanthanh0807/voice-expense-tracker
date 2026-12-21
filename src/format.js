@@ -16,21 +16,45 @@ const _lastHighlight = new Map();
 // khôi phục nền khi bỏ highlight thay vì ghi đè trắng (mất màu nền của bảng).
 const _templateBg = new Map();
 
-/** Request tô/xoá màu cho đúng 1 dòng trong bảng */
-function fillRowRequest(gid, table, row0, color) {
+/** Các đoạn cột [đầu, cuối) của bảng KHÔNG bị bảo vệ ở dòng row0 */
+function unprotectedSpans(protections, gid, table, row0) {
   const startCol = table.startCol || 0;
   const colCount = (table.columnNames || []).length;
-  return {
-    repeatCell: {
-      range: {
-        sheetId: gid,
-        startRowIndex: row0, endRowIndex: row0 + 1,
-        startColumnIndex: startCol, endColumnIndex: startCol + colCount
-      },
-      cell: { userEnteredFormat: { backgroundColor: color } },
-      fields: 'userEnteredFormat.backgroundColor'
+  const spans = [];
+  let from = -1;
+  for (let c = 0; c < colCount; c++) {
+    const free = !isProtectedCell(protections, gid, row0, startCol + c);
+    if (free && from < 0) from = c;
+    if (!free && from >= 0) { spans.push([from, c]); from = -1; }
+  }
+  if (from >= 0) spans.push([from, colCount]);
+  return spans;
+}
+
+/** Request tô/xoá màu cho 1 dòng, gộp cột cùng màu và bỏ qua ô bảo vệ */
+function rowBgRequests(gid, table, row0, colorAt, protections) {
+  const startCol = table.startCol || 0;
+  const reqs = [];
+  for (const [s, e] of unprotectedSpans(protections, gid, table, row0)) {
+    let c = s;
+    while (c < e) {
+      let end = c + 1;
+      while (end < e && sameColor(colorAt(end), colorAt(c))) end++;
+      reqs.push({
+        repeatCell: {
+          range: {
+            sheetId: gid,
+            startRowIndex: row0, endRowIndex: row0 + 1,
+            startColumnIndex: startCol + c, endColumnIndex: startCol + end
+          },
+          cell: { userEnteredFormat: { backgroundColor: colorAt(c) } },
+          fields: 'userEnteredFormat.backgroundColor'
+        }
+      });
+      c = end;
     }
-  };
+  }
+  return reqs;
 }
 
 /** Chuẩn hoá mảng màu nền: màu highlight → null (nền trắng mặc định) */
@@ -86,36 +110,10 @@ async function readTemplateBg(sheets, sheetTitle, gid, table) {
   return bg;
 }
 
-/** Request khôi phục màu nền gốc của 1 dòng; gộp cột cùng màu thành 1 request */
-function restoreRowRequests(gid, table, row0, colors) {
-  const startCol = table.startCol || 0;
-  const colCount = (table.columnNames || []).length;
-  const norm = [];
-  for (let c = 0; c < colCount; c++) {
-    norm.push((colors && colors[c]) || NO_FILL_COLOR);
-  }
-  if (norm.every(c => sameColor(c, norm[0]))) {
-    return [fillRowRequest(gid, table, row0, norm[0])];
-  }
-  const reqs = [];
-  let c = 0;
-  while (c < colCount) {
-    let end = c + 1;
-    while (end < colCount && sameColor(norm[end], norm[c])) end++;
-    reqs.push({
-      repeatCell: {
-        range: {
-          sheetId: gid,
-          startRowIndex: row0, endRowIndex: row0 + 1,
-          startColumnIndex: startCol + c, endColumnIndex: startCol + end
-        },
-        cell: { userEnteredFormat: { backgroundColor: norm[c] } },
-        fields: 'userEnteredFormat.backgroundColor'
-      }
-    });
-    c = end;
-  }
-  return reqs;
+/** Request khôi phục màu nền gốc của 1 dòng (bỏ qua ô bảo vệ) */
+function restoreRowRequests(gid, table, row0, colors, protections) {
+  return rowBgRequests(gid, table, row0,
+    c => (colors && colors[c]) || NO_FILL_COLOR, protections);
 }
 
 /**
@@ -123,8 +121,9 @@ function restoreRowRequests(gid, table, row0, colors) {
  * dòng mới. Gộp trong 1 batchUpdate; dùng cache dòng trước để khỏi quét cả bảng.
  * @param {number|null} highlightRow0 0-based, dòng cần tô vàng
  * @param {Array} extraRequests request khác gộp chung batch (vd định dạng ngày)
+ * @param {Array} protections protectedRanges của tab — không gửi repeatCell vào ô bị khoá
  */
-async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, highlightRow0, extraRequests) {
+async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, highlightRow0, extraRequests, protections) {
   const startCol = table.startCol || 0;
   const colCount = (table.columnNames || []).length;
   if (!colCount) return 0;
@@ -142,7 +141,7 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
       try { templateBg = await readTemplateBg(sheets, sheetTitle, gid, table); }
       catch (e) { templateBg = null; }
     }
-    requests.push(...restoreRowRequests(gid, table, cached, templateBg));
+    requests.push(...restoreRowRequests(gid, table, cached, templateBg, protections));
   } else if (to >= from && (cached == null || cached < from || cached > to)) {
     // Chưa biết / cache cũ (cold start, instance mới) → quét một lần như cũ.
     const range = `'${sheetTitle}'!` +
@@ -163,7 +162,7 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
       const hit = vals.some(c => isHighlightColor(c && c.userEnteredFormat && c.userEnteredFormat.backgroundColor));
       if (!hit) return;
       const row0 = from + i;
-      requests.push(...restoreRowRequests(gid, table, row0, templateBg));
+      requests.push(...restoreRowRequests(gid, table, row0, templateBg, protections));
     });
   }
 
@@ -173,8 +172,11 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
       try { templateBg = await readTemplateBg(sheets, sheetTitle, gid, table); }
       catch (e) { templateBg = null; }
     }
-    requests.push(fillRowRequest(gid, table, highlightRow0, HIGHLIGHT_COLOR));
-    _lastHighlight.set(cacheKey, highlightRow0);
+    const fills = rowBgRequests(gid, table, highlightRow0, () => HIGHLIGHT_COLOR, protections);
+    if (fills.length) {
+      requests.push(...fills);
+      _lastHighlight.set(cacheKey, highlightRow0);
+    }
   }
 
   if (Array.isArray(extraRequests)) requests.push(...extraRequests);

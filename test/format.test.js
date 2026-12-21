@@ -197,3 +197,64 @@ test('clearPreviousHighlight — dòng tô vàng lần trước khôi phục n�
   assert.deepStrictEqual(reqs[2].repeatCell.cell.userEnteredFormat.backgroundColor, HIGHLIGHT_COLOR);
   assert.strictEqual(reqs[2].repeatCell.range.startRowIndex, 6);
 });
+
+test('clearPreviousHighlight — bỏ qua cột bảo vệ khi tô vàng (không gây lỗi protected cell)', async () => {
+  const batch = [];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({ data: { sheets: [{ data: [{ rowData: [] }] }] } }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG KHOÁ CỘT', lastDataRow: 4 });
+  const protections = [{
+    range: { sheetId: 1, startRowIndex: 2, endRowIndex: 10, startColumnIndex: 5, endColumnIndex: 8 }
+  }];
+  await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, 5, null, protections);
+  const reqs = batch[0].requestBody.requests;
+  assert.strictEqual(reqs.length, 1);
+  const r = reqs[0].repeatCell.range;
+  assert.strictEqual(r.startColumnIndex, 0);
+  assert.strictEqual(r.endColumnIndex, 5);   // chỉ tô cột 0..4, không chạm cột khoá 5..7
+  assert.strictEqual(r.startRowIndex, 5);
+});
+
+test('clearPreviousHighlight — dòng mới bị khoá cả dòng thì không gửi repeatCell', async () => {
+  const batch = [];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({ data: { sheets: [{ data: [{ rowData: [] }] }] } }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG KHOÁ DÒNG', lastDataRow: 4 });
+  const protections = [{
+    range: { sheetId: 1, startRowIndex: 5, endRowIndex: 6, startColumnIndex: 0, endColumnIndex: 8 }
+  }];
+  const n = await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, 5, null, protections);
+  assert.strictEqual(n, 0);
+  assert.strictEqual(batch.length, 0);
+});
+
+test('clearPreviousHighlight — khôi phục màu dòng cũ cũng bỏ cột bảo vệ', async () => {
+  const batch = [];
+  const rowData = [
+    { values: Array.from({ length: 8 }, () => ({
+      userEnteredFormat: { backgroundColor: HIGHLIGHT_COLOR }
+    })) }
+  ];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({ data: { sheets: [{ data: [{ rowData }] }] } }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG KHOÁ KHI KHÔI PHỤC', lastDataRow: 4 });
+  const protections = [{
+    range: { sheetId: 1, startRowIndex: 3, endRowIndex: 5, startColumnIndex: 6, endColumnIndex: 8 }
+  }];
+  await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, null, null, protections);
+  const reqs = batch[0].requestBody.requests;
+  assert.strictEqual(reqs.length, 1);
+  assert.strictEqual(reqs[0].repeatCell.range.endColumnIndex, 6);
+});

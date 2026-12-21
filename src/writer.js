@@ -220,11 +220,12 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
   try {
     await clearPreviousHighlight(
       sheets, sheetTitle, gid, table, targetRow, targetRow,
-      dateFormatRequest ? [dateFormatRequest] : null
+      dateFormatRequest ? [dateFormatRequest] : null, protections
     );
   } catch (e) {
+    // Bước trang trí: dòng đã ghi xong, lỗi kỹ thuật (vd protected cell) chỉ log,
+    // không hiện toast khó hiểu cho khách.
     console.warn('Không tô được dòng mới:', e.message);
-    warnings.push('Không tô được dòng mới: ' + e.message);
   }
   t.highlight = Date.now() - tHighlight;
 

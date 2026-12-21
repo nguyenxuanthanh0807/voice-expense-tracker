@@ -66,12 +66,36 @@ test('POST /api/submit-expense — copy dòng phía trên lỗi (chèn dòng) v�
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 5), 'gửi xe');
 });
 
-test('POST /api/submit-expense — tô màu lỗi vẫn 200 + cảnh báo', async () => {
+test('POST /api/submit-expense — tô màu lỗi vẫn 200, dòng đã ghi, KHÔNG hiện cảnh báo cho khách', async () => {
   faults.failNext('batchUpdate', new Error('tô lỗi'), { match: isRepeatCell });
   const r = await api('POST', '/api/submit-expense', submit());
   assert.strictEqual(r.status, 200);
-  assert.ok(r.json.warnings.some(w => /Không tô được dòng mới/.test(w)));
+  assert.ok(!r.json.warnings.some(w => /Không tô được dòng mới/.test(w)));
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 4, 6), 50000);
+});
+
+test('POST /api/submit-expense — bảng có cột công thức bị khoá: không tô vào ô bảo vệ', async () => {
+  const wb = fixtures.workbookWithIncome();
+  wb[0].protectedRanges = [{
+    range: {
+      sheetId: fixtures.TEST_GID,
+      startRowIndex: 7, endRowIndex: 50,
+      startColumnIndex: 3, endColumnIndex: 6
+    }
+  }];
+  fake.load(wb);
+  const r = await api('POST', '/api/submit-expense', submit({ type: 'income', note: 'ship 1 tuần', amount: 830000 }));
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(r.json.warnings, []);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 10, 1), 830000);
+  const fills = fake.getState().batchLog
+    .filter(q => q.repeatCell && q.repeatCell.fields === 'userEnteredFormat.backgroundColor');
+  assert.ok(fills.length > 0);
+  for (const f of fills) {
+    const rg = f.repeatCell.range;
+    assert.ok(rg.endColumnIndex <= 3 || rg.startColumnIndex >= 6,
+      `repeatCell chạm cột bảo vệ: ${rg.startColumnIndex}-${rg.endColumnIndex}`);
+  }
 });
 
 test('POST /api/submit-expense — không đọc lại được dòng: vẫn 200, không ký undo', async () => {
