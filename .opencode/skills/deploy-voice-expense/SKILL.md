@@ -51,8 +51,16 @@ Báo user: link staging + những gì cần test tay.
 git checkout staging
 git pull --ff-only
 npm test                    # phải pass hết
+# bump version package.json + package-lock.json, commit chore(release): v1.x.0
+git push origin staging     # đợi CI "Test (Node 22.x)" xanh trên đúng commit này
 git push origin staging:master
+git tag v1.x.0 && git push origin v1.x.0
 ```
+
+- **Không** push `staging:master` khi CI còn queued/đang chạy. Nếu GitHub báo
+  `Bypassed rule violations ... Required status check "Test (Node 22.x)"` thì đợi CI xanh
+  rồi kiểm tra lại production, hoặc rollback nếu lỗi.
+- Sau khi Vercel deploy xong, xác nhận production đang chạy bản mới (không chỉ HTTP 200).
 
 > ✅ **Repo app là clone riêng** tại `C:\Users\DELL\Projects\voice-expense-app`
 > (`origin` = `voice-expense-tracker.git`). Repo test uTest nằm ở `F:/testing-resources`
@@ -73,11 +81,17 @@ git push origin staging:master
 | `GET /dashboard` (không cookie) | 302 → `/?error=login` |
 | `GET /api/tables` | 401 |
 | `GET /api/auth/me` | `{"authRequired":true,"user":null}` |
+| `GET /sw.js` | chứa `const CACHE = 'vet-v<N>'` mới nhất |
+| Asset mới trong `sw.js` | trả 200 (vd `/js/audio-process.js?v=1`) |
+| `GET /api/stt-status` (nếu sửa STT) | `enabled: true`, đúng model |
 
 ## Checklist trước khi lên production
 
-- [ ] `npm test` xanh
+- [ ] `npm test` + `npm run check:size` + `npm run check:assets` xanh
+- [ ] CI `Test (Node 22.x)` xanh trên commit `staging` sẽ push
 - [ ] Đã test trên staging
+- [ ] Sửa JS/CSS/template → đã tăng `?v=` và `CACHE` trong `public/sw.js`
+- [ ] Đã bump version `package.json` + `package-lock.json` và commit `chore(release)`
 - [ ] Vercel env **Production** có: `GOOGLE_CLIENT_ID`, `SESSION_SECRET`, `OWNER_EMAIL`, `SPREADSHEET_ID`, `SHEET_GID` (= `1194278633`), `GOOGLE_SERVICE_ACCOUNT_JSON`
 - [ ] OAuth Client có origin `https://voice-expense-tracker-murex.vercel.app`
 - [ ] Đã sao lưu Google Sheet (File → Make a copy) nếu có thay đổi logic ghi

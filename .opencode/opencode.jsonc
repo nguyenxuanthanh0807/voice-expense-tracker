@@ -13,6 +13,7 @@
   // Rule khớp cuối cùng thắng, nên danh sách này cố ý ngắn.
   "permissions": [
     { "action": "shell", "resource": "rm *", "effect": "ask" },
+    { "action": "shell", "resource": "*--yes*", "effect": "ask" },
     { "action": "shell", "resource": "git clean *", "effect": "ask" },
     { "action": "shell", "resource": "git reset --hard *", "effect": "ask" },
     { "action": "shell", "resource": "git restore *", "effect": "ask" },

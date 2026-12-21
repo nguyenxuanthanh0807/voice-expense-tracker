@@ -82,8 +82,10 @@ Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + comman
 - `/fix` — tái hiện lỗi bằng test fail trước, rồi mới sửa.
 - `/explain` — giải thích một module (agent `plan`, chỉ đọc).
 - `/deploy` — deploy staging; production chỉ khi yêu cầu rõ ràng.
+- `/sheet-check` — kiểm tra Sheet chỉ đọc (`check:all` + `check:week-mismatch` tham khảo).
 - Subagent `reviewer`: chỉ đọc + `git diff|status|log|show`, không chạy lệnh ghi.
-- Permissions: `rm`, `git clean/reset --hard/restore/checkout --`, `git push` sẽ hỏi lại.
+- Permissions: `rm`, `*--yes*`, `git clean/reset --hard/restore/checkout --`, `git push` sẽ hỏi lại.
+- Plugin `sheet-guard` (`.opencode/plugins/sheet-guard.js`): chèn cảnh báo trước lệnh shell có thể ghi Google Sheet thật.
 
 ### Skill đã cài (`.opencode/skills/`, nguồn ghi trong `SOURCE.md`)
 
@@ -97,14 +99,18 @@ Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + comman
 - `verification-before-completion` — chạy lệnh verify và dẫn chứng trước khi báo xong.
 - `ui-ux-pro-max` (+ `ui-styling`, `design-system`, `design`, `brand`, `banner-design`, `slides`) — design system, màu/font, checklist UX/a11y khi làm giao diện. Script Python (chỉ stdlib): máy này không có `python` trên PATH, chạy bằng `uv run --python 3.12 python .opencode/skills/ui-ux-pro-max/scripts/search.py ...`.
 - `graphify` — knowledge graph codebase local (`graphify-out/`, không commit): hỏi kiến trúc bằng `graphify query`, `path`, `explain`, `callers`, `outline`; sau khi sửa code chạy `graphify update .`. Cài bằng `uv tool install graphifyy --python 3.12`.
+- `sheet-ops` — quy trình an toàn khi đụng Google Sheet (luật tuần/tháng, backup, cấm xoá dòng, lệnh kiểm tra).
+- `skill-creator` — tạo/cải thiện skill theo chuẩn (nguồn `anthropics/skills`, Apache-2.0).
 
 ## Workflow
 
 1. Sửa code trên nhánh `staging` (hoặc `feat/*` ngắn hạn rồi merge vào `staging`).
-2. `npm test` + `npm run check` + `npm run check:size` phải xanh.
-3. Push `staging` → Vercel deploy **Preview** (staging).
+2. `npm test` + `npm run check` + `npm run check:size` + `npm run check:assets` phải xanh.
+3. Push `staging` → Vercel deploy **Preview** (staging); đợi CI `Test (Node 22.x)` xanh.
 4. Test trên staging; **chỉ deploy production khi được yêu cầu rõ**.
-5. Production: `git push origin staging:master` (fast-forward) → Vercel deploy Production.
+5. Production: bump version + commit `chore(release)` → `git push origin staging:master`
+   (fast-forward, chỉ khi CI xanh) → Vercel deploy Production → kiểm `sw.js`/asset mới →
+   `git tag v1.x.0 && git push origin v1.x.0`.
 
 ## Giải thích khi sửa code (để anh học)
 
