@@ -12,8 +12,11 @@ function handleUnauthorized(res) {
 
 function showToast(msg, kind) {
   const el = document.getElementById('toast');
+  const isErr = kind !== 'ok';
   el.textContent = msg;
-  el.className = 'toast ' + (kind === 'ok' ? 'ok' : 'err');
+  el.className = 'toast ' + (isErr ? 'err' : 'ok');
+  el.setAttribute('role', isErr ? 'alert' : 'status');
+  el.setAttribute('aria-live', isErr ? 'assertive' : 'polite');
   el.style.display = 'block';
   el.style.animation = 'slideIn .3s ease';
   clearTimeout(el._t);

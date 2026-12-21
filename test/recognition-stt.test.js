@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { isTransientSttError, sttClientError, encodeWav } =
+const { isTransientSttError, sttClientError, encodeWav, formatCountdown } =
   require('../public/js/recognition-server.js');
 const { isFatalMicError } = require('../public/js/recognition.js');
 
@@ -26,6 +26,13 @@ test('isFatalMicError — lỗi quyền/mic phải dừng hẳn, không tự kh�
   assert.strictEqual(isFatalMicError('no-speech'), false);
   assert.strictEqual(isFatalMicError('network'), false);
   assert.strictEqual(isFatalMicError('aborted'), false);
+});
+
+test('formatCountdown — hiện số giây còn lại, không âm', () => {
+  assert.strictEqual(formatCountdown(8000), 'Còn 8s');
+  assert.strictEqual(formatCountdown(2500), 'Còn 3s');
+  assert.strictEqual(formatCountdown(0), 'Còn 0s');
+  assert.strictEqual(formatCountdown(-100), 'Còn 0s');
 });
 
 test('encodeWav — tạo header WAV 16-bit mono đúng kích thước', () => {

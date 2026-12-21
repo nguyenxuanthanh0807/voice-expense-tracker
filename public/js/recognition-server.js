@@ -15,6 +15,8 @@ let mediaStream = null;
 let mediaRecorder = null;
 let audioChunks = [];
 let serverStopTimer = null;
+let serverCountdownTimer = null;
+const SERVER_RECORD_MS = 8000;
 
 async function initSttMode() {
   try {
@@ -42,11 +44,40 @@ function stopMediaStream() {
 
 function resetMicButton() {
   isRecording = false;
+  stopCountdown();
   const micBtn = document.getElementById('micBtn');
   if (micBtn) {
     micBtn.classList.remove('listening');
     micBtn.setAttribute('aria-label', 'Bắt đầu ghi âm');
+    micBtn.setAttribute('aria-pressed', 'false');
   }
+}
+
+/** Chuỗi đếm ngược còn lại (vd "Còn 5s") */
+function formatCountdown(remainingMs) {
+  return 'Còn ' + Math.max(0, Math.ceil(remainingMs / 1000)) + 's';
+}
+
+function stopCountdown() {
+  if (serverCountdownTimer) {
+    clearInterval(serverCountdownTimer);
+    serverCountdownTimer = null;
+  }
+  const el = document.getElementById('recordingTimer');
+  if (el) { el.style.display = 'none'; el.textContent = ''; }
+}
+
+function startCountdown(ms) {
+  stopCountdown();
+  const el = document.getElementById('recordingTimer');
+  if (!el) return;
+  const end = Date.now() + ms;
+  const tick = () => {
+    el.style.display = 'block';
+    el.textContent = formatCountdown(end - Date.now());
+  };
+  tick();
+  serverCountdownTimer = setInterval(tick, 250);
 }
 
 function pickRecorderMime() {
@@ -125,14 +156,20 @@ async function startServerRecording() {
   serverSttActive = true;
   isRecording = true;
   const micBtn = document.getElementById('micBtn');
-  if (micBtn) { micBtn.classList.add('listening'); micBtn.setAttribute('aria-label', 'Dừng ghi âm'); }
+  if (micBtn) {
+    micBtn.classList.add('listening');
+    micBtn.setAttribute('aria-label', 'Dừng ghi âm');
+    micBtn.setAttribute('aria-pressed', 'true');
+  }
   setStatus('🎙️ Đang ghi... nói đi!');
-  serverStopTimer = setTimeout(() => stopServerRecording(), 8000);
+  startCountdown(SERVER_RECORD_MS);
+  serverStopTimer = setTimeout(() => stopServerRecording(), SERVER_RECORD_MS);
 }
 
 function stopServerRecording() {
   clearTimeout(serverStopTimer);
   serverStopTimer = null;
+  stopCountdown();
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     try { mediaRecorder.stop(); } catch (e) { serverSttActive = false; stopMediaStream(); resetMicButton(); }
   } else {
@@ -146,6 +183,7 @@ function stopServerRecording() {
 async function onServerRecordingStop() {
   clearTimeout(serverStopTimer);
   serverStopTimer = null;
+  stopCountdown();
   serverSttActive = false;
   isRecording = false;
   stopMediaStream();
@@ -158,6 +196,8 @@ async function onServerRecordingStop() {
   }
 
   transcribing = true;
+  const micBtnBusy = document.getElementById('micBtn');
+  if (micBtnBusy) micBtnBusy.disabled = true;
   setStatus('⏳ Đang nhận diện...');
   try {
     const blob = new Blob(audioChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
@@ -201,6 +241,8 @@ async function onServerRecordingStop() {
     }
   } finally {
     transcribing = false;
+    const micBtnDone = document.getElementById('micBtn');
+    if (micBtnDone) micBtnDone.disabled = false;
   }
 }
 
@@ -302,5 +344,5 @@ async function blobToWav16k(blob) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { isTransientSttError, sttClientError, encodeWav: AudioProc.encodeWav };
+  module.exports = { isTransientSttError, sttClientError, formatCountdown, encodeWav: AudioProc.encodeWav };
 }

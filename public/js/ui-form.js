@@ -73,7 +73,15 @@ function renderParsed(data) {
 
 /** Hiện khung xem trước + gắn listener cho ô ngày/số tiền */
 function showParsedPanel() {
-  document.getElementById('parsedResult').style.display = 'block';
+  const panel = document.getElementById('parsedResult');
+  if (panel) {
+    panel.style.display = 'block';
+    if (typeof panel.scrollIntoView === 'function') {
+      const reduce = typeof window !== 'undefined' && window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    }
+  }
   document.getElementById('submitBtn').style.display = 'block';
   const retry = document.getElementById('retryBtn');
   if (retry) retry.style.display = 'block';

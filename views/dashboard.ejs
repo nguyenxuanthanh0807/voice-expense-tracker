@@ -89,8 +89,8 @@
       <% } %>
 
       <div class="mic-wrap">
-        <button class="mic-btn" id="micBtn" type="button" aria-label="Bắt đầu ghi âm" onclick="toggleRecording()"><span class="mic-ico"><%- include('partials/icon', { name: 'mic' }) %></span><span class="stop-ico"><%- include('partials/icon', { name: 'stop' }) %></span></button>
-        <p class="status" id="statusText" role="status" aria-live="polite">Nhấn nút để bắt đầu nói</p>
+        <button class="mic-btn" id="micBtn" type="button" aria-label="Bắt đầu ghi âm" aria-pressed="false" onclick="toggleRecording()"><span class="mic-ico"><%- include('partials/icon', { name: 'mic' }) %></span><span class="stop-ico"><%- include('partials/icon', { name: 'stop' }) %></span></button>
+        <p class="status" id="statusText" role="status" aria-live="polite">Nhấn nút để bắt đầu nói</p><p class="recording-timer" id="recordingTimer" aria-hidden="true"></p>
       </div>
 
       <label class="field-label" for="manualInput">Hoặc gõ câu nói (dùng khi không có micro / HTTP)</label>
@@ -330,19 +330,19 @@
   <script src="/js/nav.js?v=1"></script>
   <script src="/shared/parser-dict.js?v=1"></script><script src="/js/parser.js?v=31"></script>
   <script src="/js/audio-process.js?v=1"></script>
-  <script src="/js/recognition.js?v=30"></script>
-  <script src="/js/recognition-server.js?v=4"></script>
+  <script src="/js/recognition.js?v=31"></script>
+  <script src="/js/recognition-server.js?v=5"></script>
   <script src="/shared/week.js?v=1"></script>
   <script src="/shared/format.js?v=1"></script>
   <script src="/shared/net.js?v=1"></script>
   <script src="/js/ui-draft.js?v=1"></script>
   <script src="/js/ui-table.js?v=3"></script>
-  <script src="/js/ui-form.js?v=8"></script>
+  <script src="/js/ui-form.js?v=9"></script>
   <script src="/js/ui-history-filter.js?v=1"></script>
   <script src="/js/ui-history.js?v=6"></script>
   <script src="/js/ui-edit.js?v=3"></script><script src="/js/ui-help.js?v=2"></script>
   <script src="/js/ui-submit.js?v=5"></script>
-  <script src="/js/ui.js?v=42"></script>
+  <script src="/js/ui.js?v=43"></script>
   <script src="/js/sheets.js?v=4"></script>
   <script src="/js/sw-register.js?v=1"></script>
 </body>
