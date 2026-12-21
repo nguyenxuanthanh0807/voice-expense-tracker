@@ -55,6 +55,24 @@ test('loadServiceAccount — JSON env hỏng báo lỗi, email trả null', () =
   assert.strictEqual(mod.getServiceAccountEmail(), null);
 });
 
+test('getSheetsClient — dùng JWT trực tiếp, không cảnh báo deprecated credentials', () => {
+  const json = JSON.stringify({
+    client_email: 'svc@test.local',
+    private_key: '-----BEGIN PRIVATE KEY-----\nMIIBVQIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEA\n-----END PRIVATE KEY-----\n'
+  });
+  const mod = freshClient({ json });
+  const warnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    const client = mod.getSheetsClient();
+    assert.ok(client && client.spreadsheets);
+  } finally {
+    console.warn = origWarn;
+  }
+  assert.ok(!warnings.some(w => /deprecated/i.test(w)), warnings.join('\n'));
+});
+
 test('loadServiceAccount — đọc từ JSON env và từ file', () => {
   const envMod = freshClient({ json: JSON.stringify({ client_email: 'svc@test.local' }) });
   assert.strictEqual(envMod.getServiceAccountEmail(), 'svc@test.local');
