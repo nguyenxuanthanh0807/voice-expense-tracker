@@ -27,7 +27,9 @@ function stubGooglePayload(payload, err) {
 
 // ---------- Tạo sổ mới (owner/admin) ----------
 
-test('POST /api/sheets — member 403, owner tạo mẫu du lịch 2 tab', async () => {
+test('POST /api/sheets — member 403, owner tạo mẫu du lịch 2 tab từ gốc ĐÀ LẠT', async () => {
+  fake.load(fixtures.workbookWithTravelTemplate());
+  fake.setValidation('DU LỊCH ĐÀ LẠT', 1, 3, { condition: { type: 'BOOLEAN' } });
   const member = await api('POST', '/api/sheets', {
     template: 'travel', name: 'TEST TRIP'
   }, { cookie: sessionCookie(fixtures.MEMBER) });
@@ -43,6 +45,35 @@ test('POST /api/sheets — member 403, owner tạo mẫu du lịch 2 tab', async
   const titles = fake.getState().sheets.map(s => s.title);
   assert.ok(titles.includes('DU LỊCH TEST TRIP'));
   assert.ok(titles.includes('TỔNG KẾT TEST TRIP'));
+
+  // Tab dữ liệu chỉ còn header, không sót dữ liệu Đà Lạt
+  assert.strictEqual(fake.cell('DU LỊCH TEST TRIP', 0, 0), 'Ngày');
+  assert.strictEqual(fake.cell('DU LỊCH TEST TRIP', 1, 1), '');
+
+  // Tổng kết: đổi tên chuyến, xoá ô nhập + plan cũ, công thức trỏ tab mới
+  assert.strictEqual(fake.cell('TỔNG KẾT TEST TRIP', 2, 1), 'TEST TRIP');
+  assert.strictEqual(fake.cell('TỔNG KẾT TEST TRIP', 3, 1), '');
+  assert.strictEqual(fake.cell('TỔNG KẾT TEST TRIP', 9, 1), '');
+  assert.strictEqual(fake.cell('TỔNG KẾT TEST TRIP', 3, 4), '');
+  assert.strictEqual(fake.cell('TỔNG KẾT TEST TRIP', 5, 7), '');
+  assert.strictEqual(
+    fake.cell('TỔNG KẾT TEST TRIP', 4, 4),
+    "=SUM('DU LỊCH TEST TRIP'!C2:C)"
+  );
+  assert.strictEqual(fake.cell('TỔNG KẾT TEST TRIP', 10, 1), '=B8+B9+B10');
+  assert.match(fake.cell('TỔNG KẾT TEST TRIP', 60, 0), /QUERY\('DU LỊCH TEST TRIP'!A2:F/);
+  assert.strictEqual(
+    fake.validationAt('DU LỊCH TEST TRIP', 1, 3).condition.type,
+    'BOOLEAN'
+  );
+});
+
+test('POST /api/sheets — thiếu tab gốc ĐÀ LẠT báo lỗi rõ', async () => {
+  const r = await api('POST', '/api/sheets', {
+    template: 'travel', name: 'THIẾU GỐC'
+  });
+  assert.strictEqual(r.status, 500);
+  assert.match(r.json.error, /tab mẫu gốc/);
 });
 
 test('POST /api/sheets — mẫu trống chỉ tạo 1 tab', async () => {
@@ -58,6 +89,7 @@ test('POST /api/sheets — mẫu trống chỉ tạo 1 tab', async () => {
 });
 
 test('POST /api/sheets — trùng tên 409, tên sai 400', async () => {
+  fake.load(fixtures.workbookWithTravelTemplate());
   const first = await api('POST', '/api/sheets', {
     template: 'travel', name: 'TRÙNG TÊN'
   });
