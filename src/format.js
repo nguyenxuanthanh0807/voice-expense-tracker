@@ -7,7 +7,7 @@ const {
 } = require('./config');
 const { colLetter } = require('./tables');
 const { pickDateFormat, DATE_TIME_FORMAT } = require('./time');
-const { invalidateMetaCache } = require('./sheets-client');
+const { invalidateMetaCache, getServiceAccountEmail } = require('./sheets-client');
 
 // Dòng vừa tô vàng lần trước (theo gid|table) — tránh quét cả bảng mỗi lần ghi.
 const _lastHighlight = new Map();
@@ -16,14 +16,40 @@ const _lastHighlight = new Map();
 // khôi phục nền khi bỏ highlight thay vì ghi đè trắng (mất màu nền của bảng).
 const _templateBg = new Map();
 
-/** Các đoạn cột [đầu, cuối) của bảng KHÔNG bị bảo vệ ở dòng row0 */
-function unprotectedSpans(protections, gid, table, row0) {
+/** Vùng bảo vệ có cho editor này sửa không (warningOnly hoặc email trong editors) */
+function protectionAllowsEditor(p, editorEmail) {
+  if (!p) return false;
+  if (p.warningOnly) return true;
+  const email = String(editorEmail || '').toLowerCase();
+  if (!email) return false;
+  const users = (p.editors && p.editors.users) || [];
+  return users.some(u => String(u || '').toLowerCase() === email);
+}
+
+function rangeHasCell(p, sheetId, rowIndex, colIndex) {
+  const r = (p && p.range) || {};
+  if (r.sheetId != null && r.sheetId !== sheetId) return false;
+  const inRows = (r.startRowIndex == null || rowIndex >= r.startRowIndex) &&
+    (r.endRowIndex == null || rowIndex < r.endRowIndex);
+  const inCols = (r.startColumnIndex == null || colIndex >= r.startColumnIndex) &&
+    (r.endColumnIndex == null || colIndex < r.endColumnIndex);
+  return inRows && inCols;
+}
+
+/** Ô có bị khoá với editor này không (dùng khi tô màu: SA trong editors thì tô được) */
+function isLockedForEditor(protections, sheetId, rowIndex, colIndex, editorEmail) {
+  return (protections || []).some(p =>
+    rangeHasCell(p, sheetId, rowIndex, colIndex) && !protectionAllowsEditor(p, editorEmail));
+}
+
+/** Các đoạn cột [đầu, cuối) của bảng tô được ở dòng row0 (bỏ ô khoá với editor) */
+function unprotectedSpans(protections, gid, table, row0, editorEmail) {
   const startCol = table.startCol || 0;
   const colCount = (table.columnNames || []).length;
   const spans = [];
   let from = -1;
   for (let c = 0; c < colCount; c++) {
-    const free = !isProtectedCell(protections, gid, row0, startCol + c);
+    const free = !isLockedForEditor(protections, gid, row0, startCol + c, editorEmail);
     if (free && from < 0) from = c;
     if (!free && from >= 0) { spans.push([from, c]); from = -1; }
   }
@@ -31,11 +57,11 @@ function unprotectedSpans(protections, gid, table, row0) {
   return spans;
 }
 
-/** Request tô/xoá màu cho 1 dòng, gộp cột cùng màu và bỏ qua ô bảo vệ */
-function rowBgRequests(gid, table, row0, colorAt, protections) {
+/** Request tô/xoá màu cho 1 dòng, gộp cột cùng màu và bỏ qua ô bảo vệ không cho sửa */
+function rowBgRequests(gid, table, row0, colorAt, protections, editorEmail) {
   const startCol = table.startCol || 0;
   const reqs = [];
-  for (const [s, e] of unprotectedSpans(protections, gid, table, row0)) {
+  for (const [s, e] of unprotectedSpans(protections, gid, table, row0, editorEmail)) {
     let c = s;
     while (c < e) {
       let end = c + 1;
@@ -110,10 +136,10 @@ async function readTemplateBg(sheets, sheetTitle, gid, table) {
   return bg;
 }
 
-/** Request khôi phục màu nền gốc của 1 dòng (bỏ qua ô bảo vệ) */
-function restoreRowRequests(gid, table, row0, colors, protections) {
+/** Request khôi phục màu nền gốc của 1 dòng (bỏ qua ô bảo vệ không cho sửa) */
+function restoreRowRequests(gid, table, row0, colors, protections, editorEmail) {
   return rowBgRequests(gid, table, row0,
-    c => (colors && colors[c]) || NO_FILL_COLOR, protections);
+    c => (colors && colors[c]) || NO_FILL_COLOR, protections, editorEmail);
 }
 
 /**
@@ -123,10 +149,12 @@ function restoreRowRequests(gid, table, row0, colors, protections) {
  * @param {Array} extraRequests request khác gộp chung batch (vd định dạng ngày)
  * @param {Array} protections protectedRanges của tab — không gửi repeatCell vào ô bị khoá
  */
-async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, highlightRow0, extraRequests, protections) {
+async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, highlightRow0, extraRequests, protections, opts = {}) {
   const startCol = table.startCol || 0;
   const colCount = (table.columnNames || []).length;
   if (!colCount) return 0;
+  const editorEmail = opts && opts.editorEmail !== undefined
+    ? opts.editorEmail : getServiceAccountEmail();
 
   const from = table.headerRow + 1;                       // 0-based
   const to = Math.max(lastRow0 == null ? -1 : lastRow0, table.lastDataRow);
@@ -141,7 +169,7 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
       try { templateBg = await readTemplateBg(sheets, sheetTitle, gid, table); }
       catch (e) { templateBg = null; }
     }
-    requests.push(...restoreRowRequests(gid, table, cached, templateBg, protections));
+    requests.push(...restoreRowRequests(gid, table, cached, templateBg, protections, editorEmail));
   } else if (to >= from && (cached == null || cached < from || cached > to)) {
     // Chưa biết / cache cũ (cold start, instance mới) → quét một lần như cũ.
     const range = `'${sheetTitle}'!` +
@@ -162,7 +190,7 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
       const hit = vals.some(c => isHighlightColor(c && c.userEnteredFormat && c.userEnteredFormat.backgroundColor));
       if (!hit) return;
       const row0 = from + i;
-      requests.push(...restoreRowRequests(gid, table, row0, templateBg, protections));
+      requests.push(...restoreRowRequests(gid, table, row0, templateBg, protections, editorEmail));
     });
   }
 
@@ -172,7 +200,7 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
       try { templateBg = await readTemplateBg(sheets, sheetTitle, gid, table); }
       catch (e) { templateBg = null; }
     }
-    const fills = rowBgRequests(gid, table, highlightRow0, () => HIGHLIGHT_COLOR, protections);
+    const fills = rowBgRequests(gid, table, highlightRow0, () => HIGHLIGHT_COLOR, protections, editorEmail);
     if (fills.length) {
       requests.push(...fills);
       _lastHighlight.set(cacheKey, highlightRow0);
@@ -190,19 +218,38 @@ async function clearPreviousHighlight(sheets, sheetTitle, gid, table, lastRow0, 
   return requests.length;
 }
 
+/** Bỏ highlight của đúng 1 dòng (nếu có) và khôi phục nền mẫu */
+async function clearRowHighlight(sheets, sheetTitle, gid, table, row0, protections, opts = {}) {
+  if (!(table.columnNames || []).length) return 0;
+  const editorEmail = opts.editorEmail === undefined ? getServiceAccountEmail() : opts.editorEmail;
+  const startCol = table.startCol || 0;
+  const range = `'${sheetTitle}'!${colLetter(startCol + 1)}${row0 + 1}:` +
+    `${colLetter(startCol + table.columnNames.length)}${row0 + 1}`;
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId: SPREADSHEET_ID, ranges: [range], includeGridData: true,
+    fields: 'sheets(data(rowData(values(userEnteredFormat(backgroundColor)))))'
+  });
+  const vals = (((res.data.sheets || [])[0] || {}).data?.[0]?.rowData?.[0] || {}).values || [];
+  const hit = vals.some(c => isHighlightColor(c && c.userEnteredFormat && c.userEnteredFormat.backgroundColor));
+  if (!hit) return 0;
+  const cacheKey = `${gid}|${table.key}`;
+  let templateBg = _templateBg.get(cacheKey) || null;
+  if (!templateBg) {
+    try { templateBg = await readTemplateBg(sheets, sheetTitle, gid, table); }
+    catch (e) { templateBg = null; }
+  }
+  const requests = restoreRowRequests(gid, table, row0, templateBg, protections, editorEmail);
+  if (!requests.length) return 0;
+  await sheets.spreadsheets.batchUpdate({ spreadsheetId: SPREADSHEET_ID, requestBody: { requests } });
+  if (_lastHighlight.get(cacheKey) === row0) _lastHighlight.delete(cacheKey);
+  return requests.length;
+}
+
 /**
  * Ô (0-based) có nằm trong vùng bảo vệ nào không.
  */
 function isProtectedCell(protections, sheetId, rowIndex, colIndex) {
-  return (protections || []).some(p => {
-    const r = p.range || {};
-    if (r.sheetId != null && r.sheetId !== sheetId) return false;
-    const inRows = (r.startRowIndex == null || rowIndex >= r.startRowIndex) &&
-      (r.endRowIndex == null || rowIndex < r.endRowIndex);
-    const inCols = (r.startColumnIndex == null || colIndex >= r.startColumnIndex) &&
-      (r.endColumnIndex == null || colIndex < r.endColumnIndex);
-    return inRows && inCols;
-  });
+  return (protections || []).some(p => rangeHasCell(p, sheetId, rowIndex, colIndex));
 }
 
 /**
@@ -293,6 +340,7 @@ async function ensureDateTimeColumn(sheets, gid, table) {
 }
 
 module.exports = {
-  clearPreviousHighlight, isProtectedCell, formatDateColumn, ensureDateTimeColumn,
-  rememberTemplateBg
+  clearPreviousHighlight, clearRowHighlight, isProtectedCell,
+  isLockedForEditor, protectionAllowsEditor,
+  formatDateColumn, ensureDateTimeColumn, rememberTemplateBg
 };

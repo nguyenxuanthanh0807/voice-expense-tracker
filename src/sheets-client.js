@@ -75,7 +75,7 @@ function getServiceAccountEmail() {
 // `hidden` để biết tab đang bị ẩn trong Google Sheets (xem src/sheet-meta.js).
 const META_FIELDS =
   'sheets(properties(sheetId,title,index,hidden,gridProperties(rowCount)),' +
-  'protectedRanges(range),' +
+  'protectedRanges(range,editors,warningOnly),' +
   'tables(name,tableId,range,columnProperties(columnIndex,columnName,columnType,dataValidationRule)))';
 
 // Cache metadata 10 giây: mỗi lần ghi đang gọi get 1 lần không cần thiết

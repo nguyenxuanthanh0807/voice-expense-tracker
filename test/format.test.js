@@ -219,6 +219,52 @@ test('clearPreviousHighlight — bỏ qua cột bảo vệ khi tô vàng (không
   assert.strictEqual(r.startRowIndex, 5);
 });
 
+test('clearPreviousHighlight — tô liền cột bảo vệ khi service account nằm trong editors', async () => {
+  const batch = [];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({ data: { sheets: [{ data: [{ rowData: [] }] }] } }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG SA LÀ EDITOR', lastDataRow: 4 });
+  const protections = [{
+    range: { sheetId: 1, startRowIndex: 2, endRowIndex: 10, startColumnIndex: 1, endColumnIndex: 3 },
+    editors: { users: ['sa@test.local', 'owner@test.local'] }
+  }, {
+    range: { sheetId: 1, startRowIndex: 2, endRowIndex: 10, startColumnIndex: 4, endColumnIndex: 5 },
+    warningOnly: true
+  }];
+  await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, 5, null, protections,
+    { editorEmail: 'sa@test.local' });
+  const reqs = batch[0].requestBody.requests;
+  assert.strictEqual(reqs.length, 1);
+  const r = reqs[0].repeatCell.range;
+  assert.strictEqual(r.startColumnIndex, 0);
+  assert.strictEqual(r.endColumnIndex, 8);   // liền A..H, kể cả B,C,E đang bảo vệ
+  assert.deepStrictEqual(reqs[0].repeatCell.cell.userEnteredFormat.backgroundColor, HIGHLIGHT_COLOR);
+});
+
+test('clearPreviousHighlight — editor không có trong editors thì vẫn bỏ ô bảo vệ', async () => {
+  const batch = [];
+  const sheets = {
+    spreadsheets: {
+      get: async () => ({ data: { sheets: [{ data: [{ rowData: [] }] }] } }),
+      batchUpdate: async args => { batch.push(args); return { data: {} }; }
+    }
+  };
+  const table = makeTable({ key: 'BẢNG SA KHÔNG QUYỀN', lastDataRow: 4 });
+  const protections = [{
+    range: { sheetId: 1, startRowIndex: 2, endRowIndex: 10, startColumnIndex: 5, endColumnIndex: 8 },
+    editors: { users: ['owner@test.local'] }
+  }];
+  await clearPreviousHighlight(sheets, 'Tab', 1, table, 4, 5, null, protections,
+    { editorEmail: 'sa@test.local' });
+  const reqs = batch[0].requestBody.requests;
+  assert.strictEqual(reqs.length, 1);
+  assert.strictEqual(reqs[0].repeatCell.range.endColumnIndex, 5);
+});
+
 test('clearPreviousHighlight — dòng mới bị khoá cả dòng thì không gửi repeatCell', async () => {
   const batch = [];
   const sheets = {
