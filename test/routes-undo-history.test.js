@@ -93,7 +93,7 @@ test('POST /api/undo — tab chỉ đọc thì 400 (không xoá gì)', async () 
   app.invalidateUsersCache();
   const token = app.signUndo({
     gid: fixtures.SUMMARY_GID, row: 2, mode: 'fill', cols: [0],
-    fp: 'x', exp: Date.now() + 60 * 1000
+    fp: 'x', exp: 4_102_444_800_000
   });
   const r = await api('POST', '/api/undo', { token });
   assert.strictEqual(r.status, 400);

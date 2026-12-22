@@ -25,7 +25,7 @@ function signSession(payload) {
   return `${body}.${sig}`;
 }
 
-function verifySession(token) {
+function verifySession(token, now = Date.now()) {
   if (!token || typeof token !== 'string' || !token.includes('.')) return null;
   const [body, sig] = token.split('.');
   const expect = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
@@ -34,7 +34,7 @@ function verifySession(token) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (!payload || !payload.email || !payload.exp || payload.exp < Date.now()) return null;
+    if (!payload || !payload.email || !payload.exp || payload.exp < now) return null;
     return payload;
   } catch (e) {
     return null;

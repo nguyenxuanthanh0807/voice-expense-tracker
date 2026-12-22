@@ -157,9 +157,13 @@ test('parse — câu không có từ khoá thu nhập thì chỉ là mặc đị
 });
 
 test('parse — ngày hôm qua', () => {
-  const r = Parser.parse('bánh mì hai mươi nghìn hôm qua');
-  const yesterday = new Date(Date.now() - 86400000);
-  assert.strictEqual(r.date, fmt(yesterday));
+  global.window = { SERVER_DATES: { today: '31/12/2026', yesterday: '30/12/2026' } };
+  try {
+    const r = Parser.parse('bánh mì hai mươi nghìn hôm qua');
+    assert.strictEqual(r.date, '30/12/2026');
+  } finally {
+    delete global.window;
+  }
 });
 
 test('parse — mặc định hôm nay', () => {

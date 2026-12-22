@@ -24,7 +24,7 @@ function signUndo(payload) {
 }
 
 /** @returns {object|null} payload nếu token hợp lệ và chưa hết hạn */
-function verifyUndo(token) {
+function verifyUndo(token, now = Date.now()) {
   if (!token || typeof token !== 'string' || !token.includes('.')) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
@@ -35,7 +35,7 @@ function verifyUndo(token) {
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (!p || typeof p.row !== 'number' || typeof p.gid !== 'number') return null;
-    if (!p.exp || p.exp < Date.now()) return null;
+    if (!p.exp || p.exp < now) return null;
     return p;
   } catch (e) {
     return null;

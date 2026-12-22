@@ -62,7 +62,7 @@ test('isDraftForSheet — khác tab thì không khôi phục nhầm', () => {
 test('saveDraft / loadDraft / clearDraft — lưu và đọc lại đúng dữ liệu', () => {
   const st = memStorage();
   const saved = draft.saveDraft({
-    v: 1, savedAt: Date.now(), sheetId: '470002712',
+    v: 1, savedAt: 1_000_000_000_000, sheetId: '470002712',
     fields: { date: '4/12/2026', amount: '50000', note: 'mì cay' },
     pending: { requestId: 'req-12345678', signature: 'sig', ambiguous: true }
   }, st);

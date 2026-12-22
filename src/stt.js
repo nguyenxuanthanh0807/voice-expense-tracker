@@ -46,9 +46,8 @@ function transcribeLogSize() {
   return _transcribeLog.size;
 }
 
-function allowTranscribe(email) {
+function allowTranscribe(email, now = Date.now()) {
   const key = normalizeEmail(email) || 'unknown';
-  const now = Date.now();
   const arr = (_transcribeLog.get(key) || []).filter(t => now - t < TRANSCRIBE_WINDOW_MS);
   if (arr.length >= TRANSCRIBE_LIMIT) {
     _transcribeLog.set(key, arr);

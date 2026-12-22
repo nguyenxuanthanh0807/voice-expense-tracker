@@ -41,9 +41,11 @@ test('allowTranscribe — bộ nhớ theo dõi có giới hạn (không phình v
 });
 
 test('sweepTranscribeLog — dọn sạch key đã hết hạn', () => {
-  const { sweepTranscribeLog, transcribeLogSize } = app;
+  const { allowTranscribe, sweepTranscribeLog, transcribeLogSize } = app;
+  const T0 = 4_102_444_800_000; // mốc cố định (1/1/2100), lớn hơn mọi mốc test trước
+  allowTranscribe('sweep@test.local', T0);
   // Ở thời điểm 2 giờ sau, mọi mốc cũ đều ra khỏi cửa sổ 1 giờ
-  sweepTranscribeLog(Date.now() + 2 * 60 * 60 * 1000);
+  sweepTranscribeLog(T0 + 2 * 60 * 60 * 1000);
   assert.strictEqual(transcribeLogSize(), 0);
 });
 

@@ -11,32 +11,33 @@ const {
 } = app;
 
 const OWNER = 'nguyenthuythanh9999@gmail.com';
+const NOW = 1_700_000_000_000;
 
 test('session — ký và đọc lại được', () => {
-  const payload = { email: 'a@gmail.com', name: 'A', exp: Date.now() + 60000 };
+  const payload = { email: 'a@gmail.com', name: 'A', exp: NOW + 60000 };
   const token = signSession(payload);
   assert.ok(token.includes('.'));
-  const out = verifySession(token);
+  const out = verifySession(token, NOW);
   assert.strictEqual(out.email, 'a@gmail.com');
   assert.strictEqual(out.name, 'A');
 });
 
 test('session — token bị sửa thì từ chối', () => {
-  const token = signSession({ email: 'a@gmail.com', exp: Date.now() + 60000 });
+  const token = signSession({ email: 'a@gmail.com', exp: NOW + 60000 });
   const [body, sig] = token.split('.');
   // đổi nội dung, giữ chữ ký cũ
-  const forged = Buffer.from(JSON.stringify({ email: 'hacker@gmail.com', exp: Date.now() + 60000 }))
+  const forged = Buffer.from(JSON.stringify({ email: 'hacker@gmail.com', exp: NOW + 60000 }))
     .toString('base64url') + '.' + sig;
-  assert.strictEqual(verifySession(forged), null);
+  assert.strictEqual(verifySession(forged, NOW), null);
   // đổi chữ ký
-  assert.strictEqual(verifySession(body + '.abc'), null);
-  assert.strictEqual(verifySession(''), null);
-  assert.strictEqual(verifySession('khong-co-dau-cham'), null);
+  assert.strictEqual(verifySession(body + '.abc', NOW), null);
+  assert.strictEqual(verifySession('', NOW), null);
+  assert.strictEqual(verifySession('khong-co-dau-cham', NOW), null);
 });
 
 test('session — hết hạn thì từ chối', () => {
-  const token = signSession({ email: 'a@gmail.com', exp: Date.now() - 1000 });
-  assert.strictEqual(verifySession(token), null);
+  const token = signSession({ email: 'a@gmail.com', exp: NOW - 1000 });
+  assert.strictEqual(verifySession(token, NOW), null);
 });
 
 test('parseCookies — tách nhiều cookie', () => {
