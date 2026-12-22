@@ -9,27 +9,14 @@
 // =====================================================
 const { APP_VERSION } = require('../config');
 const { getSheetsClient, getSpreadsheetMeta } = require('../sheets-client');
-const { getTimestampVN, getTodayVN } = require('../time');
-const { resolveMonthTab, parseMonthTab, billingMonthOfDate } = require('../month-tab');
+const { getTimestampVN } = require('../time');
+const { monthTabStatus } = require('../month-tab');
 const { authRequired } = require('../auth');
 const { STT_ENABLED } = require('../stt');
 const { isAiEnabled } = require('../ai-advice');
 
 const HEALTH_CACHE_MS = 60 * 1000;
 let cache = { at: 0, body: null };
-
-function monthTabStatus(meta) {
-  const todayVN = getTodayVN();
-  const today = billingMonthOfDate(todayVN);
-  const tab = resolveMonthTab(meta, { todayVN });
-  const p = tab ? parseMonthTab(tab.title) : null;
-  const ok = !!(p && today && p.month === today.month &&
-    (p.year == null || p.year === today.year));
-  return {
-    ok,
-    expected: today ? `${today.year}-${String(today.month).padStart(2, '0')}` : null
-  };
-}
 
 async function checkSheet() {
   try {

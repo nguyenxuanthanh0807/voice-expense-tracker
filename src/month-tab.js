@@ -36,11 +36,11 @@ function findNewestMonthTab(meta) {
  * Tab kiểu cũ "THÁNG 12" (không năm) vẫn được nhận (xếp sau) để app không báo
  * oan "chưa có tab tháng này" khi tab thật tên không năm.
  */
-function findCurrentCandidate(meta, today, year) {
+function findCurrentCandidate(meta, today, year, opts = {}) {
   const list = Array.isArray(meta) ? meta : [];
   const hits = [];
   for (const sh of list) {
-    if (!sh || isHiddenSheet(sh) || isReadOnlySheet(sh.title)) continue;
+    if (!sh || (!opts.includeHidden && isHiddenSheet(sh)) || isReadOnlySheet(sh.title)) continue;
     const p = parseMonthTab(sh.title);
     if (!p || p.month !== today.month) continue;
     if (year != null && p.year != null && p.year !== year) continue;
@@ -146,6 +146,30 @@ function sortSheetsForPicker(list, todayVN) {
 }
 
 /**
+ * Trạng thái tab tháng cho /api/health.
+ * OK khi tab resolve đúng tháng hiện tại, hoặc tháng hiện tại đã bị ẨN
+ * (chốt sổ) và app đang mở tab tháng mới hơn đang hiện (vd THÁNG 1-2027).
+ */
+function monthTabStatus(meta, opts = {}) {
+  const todayVN = opts.todayVN || getTodayVN();
+  const today = billingMonthOfDate(todayVN);
+  const tab = resolveMonthTab(meta, { ...opts, todayVN });
+  const p = tab ? parseMonthTab(tab.title) : null;
+  const matchesToday = !!(p && today && p.month === today.month &&
+    (p.year == null || p.year === today.year));
+  let closed = false;
+  if (!matchesToday && p && today) {
+    const expected = findCurrentCandidate(meta, today, today.year, { includeHidden: true });
+    closed = !!(isHiddenSheet(expected) && isNewer(p, today));
+  }
+  return {
+    ok: matchesToday || closed,
+    expected: today ? `${today.year}-${String(today.month).padStart(2, '0')}` : null,
+    ...(closed ? { closed: true } : {})
+  };
+}
+
+/**
  * Kiểm tra ngày ghi có lệch tháng với tab không.
  * Trả null nếu khớp / không phải tab tháng / ngày không đọc được.
  */
@@ -227,5 +251,6 @@ module.exports = {
   foldVN, parseMonthTab, tabMonthOfTitle, monthOfDate, billingMonthOfDate, monthLabel,
   isNewer, monthAutoEnabled,
   resolveMonthTab, defaultSheetId, resolveSheetId, entryDateParts, monthKeyOfTitle,
-  sortSheetsForPicker, monthMismatch, monthMismatchResponse, monthRolloverWarning
+  sortSheetsForPicker, monthMismatch, monthMismatchResponse, monthRolloverWarning,
+  monthTabStatus
 };

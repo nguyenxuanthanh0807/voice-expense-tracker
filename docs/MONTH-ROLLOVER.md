@@ -40,6 +40,8 @@ Mở đúng tab tháng muốn ghi (vd `THÁNG 3-2027` dù chưa tới tháng 3) 
   ngày tháng 12 (vd `21/12`) vào tab tháng 3 → app hỏi xác nhận; nếu vẫn ghi, khoản đó
   **không** vào tổng tháng 3.
 - Tab tháng đang **ẩn** trong Google Sheets không hiện trong ô chọn → unhide trước khi ghi.
+- Ẩn tab tháng **hiện tại** = chốt sổ: app tự dùng tab tháng mới hơn đang hiện
+  (vd ẩn `THÁNG 12`, mở `THÁNG 1-2027`); `/api/health` coi là OK (`closed: true`).
 
 ## Backup trước khi sửa tab thật
 
