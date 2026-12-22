@@ -42,6 +42,7 @@
     "explain": "node scripts/explain.js",
     "check:size": "node scripts/check-file-size.js",
     "check:assets": "node scripts/check-assets.js",
+    "check:slop": "deslop-please --lang ts --ignore wide-directory",
     "e2e:write": "node scripts/e2e-write.js",
     "e2e:formulas": "node scripts/e2e-formulas.js",
     "e2e": "node scripts/e2e-all.js",

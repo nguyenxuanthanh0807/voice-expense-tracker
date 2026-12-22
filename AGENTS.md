@@ -53,6 +53,7 @@ npm run month:check -- --sheet "THÁNG 1-2027"   # kiểm tra tab tháng mới (
 npm run check:week-mismatch                     # rà dòng lệch tuần trong các tab tháng (chỉ đọc)
 npm run audit-formulas -- --sheet "THÁNG 1-2027"  # rà 1 tab (mặc định rà tất cả)
 npm run check:size         # mỗi file <= 350 dòng
+npm run check:slop         # deslop-please: cấu trúc module + test dùng đồng hồ thật (cần cài deslop-please, chạy local)
 npm run e2e -- --yes       # E2E trên tab test (ghi + hoàn tác + công thức)
 npm run fix-black-rows     # xem trước dòng bị tô đen
 npm run clean:data         # xem trước dòng rác NHẬT KÝ / MỤC TIÊU
