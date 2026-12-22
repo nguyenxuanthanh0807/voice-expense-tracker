@@ -156,6 +156,12 @@ test('parse — câu không có từ khoá thu nhập thì chỉ là mặc đị
   }
 });
 
+test('parse — "Tết" trong ghi chú giữ nguyên (không tự đổi thành test)', () => {
+  const r = Parser.parse('Tết 50 nghìn');
+  assert.strictEqual(r.note, 'Tết 50 nghìn');
+  assert.strictEqual(r.amount, 50000);
+});
+
 test('parse — ngày hôm qua', () => {
   global.window = { SERVER_DATES: { today: '31/12/2026', yesterday: '30/12/2026' } };
   try {
