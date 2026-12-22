@@ -1,0 +1,12 @@
+<div class="sheet-modal-backdrop" id="clearModal" onclick="if (event.target === this) closeClearEntry()">
+  <div class="sheet-modal" role="dialog" aria-modal="true" aria-labelledby="clearEntryTitle">
+    <h3 id="clearEntryTitle"><%- include('icon', { name: 'trash' }) %> Xoá nội dung dòng</h3>
+    <p class="sheet-preview" id="clearEntryText"></p>
+    <p class="sheet-preview">Chỉ xoá nội dung (ngày, nội dung, tiền, Ai Chi, Nhóm). Dòng vẫn được giữ trống để không làm hỏng công thức.</p>
+    <p class="sheet-error" id="clearEntryError" role="alert" hidden></p>
+    <div class="sheet-modal-actions">
+      <button class="sheet-cancel" id="clearEntryCancel" type="button" onclick="closeClearEntry()">Huỷ</button>
+      <button class="sheet-create clear-danger" id="clearEntryOk" type="button" onclick="confirmClearEntry()">Xoá nội dung</button>
+    </div>
+  </div>
+</div>

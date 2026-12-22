@@ -147,6 +147,7 @@
     .sheet-cancel { border: 1px solid #e2e6ef; background: white; color: #4b5563; }
     .sheet-create { border: none; background: #4c5bd4; color: white; }
     .sheet-create:disabled { opacity: .6; cursor: not-allowed; }
+    .sheet-create.clear-danger { background: #b42318; }
     /* iOS/Safari không tôn trọng overflow:hidden trên body → phải position: fixed */
     body.modal-open {
       position: fixed; left: 0; right: 0; width: 100%;
@@ -294,6 +295,7 @@
       min-width: 36px; min-height: 36px;
       display: inline-flex; align-items: center; justify-content: center;
     }
+    .clear-entry-btn { color: #b42318; border-color: #f3c4c0; background: #fff5f4; }
     .history-more {
       display: flex; align-items: center; justify-content: center;
       text-align: center; margin-top: 10px; padding: 12px; min-height: 44px;

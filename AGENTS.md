@@ -252,6 +252,13 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Đọc lại dòng đích trước khi ghi (chống 2 request ghi trùng + không đè công thức).
 - Chống ghi trùng: cùng nội dung + số tiền trong 2 phút → 409 (client xác nhận → gửi `force: true`).
 - Hoàn tác (cả mode `insert`) chỉ **xoá giá trị ô**, KHÔNG xoá dòng.
+- Nút **"Xoá nội dung dòng"** (icon thùng rác ở lịch sử, chỉ owner/admin) → `POST /api/clear-entry`:
+  chỉ `values.batchClear` các cột app ghi (ngày, nội dung, tiền chi, Ai Chi, Nhóm), bỏ qua ô
+  protected, **không gọi deleteDimension** (giữ dòng trống), khôi phục nền mẫu (`clearRowHighlight`),
+  ghi NHẬT KÝ `xoá nội dung dòng`. Dùng để dọn dữ liệu test không làm hỏng công thức.
+- Highlight dòng vừa ghi: tô liền hết cột của bảng (A–H), **kể cả ô protected nếu service account
+  nằm trong `editors`** (hoặc `warningOnly`); sheet không cấp quyền cho SA thì vẫn bỏ ô đó.
+  Không tô bảng tổng hợp bên phải (J–L). Xem `src/format.js` (`isLockedForEditor`, `protectionAllowsEditor`).
 - Trang `/stats`, `GET /api/stats`, `GET /api/advice` **chỉ đọc** — không ghi/xoá/đổi gì trên Sheet.
 - Lịch sử dashboard có **dòng TỔNG** + **checkbox "Ai Chi"**; tích/bỏ tích gọi
   `POST /api/set-payer` chỉ ghi **1 ô H** của dòng có sẵn (tích = Anh trả, bỏ tích = Em trả).

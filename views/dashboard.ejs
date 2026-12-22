@@ -221,7 +221,7 @@
                     <td><%= (row[c.i] || '-') %></td>
                   <% } %>
                 <% }) %>
-                <td class="by-cell"><%= (recentBy[ri] || '—') %><% if (meta.editable) { %> <button class="edit-entry-btn" type="button" onclick="openEditEntry(this)" title="Sửa khoản này" aria-label="Sửa khoản này"><%- include('partials/icon', { name: 'pencil' }) %></button><% } %></td>
+                <td class="by-cell"><%= (recentBy[ri] || '—') %><% if (meta.editable) { %> <button class="edit-entry-btn" type="button" onclick="openEditEntry(this)" title="Sửa khoản này" aria-label="Sửa khoản này"><%- include('partials/icon', { name: 'pencil' }) %></button><% } %><% if (canManageSheets && meta.row) { %> <button class="edit-entry-btn clear-entry-btn" type="button" onclick="openClearEntry(this)" title="Xoá nội dung dòng (giữ dòng)" aria-label="Xoá nội dung dòng"><%- include('partials/icon', { name: 'trash' }) %></button><% } %></td>
               </tr>
             <% }) %>
           </tbody>
@@ -255,7 +255,7 @@
     <% } %>
   </div>
 
-  <%- include('partials/edit-modal') %><%- include('partials/help-modal') %>
+  <%- include('partials/edit-modal') %><%- include('partials/clear-modal') %><%- include('partials/help-modal') %>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -340,7 +340,7 @@
   <script src="/js/ui-form.js?v=10"></script>
   <script src="/js/ui-history-filter.js?v=1"></script>
   <script src="/js/ui-history.js?v=6"></script>
-  <script src="/js/ui-edit.js?v=3"></script><script src="/js/ui-help.js?v=2"></script>
+  <script src="/js/ui-edit.js?v=3"></script><script src="/js/ui-clear.js?v=1"></script><script src="/js/ui-help.js?v=2"></script>
   <script src="/js/ui-submit.js?v=6"></script>
   <script src="/js/ui.js?v=43"></script>
   <script src="/js/sheets.js?v=4"></script>
