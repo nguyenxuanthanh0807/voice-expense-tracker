@@ -21,6 +21,7 @@
     "create:trip": "node scripts/create-trip-sheet.js",
     "fix:goals": "node scripts/fix-goals-layout.js",
     "fix:travel-sign": "node scripts/fix-travel-sign.js",
+    "fix:travel-format": "node scripts/fix-travel-format.js",
     "add-travel-plan": "node scripts/add-travel-plan.js",
     "backup:tab": "node scripts/backup-tab.js",
     "backup:all": "node scripts/backup-all.js",
