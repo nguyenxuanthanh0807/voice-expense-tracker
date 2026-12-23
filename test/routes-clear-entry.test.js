@@ -88,6 +88,33 @@ test('POST /api/clear-entry — dòng đã trống thì trả unchanged', async 
   assert.strictEqual(r.json.unchanged, true);
 });
 
+test('POST /api/clear-entry — gắn lại checkbox "Ai Chi" sau khi xoá (values.clear có thể mất validation)', async () => {
+  fake.load(fixtures.workbook());
+  const r = await api('POST', '/api/clear-entry', clearBody());
+  assert.strictEqual(r.status, 200);
+  const dvs = fake.getState().batchLog
+    .filter(q => q.setDataValidation)
+    .map(q => q.setDataValidation);
+  const payer = dvs.find(d => d.range.startRowIndex === 3 && d.range.startColumnIndex === 7);
+  assert.ok(payer, 'phải gắn lại checkbox cột Ai Chi');
+  assert.strictEqual(payer.rule.condition.type, 'BOOLEAN');
+});
+
+test('POST /api/clear-entry — tab du lịch: gắn lại checkbox + dropdown Nhóm', async () => {
+  require('../test-support/route-harness').loadTravelWorkbook();
+  const r = await api('POST', '/api/clear-entry', clearBody({
+    tableKey: '0', row: 2
+  }));
+  assert.strictEqual(r.status, 200);
+  const dvs = fake.getState().batchLog
+    .filter(q => q.setDataValidation)
+    .map(q => q.setDataValidation);
+  const payer = dvs.find(d => d.range.startRowIndex === 1 && d.range.startColumnIndex === 3);
+  const cat = dvs.find(d => d.range.startRowIndex === 1 && d.range.startColumnIndex === 4);
+  assert.ok(payer && payer.rule.condition.type === 'BOOLEAN', 'phải gắn lại checkbox Ai Chi');
+  assert.ok(cat && cat.rule.condition.type === 'ONE_OF_LIST', 'phải gắn lại dropdown Nhóm');
+});
+
 test('POST /api/clear-entry — xoá dòng vừa ghi: khôi phục nền, giữ công thức', async () => {
   fake.load(fixtures.workbook());
   const s = await api('POST', '/api/submit-expense', submit({ note: 'mì cay', amount: 50000 }));

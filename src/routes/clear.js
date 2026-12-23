@@ -16,6 +16,8 @@ const { appendLog } = require('../log');
 const { requireLogin, canManageSheets } = require('../auth');
 const { apiErrorBody } = require('../http-error');
 const { isProtectedCell, clearRowHighlight } = require('../format');
+const { setValidation } = require('../sheet-style');
+const { TRAVEL_CATEGORIES } = require('../sheet-templates');
 const { createLimiter, rateLimit } = require('../rate-limit');
 
 const CLEAR_RATE_LIMIT = 20;
@@ -77,6 +79,31 @@ module.exports = function register(app) {
             spreadsheetId: SPREADSHEET_ID,
             requestBody: { ranges }
           });
+          // values.clear có thể xoá data validation (checkbox/dropdown) → gắn lại
+          const restoreDv = [];
+          if (cols.includes(table.payerCol)) {
+            restoreDv.push(setValidation(gid, rowNo - 1, rowNo,
+              table.payerCol, table.payerCol + 1, {
+                condition: { type: 'BOOLEAN' }, showCustomUi: true, strict: true
+              }));
+          }
+          if (table.categoryCol >= 0 && cols.includes(table.categoryCol)) {
+            restoreDv.push(setValidation(gid, rowNo - 1, rowNo,
+              table.categoryCol, table.categoryCol + 1, {
+                condition: {
+                  type: 'ONE_OF_LIST',
+                  values: TRAVEL_CATEGORIES.map(v => ({ userEnteredValue: v }))
+                },
+                showCustomUi: true,
+                strict: false
+              }));
+          }
+          if (restoreDv.length) {
+            await sheets.spreadsheets.batchUpdate({
+              spreadsheetId: SPREADSHEET_ID,
+              requestBody: { requests: restoreDv }
+            });
+          }
           invalidateValuesCache(current.title);
           try {
             await clearRowHighlight(sheets, current.title, gid, table, rowNo - 1, protections);
