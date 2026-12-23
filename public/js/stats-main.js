@@ -20,6 +20,7 @@
     try {
       await loadSheets();
       await loadTables();
+      syncMonthToSheet(true);
       await loadStats();
     } catch (err) {
       setStatus(err.message || 'Không tải được dữ liệu.', true);
@@ -27,8 +28,8 @@
 
     el('sheetSelect').addEventListener('change', async () => {
       try {
-        syncMonthToSheet(true);
         await loadTables();
+        syncMonthToSheet(true);
         await loadStats();
       } catch (err) {
         setStatus(err.message || 'Không tải được dữ liệu.', true);

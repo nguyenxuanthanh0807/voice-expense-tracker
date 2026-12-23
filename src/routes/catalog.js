@@ -6,6 +6,7 @@ const { detectTables } = require('../tables');
 const { isReadOnlySheet, isBackupSheet } = require('../sheet-tabs');
 const { visibleSheets, findVisibleSheet } = require('../sheet-meta');
 const { resolveSheetId, sortSheetsForPicker, monthKeyOfTitle } = require('../month-tab');
+const { latestExpenseMonth } = require('../stats');
 const { requireLogin } = require('../auth');
 
 module.exports = function register(app) {
@@ -37,7 +38,10 @@ module.exports = function register(app) {
       const rows = await readAllValues(sheets, current.title);
       const readOnly = isReadOnlySheet(current.title);
       const tables = readOnly ? [] : detectTables(rows, current.tables || []);
-      res.json({ sheetTitle: current.title, readOnly, tables, skipped: tables.skipped || [] });
+      res.json({
+        sheetTitle: current.title, readOnly, tables, skipped: tables.skipped || [],
+        latestMonth: latestExpenseMonth(rows, tables)
+      });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

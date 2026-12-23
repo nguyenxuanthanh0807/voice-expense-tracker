@@ -76,7 +76,7 @@ test('GET /stats — có popup thêm/sửa mục tiêu, popup xoá, popup chúc 
   assert.match(r.text, /\/js\/nav\.js\?v=1/);
   assert.match(r.text, /\/shared\/format\.js\?v=1/);
   assert.match(r.text, /\/js\/stats-core\.js\?v=\d+/);
-  assert.match(r.text, /\/js\/stats-main\.js\?v=1/);
+  assert.match(r.text, /\/js\/stats-main\.js\?v=\d+/);
   assert.match(r.text, /id="monthInput"/);
   assert.match(r.text, /shiftMonth\(-1\)/);
   assert.match(r.text, /shiftMonth\(1\)/);

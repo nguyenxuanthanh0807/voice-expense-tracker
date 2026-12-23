@@ -11,7 +11,8 @@
 
   const state = {
     sheets: [], tables: [], chart: null, loadId: 0, aiId: 0,
-    goals: [], goalMonth: '', goalDays: 0, canEditGoals: true
+    goals: [], goalMonth: '', goalDays: 0, canEditGoals: true,
+    latestMonth: ''
   };
 
   const GOAL_TYPE_HINTS = {
@@ -97,9 +98,13 @@
     return s && s.month ? s.month : '';
   }
 
-  /** Đổi tab tháng → đổi ô Tháng theo tab; tab không có tháng thì giữ nguyên */
+  /**
+   * Đổi tab tháng → đổi ô Tháng theo tab.
+   * Tab du lịch (không có tháng trong tên) → lấy tháng có khoản chi mới nhất
+   * (`latestMonth` từ /api/tables) để không kẹt ở tháng của tab mặc định.
+   */
   function syncMonthToSheet(force) {
-    const month = selectedSheetMonth();
+    const month = selectedSheetMonth() || state.latestMonth || '';
     if (!month) return;
     const input = el('monthInput');
     if (force || !input.value) input.value = month;
@@ -121,6 +126,7 @@
     const gid = el('sheetSelect').value;
     if (!gid) return;
     const data = await getJson('/api/tables?sheetId=' + encodeURIComponent(gid));
+    state.latestMonth = data.latestMonth || '';
     const all = data.tables || [];
     // Ưu tiên bảng chi phí; thêm lựa chọn tổng tháng trên các bảng tuần
     const expenses = all.filter(t => t.kind === 'expense');
@@ -217,4 +223,8 @@
     else hideAi();
 
     setStatus((data.label || '') + ' · ' + data.monthLabel, false);
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { state, selectedSheetMonth, syncMonthToSheet };
   }

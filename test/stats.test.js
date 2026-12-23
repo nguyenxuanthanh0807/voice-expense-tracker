@@ -10,7 +10,7 @@ require('../test-support/env');
 const { detectTables } = require('../src/tables');
 const {
   isValidMonth, parseDateParts, currentMonthVN, shiftMonth,
-  summarizeMonth, summarizeRange, incomeColumn
+  summarizeMonth, summarizeRange, incomeColumn, latestExpenseMonth
 } = require('../src/stats');
 
 const HEADER = [
@@ -37,6 +37,24 @@ function fixtureTable() {
   const tables = detectTables(rows, []);
   return { rows, table: tables[0] };
 }
+
+test('latestExpenseMonth — tháng mới nhất có khoản chi trong bảng du lịch', () => {
+  const rows = [
+    ['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết'],
+    ['11/12/2026 14:32', 'Vé xe', 1500000, false, 'Di chuyển'],
+    ['14/12/2026 15:26', 'Khách sạn', 557000, false, 'Lưu trú'],
+    ['05/11/2026 10:00', 'Cà phê', 20000, false, 'Ăn uống'],
+    ['TỔNG', '', '', '', '', '']
+  ];
+  const tables = detectTables(rows, []);
+  assert.strictEqual(latestExpenseMonth(rows, tables), '2026-12');
+});
+
+test('latestExpenseMonth — bảng trống hoặc không có ngày thì trả null', () => {
+  const rows = [['Ngày', 'Nội dung', 'Tiền chi', 'Ai chi', 'Nhóm', 'Chi tiết']];
+  assert.strictEqual(latestExpenseMonth(rows, detectTables(rows, [])), null);
+  assert.strictEqual(latestExpenseMonth([], []), null);
+});
 
 test('summarizeMonth — tổng, số khoản, trung bình, lớn nhất', () => {
   const { rows, table } = fixtureTable();

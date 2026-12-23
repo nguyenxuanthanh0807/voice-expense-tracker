@@ -292,7 +292,35 @@ function summarizeRange(rows, table, from, to, amountColOverride) {
   return { total, count, notes: [...noteMap.values()] };
 }
 
+/**
+ * Tháng mới nhất có khoản chi trong các bảng chi phí (YYYY-MM) hoặc null.
+ * Dùng cho tab du lịch (không có tháng trong tên) để trang Thống kê mở
+ * đúng tháng có dữ liệu thay vì kẹt ở tháng của tab mặc định.
+ */
+function latestExpenseMonth(rows, tables) {
+  const list = Array.isArray(rows) ? rows : [];
+  let best = '';
+  for (const table of (Array.isArray(tables) ? tables : [])) {
+    if (!table || table.kind !== 'expense') continue;
+    const dateCol = table.dateCol || 0;
+    const from = table.headerRow + 1;
+    const to = Math.min(table.lastDataRow, list.length - 1);
+    for (let i = from; i <= to; i++) {
+      const row = list[i] || [];
+      if (isTotalRowIn(row, table)) continue;
+      const p = parseDateParts(row[dateCol]);
+      if (!p) continue;
+      const owner = weekOwner(p.y, p.m, p.d);
+      if (!owner) continue;
+      const key = `${owner.year}-${String(owner.month).padStart(2, '0')}`;
+      if (key > best) best = key;
+    }
+  }
+  return best || null;
+}
+
 module.exports = {
   MONTH_RE, isValidMonth, parseDateParts, currentMonthVN, shiftMonth,
-  amountColumn, incomeColumn, payerColumn, summarizeMonth, summarizeRange
+  amountColumn, incomeColumn, payerColumn, summarizeMonth, summarizeRange,
+  latestExpenseMonth
 };

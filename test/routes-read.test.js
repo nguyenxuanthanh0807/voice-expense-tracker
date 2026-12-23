@@ -102,6 +102,14 @@ test('GET /api/tables — nhận đúng bảng chi phí trong tab', async () => 
   assert.strictEqual(t.dateCol, 0);
   assert.strictEqual(t.noteCol, 5);
   assert.strictEqual(t.amountCol, 6);
+  assert.strictEqual(r.json.latestMonth, '2026-12');
+});
+
+test('GET /api/tables — tab du lịch trả latestMonth = tháng có khoản chi mới nhất', async () => {
+  loadTravelWorkbook();
+  const r = await api('GET', `/api/tables?sheetId=${fixtures.TEST_GID}`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.latestMonth, '2026-12');
 });
 
 test('GET /api/tables — tab hệ thống không có bảng chi tiêu', async () => {
