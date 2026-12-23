@@ -136,24 +136,60 @@ async function copyRowFromAbove(sheets, sheetTitle, gid, table, rowIndex, writte
  * để làm mẫu định dạng khi chèn dòng mới.
  * Trả về { rowIndex, bg } (bg: mảng màu nền theo cột) hoặc null.
  */
-async function findFormatTemplate(sheets, sheetTitle, gid, table, beforeRow0) {
+async function findFormatTemplate(sheets, sheetTitle, gid, table, beforeRow0, afterRow0) {
   const startCol = table.startCol || 0;
   const colCount = (table.columnNames || []).length;
   const from = table.headerRow + 1;
   const to = beforeRow0;
-  if (!colCount || to < from) return null;
-  const range = `'${sheetTitle}'!` +
-    `${colLetter(startCol + 1)}${from + 1}:${colLetter(startCol + colCount)}${to + 1}`;
-  const res = await sheets.spreadsheets.get({
+  if (!colCount) return null;
+
+  // 1) Ưu tiên dòng dữ liệu sạch phía trên (như cũ)
+  if (to >= from) {
+    const range = `'${sheetTitle}'!` +
+      `${colLetter(startCol + 1)}${from + 1}:${colLetter(startCol + colCount)}${to + 1}`;
+    const res = await sheets.spreadsheets.get({
+      spreadsheetId: SPREADSHEET_ID,
+      ranges: [range],
+      includeGridData: true,
+      fields: 'sheets(data(rowData(values(userEnteredFormat.backgroundColor))))'
+    });
+    const rowData = ((res.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
+    let fallback = null;
+    for (let i = rowData.length - 1; i >= 0; i--) {
+      const vals = (rowData[i] && rowData[i].values) || [];
+      const bg = [];
+      let highlighted = false;
+      for (let c = 0; c < colCount; c++) {
+        const color = vals[c] && vals[c].userEnteredFormat && vals[c].userEnteredFormat.backgroundColor;
+        const hi = isHighlightColor(color);
+        if (hi) highlighted = true;
+        bg.push(hi ? null : (color || null));
+      }
+      const cand = { rowIndex: from + i, bg };
+      if (!highlighted) return cand;
+      if (!fallback) fallback = cand;
+    }
+    if (fallback) return fallback;
+  }
+
+  // 2) Không có dòng phía trên (vd chèn ngay dưới header): lấy dòng mẫu sạch
+  //    vừa bị đẩy xuống dưới nếu dòng đó còn trống (chưa có nội dung).
+  if (afterRow0 == null) return null;
+  const lookRows = 20;
+  const rangeBelow = `'${sheetTitle}'!` +
+    `${colLetter(startCol + 1)}${afterRow0 + 1}:${colLetter(startCol + colCount)}${afterRow0 + lookRows}`;
+  const resBelow = await sheets.spreadsheets.get({
     spreadsheetId: SPREADSHEET_ID,
-    ranges: [range],
+    ranges: [rangeBelow],
     includeGridData: true,
-    fields: 'sheets(data(rowData(values(userEnteredFormat.backgroundColor))))'
+    fields: 'sheets(data(rowData(values(formattedValue,userEnteredFormat.backgroundColor))))'
   });
-  const rowData = ((res.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
-  let fallback = null;
-  for (let i = rowData.length - 1; i >= 0; i--) {
-    const vals = (rowData[i] && rowData[i].values) || [];
+  const belowData = ((resBelow.data.sheets || [])[0] || {}).data?.[0]?.rowData || [];
+  for (let i = 0; i < belowData.length; i++) {
+    const vals = (belowData[i] && belowData[i].values) || [];
+    const hasValue = vals.some(c =>
+      String(c && c.formattedValue != null ? c.formattedValue : '').trim() !== '');
+    if (hasValue) break;
     const bg = [];
     let highlighted = false;
     for (let c = 0; c < colCount; c++) {
@@ -162,11 +198,9 @@ async function findFormatTemplate(sheets, sheetTitle, gid, table, beforeRow0) {
       if (hi) highlighted = true;
       bg.push(hi ? null : (color || null));
     }
-    const cand = { rowIndex: from + i, bg };
-    if (!highlighted) return cand;
-    if (!fallback) fallback = cand;
+    if (!highlighted) return { rowIndex: afterRow0 + i, bg };
   }
-  return fallback;
+  return null;
 }
 
 /**

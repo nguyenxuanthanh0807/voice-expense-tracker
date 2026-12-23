@@ -43,8 +43,10 @@ function sameCellValue(table, col, expected, actual) {
     return !a || !b || a === b;
   }
 
-  if (typeof expected === 'number' || col === table.amountCol ||
-      col === table.anhCol || col === table.emCol) {
+  const isMoneyCol = col === table.amountCol ||
+    (table.hasAnhCol && col === table.anhCol) ||
+    (table.hasEmCol && col === table.emCol);
+  if (typeof expected === 'number' || isMoneyCol) {
     const e = typeof expected === 'number' ? expected : parseMoneyCell(expected);
     const a = parseMoneyCell(actual);
     if (Number.isFinite(e) && Number.isFinite(a)) return Math.abs(e - a) < 0.5;

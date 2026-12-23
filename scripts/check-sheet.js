@@ -17,6 +17,7 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, detectTables, buildRowValues,
   isReadOnlySheet
 } = require(path.join(__dirname, '..', 'server.js'));
+const { nextFreeRowBelow } = require(path.join(__dirname, '..', 'src', 'next-row'));
 const { visibleSheets } = require(path.join(__dirname, '..', 'src', 'sheet-meta'));
 
 const cell = v => (v == null ? '' : String(v)).replace(/\u00a0/g, ' ').trim();
@@ -77,7 +78,10 @@ const arg = name => {
     for (const t of tables) {
       console.log(`\n▶ ${t.label}`);
       console.log(`   key=${t.key}  kind=${t.kind}  ${t.isTable ? '(Google Sheets Table)' : '(tự nhận diện)'}`);
-      console.log(`   header dòng ${t.headerRow + 1} | dòng cuối ${t.lastDataRow + 1} | CHÈN VÀO DÒNG ${t.lastDataRow + 2}`);
+      const belowRow = nextFreeRowBelow(rows, t);
+      const writeRow = belowRow >= 0 ? belowRow + 1 : t.lastDataRow + 2;
+      const action = belowRow >= 0 ? 'ĐIỀN VÀO DÒNG' : 'CHÈN VÀO DÒNG';
+      console.log(`   header dòng ${t.headerRow + 1} | dòng cuối ${t.lastDataRow + 1} | ${action} ${writeRow}`);
       console.log(`   cột: ${t.columnNames.slice(0, 7).join(' | ')}`);
       console.log(`   trên : ${showRow(rows[t.lastDataRow]).slice(0, 95)}`);
       console.log(`   dưới : ${showRow(rows[t.lastDataRow + 1]).slice(0, 95)}`);

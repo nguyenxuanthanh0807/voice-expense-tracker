@@ -7,6 +7,7 @@
 
 const { SPREADSHEET_ID } = require('./config');
 const { colLetter, normalizeCell, isTotalRowIn } = require('./tables');
+const { nextFreeRowBelow } = require('./next-row');
 const { pickDateFormat } = require('./time');
 const { invalidateMetaCache } = require('./sheets-client');
 const {
@@ -41,10 +42,11 @@ async function rowIsFreeForWrite(sheets, sheetTitle, table, row0, writtenCols) {
   return true;
 }
 
-async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows, protections, timings) {
+async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows, protections, timings, opts) {
   const t = timings || {};
   const tAll = Date.now();
   const warnings = [];
+  const rowCount = opts && Number(opts.rowCount) > 0 ? Number(opts.rowCount) : 0;
   const writtenCols = new Set();
   rowValues.forEach((v, i) => { if (v !== '' && v != null) writtenCols.add(i); });
 
@@ -70,6 +72,25 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
       // Đọc lại dòng đích ngay trước khi ghi (dữ liệu `rows` có thể đã cũ)
       const stillFree = await rowIsFreeForWrite(sheets, sheetTitle, table, i, freeCheckCols);
       if (stillFree) { targetRow = i; break; }
+    }
+  }
+
+  // Bảng tự nhận diện (vd tab du lịch): thử điền vào dòng trống ngay dưới
+  // bảng thay vì chèn dòng mới (chèn dòng sẽ kế thừa format header và đẩy
+  // công thức TỔNG KẾT lệch dòng). Chỉ điền khi dòng đó trống hoàn toàn.
+  if (targetRow < 0) {
+    const below = nextFreeRowBelow(rows, table);
+    if (below >= 0 && (!rowCount || below < rowCount)) {
+      const colCount = (table.columnNames || []).length || 10;
+      const startCol = table.startCol || 0;
+      const allCols = new Set();
+      for (let c = 0; c < colCount; c++) {
+        const col = startCol + c;
+        // Bỏ cột checkbox "Ai chi": dòng trống có sẵn checkbox FALSE
+        if (col !== table.payerCol) allCols.add(col);
+      }
+      const stillFree = await rowIsFreeForWrite(sheets, sheetTitle, table, below, allCols);
+      if (stillFree) targetRow = below;
     }
   }
 
@@ -143,7 +164,7 @@ async function insertRowInTable(sheets, sheetTitle, gid, table, rowValues, rows,
   const tFormat = Date.now();
   if (mode === 'insert') {
     try {
-      const tpl = await findFormatTemplate(sheets, sheetTitle, gid, table, targetRow - 1);
+      const tpl = await findFormatTemplate(sheets, sheetTitle, gid, table, targetRow - 1, targetRow + 1);
       if (tpl) {
         await copyFormatFromRow(sheets, gid, table, tpl.rowIndex, targetRow);
         rememberTemplateBg(gid, table, tpl.bg);

@@ -200,7 +200,8 @@ app.post('/api/submit-expense', requireLogin,
         if (dup >= 0) return { duplicateRow: dup + 1 };
       }
       const inserted = await insertRowInTable(sheets, current.title, gid, freshTable,
-        rowValues, freshRows, current.protectedRanges, timings);
+        rowValues, freshRows, current.protectedRanges, timings,
+        { rowCount: current.rowCount });
 
       // Gia cố ghi đồng thời khác instance: nếu đọc lại bị lệch, thử đối chiếu
       // xem dữ liệu của mình có nằm ở dòng khác không (do instance khác chèn
@@ -239,7 +240,8 @@ app.post('/api/submit-expense', requireLogin,
         // Chỉ chèn lại khi mode insert (dòng có thể bị mất/đẩy lệch do instance khác)
         if (inserted.mode === 'insert' && matched === 0) {
           const retried = await insertRowInTable(sheets, current.title, gid, afterTable,
-            rowValues, afterRows, current.protectedRanges, timings);
+            rowValues, afterRows, current.protectedRanges, timings,
+            { rowCount: current.rowCount });
           return { result: retried };
         }
       }
