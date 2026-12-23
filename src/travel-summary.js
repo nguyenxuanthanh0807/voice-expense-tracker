@@ -66,6 +66,17 @@ function scanSummary(rows) {
   return out;
 }
 
+/** Dòng chèn nằm trong vùng kế hoạch (layout cũ) → vùng plan dời xuống 1 dòng */
+function expandPlanRange(formula, scan) {
+  if (!(scan.planFirstRow && scan.planLastRow) || !(scan.totalRow <= scan.planLastRow)) {
+    return formula;
+  }
+  const last = scan.planLastRow;
+  const re = new RegExp(
+    `(\\$[A-Z]{1,3}\\$?${scan.planFirstRow}:\\$?[A-Z]{1,3}\\$)${last}(?!\\d)`, 'g');
+  return formula.replace(re, (m, ref) => ref + (last + 1));
+}
+
 /** Giá trị dòng nhóm mới (chèn ngay trước dòng Tổng cộng) */
 function buildNewCategoryValues(scan, rows, name) {
   const newRow = scan.totalRow;
@@ -73,7 +84,7 @@ function buildNewCategoryValues(scan, rows, name) {
   const src = rows[srcRow - 1] || [];
   const copy = (col) => {
     const f = cell(src, col).trim();
-    return f.startsWith('=') ? shiftFormulaRow(f, srcRow, newRow) : '';
+    return f.startsWith('=') ? expandPlanRange(shiftFormulaRow(f, srcRow, newRow), scan) : '';
   };
   const b = copy(1);
   const c = copy(2);
@@ -210,7 +221,27 @@ async function syncTravelSummary(sheets, meta, spreadsheetId, dataTitle, categor
   return { title: sumTitle, updated };
 }
 
+/**
+ * Bù các nhóm đã có trong dropdown cột Nhóm của tab dữ liệu nhưng còn thiếu
+ * trong bảng THEO NHÓM của tab tổng kết (vd nhóm thêm trước khi có đồng bộ).
+ */
+async function syncMissingCategories(sheets, meta, spreadsheetId, dataTitle, colIndex) {
+  const dv = await readListRule(sheets, spreadsheetId, dataTitle, colIndex);
+  const options = dv ? ((dv.condition && dv.condition.values) || [])
+    .map(v => String((v && v.userEnteredValue) || '').trim()).filter(Boolean) : [];
+  const added = [];
+  let title = null;
+  for (const name of options) {
+    const r = await syncTravelSummary(sheets, meta, spreadsheetId, dataTitle, name);
+    if (!r) continue;
+    title = r.title;
+    if (r.updated) added.push(name);
+  }
+  return { title, options, added };
+}
+
 module.exports = {
   shiftFormulaRow, scanSummary, buildNewCategoryValues,
-  extendTotalFormulas, findSummaryMeta, syncTravelSummary
+  extendTotalFormulas, findSummaryMeta, syncTravelSummary,
+  syncMissingCategories
 };

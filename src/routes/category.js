@@ -45,7 +45,7 @@ module.exports = function register(app) {
           return res.status(400).json({ error: 'Dòng không hợp lệ.' });
         }
         const category = String(body.category == null ? '' : body.category)
-          .trim().slice(0, 60);
+          .normalize('NFC').trim().slice(0, 60);
 
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
@@ -81,6 +81,7 @@ module.exports = function register(app) {
         }
 
         const cellRange = `'${current.title}'!${colLetter(table.categoryCol + 1)}${rowNo}`;
+        let summary = null;
         await withLock(`${gid}|${table.key}`, async () => {
           const cur = await sheets.spreadsheets.values.get({
             spreadsheetId: SPREADSHEET_ID,
@@ -98,6 +99,17 @@ module.exports = function register(app) {
             valueInputOption: 'RAW',
             requestBody: { values: [[category]] }
           });
+          // Chọn nhóm có sẵn trong dropdown nhưng tab TỔNG KẾT còn thiếu dòng → tự bù
+          if (category) {
+            try {
+              summary = await syncTravelSummary(sheets, meta, SPREADSHEET_ID,
+                current.title, category);
+              if (summary && summary.title) invalidateValuesCache(summary.title);
+            } catch (e) {
+              console.warn('[category] không đồng bộ được tab tổng kết:', e.message);
+              summary = { error: e.message };
+            }
+          }
         });
 
         invalidateValuesCache(current.title);
@@ -113,7 +125,7 @@ module.exports = function register(app) {
           detail: category || '(bỏ nhóm)'
         });
 
-        return res.json({ success: true, row: rowNo, category });
+        return res.json({ success: true, row: rowNo, category, summary });
       } catch (err) {
         console.error('Set category error:', err);
         return res.status(500).json({

@@ -36,6 +36,7 @@
     "fix:week-labels": "node scripts/fix-week-labels.js",
     "add-week-table": "node scripts/add-week-table.js",
     "sync-month-format": "node scripts/sync-month-format.js",
+    "sync:travel-categories": "node scripts/sync-travel-categories.js",
     "fix:log-columns": "node scripts/fix-log-columns.js",
     "audit-formulas": "node scripts/audit-formulas.js",
     "month:check": "node scripts/check-month.js",

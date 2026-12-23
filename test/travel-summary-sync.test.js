@@ -6,10 +6,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
-  setupRouteTests, api, sessionCookie, fake, fixtures
+  setupRouteTests, api, sessionCookie, fake, fixtures, app
 } = require('../test-support/route-harness');
 const {
-  shiftFormulaRow, scanSummary, buildNewCategoryValues, extendTotalFormulas
+  shiftFormulaRow, scanSummary, buildNewCategoryValues, extendTotalFormulas,
+  syncMissingCategories
 } = require('../src/travel-summary');
 
 setupRouteTests();
@@ -66,7 +67,7 @@ test('buildNewCategoryValues + extendTotalFormulas', () => {
   const added = buildNewCategoryValues(s, rows, 'Test');
   assert.strictEqual(added.row, 21);
   assert.strictEqual(added.values[0], 'Test');
-  assert.strictEqual(added.values[1], '=SUMIF($L$6:$L$35;A21;$M$6:$M$35)');
+  assert.strictEqual(added.values[1], '=SUMIF($L$6:$L$36;A21;$M$6:$M$36)');
   assert.strictEqual(added.values[2], `=SUMIF('${DATA}'!E:E;A21;'${DATA}'!C:C)`);
   assert.strictEqual(added.values[3], '=B21-C21');
   const total = extendTotalFormulas(s, rows, 22);
@@ -89,7 +90,7 @@ test('POST /api/add-category — thêm dòng nhóm vào TỔNG KẾT + dropdown 
   const grid = fake.sheet(SUM).grid;
   // Dòng mới chèn ngay trước Tổng cộng (cũ dòng 21 → dời thành 22)
   assert.strictEqual(grid[20][0], 'Test');
-  assert.strictEqual(grid[20][1], '=SUMIF($L$6:$L$35;A21;$M$6:$M$35)');
+  assert.strictEqual(grid[20][1], '=SUMIF($L$6:$L$36;A21;$M$6:$M$36)');
   assert.strictEqual(grid[20][2], `=SUMIF('${DATA}'!E:E;A21;'${DATA}'!C:C)`);
   assert.strictEqual(grid[20][3], '=B21-C21');
   assert.strictEqual(grid[21][0], 'Tổng cộng');
@@ -106,6 +107,47 @@ test('POST /api/add-category — thêm dòng nhóm vào TỔNG KẾT + dropdown 
   assert.ok(fake.validationAt(SUM, 35, 11), 'dòng plan cuối cũng có dropdown mới');
   const log = fake.sheet(fixtures.LOG_TITLE).grid;
   assert.strictEqual(log[log.length - 1][3], 'thêm nhóm');
+});
+
+test('POST /api/set-category — chọn nhóm chưa có trong TỔNG KẾT thì tự thêm dòng', async () => {
+  loadTravel();
+  fake.setValidation(DATA, 1, 4, {
+    condition: {
+      type: 'ONE_OF_LIST',
+      values: ['Ăn uống', 'Di chuyển', 'Test'].map(v => ({ userEnteredValue: v }))
+    },
+    showCustomUi: true
+  });
+  const r = await api('POST', '/api/set-category', {
+    sheetId: fixtures.TRAVEL_GOLDEN_DATA_GID, tableKey: '0', row: 2, category: 'Test'
+  });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(fake.cell(DATA, 1, 4), 'Test');
+  const grid = fake.sheet(SUM).grid;
+  assert.strictEqual(grid[20][0], 'Test');
+  assert.strictEqual(grid[21][0], 'Tổng cộng');
+  assert.strictEqual(grid[21][1], '=SUM(B14:B21)');
+  const planDv = fake.validationAt(SUM, 5, 11);
+  assert.ok(planDv.condition.values.map(v => v.userEnteredValue).includes('Test'));
+});
+
+test('syncMissingCategories — thêm mọi nhóm có trong dropdown dữ liệu mà tổng kết còn thiếu', async () => {
+  loadTravel();
+  fake.setValidation(DATA, 1, 4, {
+    condition: {
+      type: 'ONE_OF_LIST',
+      values: ['Ăn uống', 'Di chuyển', 'Test'].map(v => ({ userEnteredValue: v }))
+    },
+    showCustomUi: true
+  });
+  const meta = await app.getSpreadsheetMeta(fake.client, { fresh: true });
+  const res = await syncMissingCategories(fake.client, meta, 'fake-spreadsheet', DATA, 4);
+  // Fixture chỉ có sẵn dòng "Ăn uống" → bù cả "Di chuyển" lẫn "Test"
+  assert.deepStrictEqual(res.added, ['Di chuyển', 'Test']);
+  assert.strictEqual(fake.sheet(SUM).grid[20][0], 'Di chuyển');
+  assert.strictEqual(fake.sheet(SUM).grid[21][0], 'Test');
+  const again = await syncMissingCategories(fake.client, meta, 'fake-spreadsheet', DATA, 4);
+  assert.deepStrictEqual(again.added, []);
 });
 
 test('POST /api/add-category — chạy lại không chèn trùng dòng nhóm; member 403 không đụng tổng kết', async () => {
