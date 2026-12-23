@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 require('../test-support/env');
 const { tableColumnBounds, readBackRange, verifyWrittenRow } = require('../src/row-verify');
+const { normalizeCell } = require('../src/tables');
 
 const table = {
   startCol: 0,
@@ -62,6 +63,25 @@ test('verifyWrittenRow — ngày 1 chữ số khớp ngày Sheet hiển thị 2 
   const bad = back.slice();
   bad[0] = '08/12/2026 11:08:58';
   assert.match(verifyWrittenRow(table, vals, writtenCols, bad), /không khớp cột 1/);
+});
+
+test('verifyWrittenRow — nội dung gửi NFD (iOS) khớp Sheet trả NFC', () => {
+  const vals = ['23/12/2026 12:44', '', '', '', '', 'Xăng'.normalize('NFD'), 40000, false];
+  const back = ['23/12/2026 12:44', '', '', '', '', 'Xăng'.normalize('NFC'), 40000, false];
+  assert.strictEqual(verifyWrittenRow(table, vals, writtenCols, back), null);
+  // Khoảng trắng NBSP / ký tự ẩn do bàn phím điện thoại chèn vào
+  const vals2 = ['23/12/2026 12:44', '', '', '', '', 'Xăng\u00a0\u200b', 40000, false];
+  assert.strictEqual(verifyWrittenRow(table, vals2, writtenCols, back), null);
+  // Khác dấu thật sự vẫn phải báo lệch
+  const bad = back.slice();
+  bad[5] = 'Xang';
+  assert.match(verifyWrittenRow(table, vals, writtenCols, bad), /không khớp cột 6/);
+});
+
+test('normalizeCell — gộp NFC, bỏ ký tự vô hình, gộp khoảng trắng', () => {
+  assert.strictEqual(normalizeCell('Xăng'.normalize('NFD')), normalizeCell('Xăng'));
+  assert.strictEqual(normalizeCell('  Xăng\u200b '), 'xăng');
+  assert.strictEqual(normalizeCell('mì\u00a0 cay'), 'mì cay');
 });
 
 test('verifyWrittenRow — không đọc lại được dòng thì cảnh báo', () => {

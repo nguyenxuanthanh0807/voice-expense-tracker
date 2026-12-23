@@ -8,7 +8,9 @@ const { isSystemSheet, isReadOnlySheet, isBackupSheet } = require('./sheet-tabs'
 
 // ---------- Nhận diện các BẢNG có trong sheet ----------
 function normalizeCell(v) {
-  return (v == null ? '' : String(v)).toLowerCase().trim();
+  // NFC: iOS gửi tiếng Việt dạng tổ hợp (NFD), Sheet lưu/trả dạng dựng sẵn (NFC)
+  return (v == null ? '' : String(v)).normalize('NFC')
+    .replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 // "28/11/2026", "28/11", "28-29/11", và có giờ: "3/12/2026 15:34"
