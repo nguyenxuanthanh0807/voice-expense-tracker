@@ -258,6 +258,8 @@ function travelTemplateSheets() {
   put(14, 2, `=SUMIF('${TRAVEL_GOLDEN_DATA_TITLE}'!E:E;A14;'${TRAVEL_GOLDEN_DATA_TITLE}'!C:C)`);
   put(14, 3, '=B14-C14');
   put(21, 0, 'Tổng cộng'); put(21, 1, '=SUM(B14:B20)'); put(21, 2, '=E5');
+  put(21, 3, '=B21-C21');
+  put(21, 4, `=IF(SUM(C14:C20)<>E5;"⚠ "&COUNTIFS('${TRAVEL_GOLDEN_DATA_TITLE}'!E2:E;"";'${TRAVEL_GOLDEN_DATA_TITLE}'!C2:C;">0")&" khoản chưa phân nhóm ("&TEXT(E5-SUM(C14:C20);"#,##0")&")";IF(B21<>E4;IF(B21>E4;"⚠ Dự kiến vượt "&TEXT(B21-E4;"#,##0");"⚠ Dự kiến còn "&TEXT(E4-B21;"#,##0"));"✓ Khớp"))`);
   put(24, 0, 'Anh'); put(24, 2, `=SUMIF('${TRAVEL_GOLDEN_DATA_TITLE}'!D:D;TRUE;'${TRAVEL_GOLDEN_DATA_TITLE}'!C:C)`);
   put(25, 0, 'Em'); put(25, 2, `=SUMPRODUCT(('${TRAVEL_GOLDEN_DATA_TITLE}'!D2:D<>TRUE)*'${TRAVEL_GOLDEN_DATA_TITLE}'!C2:C)`);
   put(26, 0, 'Tổng Anh + Em'); put(26, 2, '=SUM(C24:C25)');

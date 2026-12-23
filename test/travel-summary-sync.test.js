@@ -1,0 +1,132 @@
+// =====================================================
+// TEST — thêm nhóm mới thì tab TỔNG KẾT <tên> cũng có dòng nhóm
+// =====================================================
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert');
+const {
+  setupRouteTests, api, sessionCookie, fake, fixtures
+} = require('../test-support/route-harness');
+const {
+  shiftFormulaRow, scanSummary, buildNewCategoryValues, extendTotalFormulas
+} = require('../src/travel-summary');
+
+setupRouteTests();
+
+const DATA = fixtures.TRAVEL_GOLDEN_DATA_TITLE;
+const SUM = fixtures.TRAVEL_GOLDEN_SUMMARY_TITLE;
+
+function seedTravelValidations() {
+  fake.setValidation(DATA, 1, 4, {
+    condition: {
+      type: 'ONE_OF_LIST',
+      values: ['Ăn uống', 'Di chuyển'].map(v => ({ userEnteredValue: v }))
+    },
+    showCustomUi: true
+  });
+  fake.setValidation(SUM, 5, 11, {
+    condition: {
+      type: 'ONE_OF_LIST',
+      values: ['Ăn uống', 'Di chuyển'].map(v => ({ userEnteredValue: v }))
+    },
+    showCustomUi: true
+  });
+}
+
+function loadTravel() {
+  fake.load(fixtures.workbookWithTravelTemplate());
+  seedTravelValidations();
+}
+
+test('shiftFormulaRow — dịch số dòng, giữ vùng tuyệt đối', () => {
+  assert.strictEqual(
+    shiftFormulaRow('=SUMIF($L$6:$L$35;A14;$M$6:$M$35)', 14, 21),
+    '=SUMIF($L$6:$L$35;A21;$M$6:$M$35)'
+  );
+  assert.strictEqual(shiftFormulaRow('=B14-C14', 14, 21), '=B21-C21');
+});
+
+test('scanSummary — tìm bảng THEO NHÓM + khối KẾ HOẠCH CHI TIẾT', () => {
+  const rows = fixtures.travelTemplateSheets()[1].rows;
+  const s = scanSummary(rows);
+  assert.strictEqual(s.catHeaderRow, 13);
+  assert.strictEqual(s.catFirstRow, 14);
+  assert.strictEqual(s.totalRow, 21);
+  assert.strictEqual(s.lastCatFormulaRow, 14);
+  assert.strictEqual(s.planHeaderRow, 5);
+  assert.strictEqual(s.planFirstRow, 6);
+  assert.strictEqual(s.planLastRow, 35);
+  assert.strictEqual(s.planCatCol, 11);
+});
+
+test('buildNewCategoryValues + extendTotalFormulas', () => {
+  const rows = fixtures.travelTemplateSheets()[1].rows;
+  const s = scanSummary(rows);
+  const added = buildNewCategoryValues(s, rows, 'Test');
+  assert.strictEqual(added.row, 21);
+  assert.strictEqual(added.values[0], 'Test');
+  assert.strictEqual(added.values[1], '=SUMIF($L$6:$L$35;A21;$M$6:$M$35)');
+  assert.strictEqual(added.values[2], `=SUMIF('${DATA}'!E:E;A21;'${DATA}'!C:C)`);
+  assert.strictEqual(added.values[3], '=B21-C21');
+  const total = extendTotalFormulas(s, rows, 22);
+  assert.strictEqual(total[0], 'Tổng cộng');
+  assert.strictEqual(total[1], '=SUM(B14:B21)');
+  assert.strictEqual(total[2], '=E5');
+  assert.strictEqual(total[3], '=B22-C22');
+});
+
+test('POST /api/add-category — thêm dòng nhóm vào TỔNG KẾT + dropdown kế hoạch', async () => {
+  loadTravel();
+  const r = await api('POST', '/api/add-category', {
+    sheetId: fixtures.TRAVEL_GOLDEN_DATA_GID, tableKey: '0', category: 'Test'
+  });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.added, true);
+  assert.strictEqual(r.json.summary.title, SUM);
+  assert.strictEqual(r.json.summary.updated, true);
+
+  const grid = fake.sheet(SUM).grid;
+  // Dòng mới chèn ngay trước Tổng cộng (cũ dòng 21 → dời thành 22)
+  assert.strictEqual(grid[20][0], 'Test');
+  assert.strictEqual(grid[20][1], '=SUMIF($L$6:$L$35;A21;$M$6:$M$35)');
+  assert.strictEqual(grid[20][2], `=SUMIF('${DATA}'!E:E;A21;'${DATA}'!C:C)`);
+  assert.strictEqual(grid[20][3], '=B21-C21');
+  assert.strictEqual(grid[21][0], 'Tổng cộng');
+  assert.strictEqual(grid[21][1], '=SUM(B14:B21)');
+  assert.strictEqual(grid[21][3], '=B22-C22');
+  const check = String(grid[21][4]);
+  assert.match(check, /SUM\(C14:C21\)/);
+  assert.match(check, /SUMPRODUCT/);
+  // Dropdown Nhóm của KẾ HOẠCH CHI TIẾT có nhóm mới, giữ nhóm cũ
+  const planDv = fake.validationAt(SUM, 5, 11);
+  const planNames = planDv.condition.values.map(v => v.userEnteredValue);
+  assert.ok(planNames.includes('Test'));
+  assert.ok(planNames.includes('Ăn uống'));
+  assert.ok(fake.validationAt(SUM, 35, 11), 'dòng plan cuối cũng có dropdown mới');
+  const log = fake.sheet(fixtures.LOG_TITLE).grid;
+  assert.strictEqual(log[log.length - 1][3], 'thêm nhóm');
+});
+
+test('POST /api/add-category — chạy lại không chèn trùng dòng nhóm; member 403 không đụng tổng kết', async () => {
+  loadTravel();
+  await api('POST', '/api/add-category', {
+    sheetId: fixtures.TRAVEL_GOLDEN_DATA_GID, tableKey: '0', category: 'Test'
+  });
+  const rowsAfter1 = fake.sheet(SUM).grid.length;
+  const again = await api('POST', '/api/add-category', {
+    sheetId: fixtures.TRAVEL_GOLDEN_DATA_GID, tableKey: '0', category: 'Test'
+  });
+  assert.strictEqual(again.status, 200);
+  assert.strictEqual(again.json.added, false);
+  assert.strictEqual(again.json.summary.updated, false);
+  assert.strictEqual(fake.sheet(SUM).grid.length, rowsAfter1);
+
+  fake.load(fixtures.workbookWithTravelTemplate());
+  seedTravelValidations();
+  const member = await api('POST', '/api/add-category', {
+    sheetId: fixtures.TRAVEL_GOLDEN_DATA_GID, tableKey: '0', category: 'Khác'
+  }, { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(member.status, 403);
+  assert.strictEqual(fake.sheet(SUM).grid[20][0], 'Tổng cộng');
+});

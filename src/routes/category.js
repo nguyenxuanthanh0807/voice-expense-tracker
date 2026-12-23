@@ -11,7 +11,7 @@ const {
   invalidateValidationCache
 } = require('../sheets-client');
 const {
-  detectTables, isReadOnlySheet, isTotalRowIn, colLetter, normalizeCell
+  detectTables, isReadOnlySheet, isTotalRowIn, colLetter
 } = require('../tables');
 const { withLock } = require('../lock');
 const { appendLog } = require('../log');
@@ -20,6 +20,8 @@ const { requireLogin, canManageSheets } = require('../auth');
 const { defaultSheetId } = require('../month-tab');
 const { visibleGid, findVisibleSheet } = require('../sheet-meta');
 const { setValidation } = require('../sheet-style');
+const { readListRule, addOptionToRule } = require('../column-rule');
+const { syncTravelSummary } = require('../travel-summary');
 
 const CATEGORY_RATE_LIMIT = 40;            // 40 lần/phút/người
 const CATEGORY_RATE_WINDOW_MS = 60 * 1000;
@@ -28,44 +30,6 @@ const categoryLimiter = createLimiter({
   limit: CATEGORY_RATE_LIMIT,
   windowMs: CATEGORY_RATE_WINDOW_MS
 });
-
-/** Đọc rule dropdown (ONE_OF_LIST) hiện có của cột Nhóm */
-async function readCategoryRule(sheets, sheetTitle, colIndex) {
-  const col = colLetter(colIndex + 1);
-  const range = `'${String(sheetTitle).replace(/'/g, "''")}'!${col}1:${col}3`;
-  const res = await sheets.spreadsheets.get({
-    spreadsheetId: SPREADSHEET_ID,
-    ranges: [range],
-    includeGridData: true,
-    fields: 'sheets(data(rowData(values(dataValidation))))'
-  });
-  const data = (((res.data.sheets || [])[0] || {}).data || [])[0] || {};
-  for (const rd of (data.rowData || [])) {
-    for (const cell of ((rd && rd.values) || [])) {
-      const dv = cell && cell.dataValidation;
-      if (dv && dv.condition && dv.condition.type === 'ONE_OF_LIST') return dv;
-    }
-  }
-  return null;
-}
-
-/** Thêm tên nhóm vào rule; giữ nguyên màu dropdown của các nhóm cũ */
-function addOptionToRule(rule, name) {
-  const values = Array.isArray(rule.condition.values) ? rule.condition.values : [];
-  const names = values.map(v => String((v && v.userEnteredValue) || '').trim());
-  const existing = names.find(n => normalizeCell(n) === normalizeCell(name));
-  if (existing) return { added: false, name: existing, options: names };
-  return {
-    added: true,
-    name,
-    options: names.concat([name]),
-    rule: {
-      condition: { type: 'ONE_OF_LIST', values: values.concat([{ userEnteredValue: name }]) },
-      showCustomUi: rule.showCustomUi !== false,
-      strict: rule.strict === true
-    }
-  };
-}
 
 module.exports = function register(app) {
   app.post('/api/set-category', requireLogin,
@@ -191,29 +155,46 @@ module.exports = function register(app) {
         if (table.categoryCol < 0) {
           return res.status(400).json({ error: 'Bảng này không có cột "Nhóm" để chọn.' });
         }
-        const dv = await readCategoryRule(sheets, current.title, table.categoryCol);
+        const dv = await readListRule(sheets, SPREADSHEET_ID, current.title, table.categoryCol);
         if (!dv) {
           return res.status(400).json({ error: 'Cột "Nhóm" trong Sheet chưa có danh sách chọn (dropdown) để thêm.' });
         }
         const built = addOptionToRule(dv, name);
-        if (built.added) {
-          const rowCount = Number(current.rowCount) || 1000;
-          await withLock(`tab:${current.sheetId}`, () => sheets.spreadsheets.batchUpdate({
-            spreadsheetId: SPREADSHEET_ID,
-            requestBody: {
-              requests: [setValidation(current.sheetId, 1, rowCount,
-                table.categoryCol, table.categoryCol + 1, built.rule)]
+        let summary = null;
+        await withLock(`tab:${current.sheetId}`, async () => {
+          if (built.added) {
+            const rowCount = Number(current.rowCount) || 1000;
+            await sheets.spreadsheets.batchUpdate({
+              spreadsheetId: SPREADSHEET_ID,
+              requestBody: {
+                requests: [setValidation(current.sheetId, 1, rowCount,
+                  table.categoryCol, table.categoryCol + 1, built.rule)]
+              }
+            });
+            if (typeof invalidateValidationCache === 'function') {
+              invalidateValidationCache(current.title, table.categoryCol);
             }
-          }));
-          if (typeof invalidateValidationCache === 'function') {
-            invalidateValidationCache(current.title, table.categoryCol);
           }
-          await appendLog({
-            user: req.user, action: 'thêm nhóm', sheet: current.title,
-            table: table.key, detail: built.name
-          });
-        }
-        return res.json({ success: true, added: built.added, category: built.name, options: built.options });
+          // Tab TỔNG KẾT <tên> có danh sách nhóm riêng → thêm dòng nhóm + dropdown plan
+          try {
+            summary = await syncTravelSummary(sheets, meta, SPREADSHEET_ID,
+              current.title, built.name);
+            if (summary && summary.title) invalidateValuesCache(summary.title);
+          } catch (e) {
+            console.warn('[category] không đồng bộ được tab tổng kết:', e.message);
+            summary = { error: e.message };
+          }
+          if (built.added) {
+            await appendLog({
+              user: req.user, action: 'thêm nhóm', sheet: current.title,
+              table: table.key, detail: built.name
+            });
+          }
+        });
+        return res.json({
+          success: true, added: built.added, category: built.name,
+          options: built.options, summary
+        });
       } catch (err) {
         console.error('Add category error:', err);
         return res.status(500).json({ error: 'Không thêm được nhóm.', detail: err.message });
