@@ -112,8 +112,8 @@
           <div class="prow"><label class="k" for="pCategory">Nội dung</label>
             <input class="v-edit" id="pCategory" type="text" placeholder="(từ câu nói)" aria-label="Nội dung"></div>
           <div class="prow"><label class="k" for="pGroup">Nhóm</label>
-            <select class="v-edit" id="pGroup" aria-label="Nhóm">
-              <option value="">(chọn nhóm)</option>
+            <select class="v-edit" id="pGroup" aria-label="Nhóm" onchange="changeCategory(this)">
+              <option value="">(chọn nhóm)</option><% if (canManageSheets) { %><option value="__new_category__">＋ Nhóm mới…</option><% } %>
               <% (categoryOptions || []).forEach(o => { %>
                 <option value="<%= o %>"><%= o %></option>
               <% }) %>
@@ -207,7 +207,7 @@
                       <select class="category-select" data-row="<%= meta.row %>"
                               data-prev="<%= row[c.i] || '' %>" onchange="changeCategory(this)"
                               aria-label="Nhóm">
-                        <option value="">—</option>
+                        <option value="">—</option><% if (canManageSheets) { %><option value="__new_category__">＋ Nhóm mới…</option><% } %>
                         <% (categoryOptions || []).forEach(o => { %>
                           <option value="<%= o %>" <%= String(row[c.i] || '') === o ? 'selected' : '' %>><%= o %></option>
                         <% }) %>
@@ -303,7 +303,7 @@
     window.HISTORY_COLS = <%- JSON.stringify(historyCols || []).replace(/</g, '\\u003c') %>;
     window.PAYER_COL = <%= (payerCol == null ? -1 : payerCol) %>;
     window.CATEGORY_COL = <%= (categoryCol == null ? -1 : categoryCol) %>;
-    window.CATEGORY_OPTIONS = <%- JSON.stringify(categoryOptions || []).replace(/</g, '\\u003c') %>;
+    window.CATEGORY_OPTIONS = <%- JSON.stringify(categoryOptions || []).replace(/</g, '\\u003c') %>; window.CAN_MANAGE_SHEETS = <%= canManageSheets ? 'true' : 'false' %>;
     window.AMOUNT_COL = <%= (totals && totals.amountCol != null ? totals.amountCol : -1) %>;
     // Ngày "hôm nay / hôm qua" theo giờ VN do server tính (máy khác múi giờ vẫn đúng)
     window.SERVER_DATES = {
@@ -339,7 +339,7 @@
   <script src="/js/ui-table.js?v=3"></script>
   <script src="/js/ui-form.js?v=10"></script>
   <script src="/js/ui-history-filter.js?v=1"></script>
-  <script src="/js/ui-history.js?v=6"></script>
+  <script src="/js/ui-category.js?v=1"></script><script src="/js/ui-history.js?v=7"></script>
   <script src="/js/ui-edit.js?v=3"></script><script src="/js/ui-clear.js?v=1"></script><script src="/js/ui-help.js?v=2"></script>
   <script src="/js/ui-submit.js?v=6"></script>
   <script src="/js/ui.js?v=43"></script>

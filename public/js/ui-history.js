@@ -83,6 +83,7 @@ function appendHistoryRow(result) {
         op.textContent = cur;
         sel.appendChild(op);
       }
+      if (typeof addNewCategoryOption === 'function') addNewCategoryOption(sel);
       sel.value = cur;
       td.appendChild(sel);
     } else {
@@ -173,6 +174,7 @@ function applyPayerToRow(rowNo, payer) {
  * Đổi "Nhóm" của một dòng có sẵn → ghi thẳng vào cột Nhóm trong Sheet.
  */
 async function changeCategory(select) {
+  if (select.value === '__new_category__') return promptNewCategory(select);
   const row = Number(select.dataset.row);
   const category = String(select.value || '').trim();
   const prev = String(select.dataset.prev || '');

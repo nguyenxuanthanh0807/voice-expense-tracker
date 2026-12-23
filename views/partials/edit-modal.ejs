@@ -16,8 +16,9 @@
     <% } %>
     <% if (categoryCol >= 0) { %>
     <label class="field-label" for="editCategory">Nhóm</label>
-    <select class="tab-select" id="editCategory">
+    <select class="tab-select" id="editCategory" onchange="changeCategory(this)">
       <option value="">—</option>
+      <% if (canManageSheets) { %><option value="__new_category__">＋ Nhóm mới…</option><% } %>
       <% (categoryOptions || []).forEach(o => { %>
         <option value="<%= o %>"><%= o %></option>
       <% }) %>

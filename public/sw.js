@@ -8,7 +8,7 @@
 
 // Khi sửa JS/CSS: tăng số này VÀ `?v=` trong views/*.ejs để tránh cache cũ.
 // Kiểm tra tự động: npm run check:assets
-const CACHE = 'vet-v72';
+const CACHE = 'vet-v73';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',
@@ -25,7 +25,8 @@ const PRECACHE = [
   '/js/ui-table.js?v=3',
   '/js/ui-form.js?v=10',
   '/js/ui-history-filter.js?v=1',
-  '/js/ui-history.js?v=6',
+  '/js/ui-category.js?v=1',
+  '/js/ui-history.js?v=7',
   '/js/ui-edit.js?v=3',
   '/js/ui-clear.js?v=1',
   '/js/ui-help.js?v=2',

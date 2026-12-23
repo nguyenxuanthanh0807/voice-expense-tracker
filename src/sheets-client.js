@@ -184,6 +184,18 @@ async function readColumnOptions(sheets, sheetTitle, colIndex) {
   return options;
 }
 
+/** Xoá cache dropdown của 1 cột (hoặc cả tab) sau khi sửa data validation */
+function invalidateValidationCache(sheetTitle, colIndex) {
+  if (sheetTitle == null) { _validationCache.clear(); return; }
+  if (colIndex == null) {
+    for (const k of [..._validationCache.keys()]) {
+      if (k.startsWith(`${sheetTitle}|`)) _validationCache.delete(k);
+    }
+    return;
+  }
+  _validationCache.delete(`${sheetTitle}|${colIndex}`);
+}
+
 module.exports = {
   SCOPES,
   loadServiceAccount,
@@ -197,5 +209,6 @@ module.exports = {
   listSheets,
   resolveSheetTitle,
   readAllValues,
-  readColumnOptions
+  readColumnOptions,
+  invalidateValidationCache
 };
