@@ -17,6 +17,7 @@ Bảng tra nhanh: **triệu chứng → nguyên nhân → mở file nào**.
 | **409 "Khoản này vừa được ghi"** | Chống ghi trùng: cùng nội dung + số tiền trong 2 phút | Bấm xác nhận trên app để ghi tiếp (gửi `force: true`), hoặc đổi nội dung/chờ 2 phút (`findRecentDuplicate`) |
 | **409 "Tab ... là Tháng 12/2026, nhưng khoản đang ghi là Tháng 1/2027"** | Tab đang mở lệch tháng với ngày ghi (thường do chưa tạo/chọn tab tháng mới) | Chọn đúng tab tháng ở ô Sheet; hoặc xác nhận trên app để ghi bù vào tab cũ (`forceMonth`). Xem `docs/MONTH-ROLLOVER.md` |
 | **Dashboard báo "Đang mở ... nhưng hôm nay là Tháng ..." / "Chưa có tab Tháng ..."** | App tự chọn tab tháng theo **tuần** (từ Thứ 2 tuần chứa mùng 1 tháng sau, vd 28/12 → tháng 1); tab tháng mới chưa tạo hoặc đang pin tab cũ | Copy tab tháng trước → đổi tên `THÁNG M-YYYY`, chạy `npm run month:check -- --sheet "THÁNG M-YYYY"`, rồi chọn tab mới. Hoặc tắt auto bằng `AUTO_MONTH_TAB=0` |
+| **Dashboard báo tab tháng hiện tại "đang ẩn trong Google Sheets"** | Các tab `THÁNG M-YYYY` tạo sẵn thường để **ẩn**; app bỏ qua tab ẩn nên không tự mở | Bỏ ẩn (Unhide) tab đó, hoặc chạy `npm run month:unhide -- --sheet "THÁNG M-YYYY" --yes` (xem trước trước khi thêm `--yes`). Tab tháng tương lai ẩn có chủ đích không còn bị `npm run health` cảnh báo |
 | **Chọn "Tuần 04" nhưng dòng vào "Tuần 03"** | Trước đây app luôn tự chọn tuần theo ngày ghi, ghi đè lựa chọn tay | Đã sửa: chọn bảng/tuần ở ô "Bảng dữ liệu trong sheet" (form ghi) thì ghi đúng bảng đó, chỉ nhắc "⚠️ ngày … thuộc Tuần … (vẫn ghi vào bảng đang chọn)" nếu lệch tuần, không hỏi confirm/chặn; đổi ngày vẫn giữ tuần đã chọn. Ô chọn ở phần lịch sử chỉ để xem. Nhãn tuần trên app hiện khoảng ngày (`Tuần 03 · 14/12-20/12`). `src/table-options.js` + `public/js/ui-table.js` |
 | **Ghi vào tab tháng sau nhưng tổng tháng đó = 0** | Ngày ghi thuộc tháng khác (theo tuần chứa mùng 1), không phải tháng của tab | App đã tự lấy ngày theo tháng của tab (mở `THÁNG 3-2027` → `15/3/2027`; gõ "15/3" → 2027; gõ "28/12" trong `THÁNG 1-2027` → 28/12/2026). Nếu vẫn lệch, kiểm tra ô **Ngày** trước khi bấm Ghi. Xem `docs/MONTH-ROLLOVER.md` |
 | **Ghi âm báo 413 / dữ liệu quá lớn** | Audio vượt 1MB (`express.raw` trong `src/routes/stt.js`) | Nói ngắn hơn (~30 giây) rồi thử lại |
@@ -63,6 +64,8 @@ npm run audit:data                         # dò dòng "Tiền ứng" > 0 nhưng
 npm run check:all                          # chạy tất cả kiểm tra chỉ đọc (assets, size, health, formulas, data)
 npm run protect:ranges -- --sheet "THÁNG 1-2027"          # xem trước vùng bảo vệ
 npm run protect:ranges -- --sheet "THÁNG 1-2027" --yes    # đặt vùng bảo vệ (cột công thức/tiêu đề/tổng)
+npm run protect:ranges -- --all                            # xem trước mọi tab (tháng + du lịch + TỔNG KẾT)
+npm run protect:ranges -- --all --yes                      # đặt vùng bảo vệ cho mọi tab còn thiếu
 npm run archive:log -- --keep 1000         # xem trước archive NHẬT KÝ cũ
 npm run cleanup:backups -- --keep 5        # xem trước tab backup cũ
 npm run month:unhide -- --sheet "THÁNG 2-2027"            # xem trước bỏ ẩn tab tháng

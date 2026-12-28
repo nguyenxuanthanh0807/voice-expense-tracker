@@ -18,6 +18,7 @@ const {
   repeatCell, setValidation, columnWidth
 } = require('./sheet-style');
 const { cloneTravelSheet, deleteSheets } = require('./sheet-clone');
+const { protectSheet } = require('./protect-apply');
 
 async function setupDataSheet(sheets, sheetId, tpl) {
   const lastCol = colLetter(tpl.dataHeaders.length);
@@ -110,6 +111,15 @@ async function createSheetFromTemplate(sheets, { template, name }) {
     invalidateMetaCache();
     invalidateValuesCache(result.dataTitle);
     invalidateValuesCache(result.summaryTitle);
+    // Bảo vệ công thức/tiêu đề của 2 tab vừa tạo (không làm hỏng việc tạo sổ nếu lỗi)
+    try {
+      const d = await protectSheet(sheets, result.dataTitle);
+      const s = await protectSheet(sheets, result.summaryTitle);
+      result.protectedRanges = (d.added || 0) + (s.added || 0);
+    } catch (e) {
+      console.error('Protect travel sheet warning:', e.message);
+      result.protectedRanges = 0;
+    }
     return result;
   }
 

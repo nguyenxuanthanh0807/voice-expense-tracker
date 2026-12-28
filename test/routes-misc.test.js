@@ -66,6 +66,17 @@ test('POST /api/sheets — member 403, owner tạo mẫu du lịch 2 tab từ g�
     fake.validationAt('DU LỊCH TEST TRIP', 1, 3).condition.type,
     'BOOLEAN'
   );
+
+  // Sổ du lịch mới tự đặt vùng bảo vệ công thức/tiêu đề cho cả 2 tab
+  const newIds = fake.getState().sheets
+    .filter(s => ['DU LỊCH TEST TRIP', 'TỔNG KẾT TEST TRIP'].includes(s.title))
+    .map(s => s.sheetId);
+  const prot = fake.getState().batchLog
+    .filter(r => r.addProtectedRange)
+    .map(r => r.addProtectedRange.protectedRange);
+  assert.ok(prot.some(p => p.range.sheetId === newIds[0]), 'tab dữ liệu có vùng bảo vệ');
+  assert.ok(prot.some(p => p.range.sheetId === newIds[1]), 'tab tổng kết có vùng bảo vệ');
+  assert.ok(prot.filter(p => p.range.sheetId === newIds[1]).length > 5, 'bảo vệ nhiều ô công thức');
 });
 
 test('POST /api/sheets — thiếu tab gốc ĐÀ LẠT báo lỗi rõ', async () => {

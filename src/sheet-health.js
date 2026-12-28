@@ -6,7 +6,7 @@
 
 const { normalizeCell } = require('./tables');
 const { isReadOnlySheet, isSystemSheet } = require('./sheet-tabs');
-const { parseMonthTab, foldVN, billingMonthOfDate } = require('./month-tab');
+const { parseMonthTab, foldVN, billingMonthOfDate, isNewer } = require('./month-tab');
 const { getTodayVN } = require('./time');
 const {
   weekRanges, WEEK_TABLE_RE, ANH_TABLE_RE, INCOME_TABLE_RE
@@ -119,16 +119,41 @@ function checkWorkbookMeta(meta, opts = {}) {
   const isNearMonth = (p, m) => !!(p && m && p.month === m.month &&
     (p.year == null || p.year === m.year));
 
+  const visibleMonth = (m) => list.some(sh => {
+    if (!sh || sh.hidden || isReadOnlySheet(sh.title)) return false;
+    const sp = parseMonthTab(sh.title);
+    return isNearMonth(sp, m);
+  });
+  const hasVisibleNewer = (p) => list.some(sh => {
+    if (!sh || sh.hidden || isReadOnlySheet(sh.title)) return false;
+    const sp = parseMonthTab(sh.title);
+    return !!(sp && sp.year && isNewer(sp, p));
+  });
+
   for (const sh of list) {
     if (!sh) continue;
     const title = String(sh.title || '');
-    if (isReadOnlySheet(title) || isSystemSheet(title)) continue;
+    const folded = foldVN(title);
+    if (isSystemSheet(title) || SYSTEM_TABS.some(n => foldVN(n) === folded)) continue;
+    // Tab chỉ đọc (TỔNG KẾT, TỔNG KẾT du lịch…) — nhắc bảo vệ công thức nếu đang hiện
+    if (isReadOnlySheet(title)) {
+      if (!sh.hidden && !/^tong ket backup/.test(folded) &&
+          (sh.protectedRanges || []).length === 0) {
+        add('warning', title, 'Chưa có vùng bảo vệ (Protect ranges) cho công thức. ' +
+          `Chạy: npm run protect:ranges -- --sheet "${title}" --yes`);
+      }
+      continue;
+    }
     const p = parseMonthTab(title);
 
     if (!p) {
+      if (/^du lich /.test(folded) && !sh.hidden && (sh.protectedRanges || []).length === 0) {
+        add('warning', title, 'Chưa có vùng bảo vệ (Protect ranges) cho tiêu đề/công thức. ' +
+          `Chạy: npm run protect:ranges -- --sheet "${title}" --yes`);
+      }
       // "THÁNG 1-2027-bản gốc", "THÁNG 1.2027"… không khớp quy ước
-      if (/^thang\s+\d{1,2}(?:\s*[-.]\s*\d{4})?(?:[\s.-]|$)/.test(foldVN(title)) &&
-          !/^tong ket backup/.test(foldVN(title))) {
+      if (/^thang\s+\d{1,2}(?:\s*[-.]\s*\d{4})?(?:[\s.-]|$)/.test(folded) &&
+          !/^tong ket backup/.test(folded)) {
         add('warning', title, `Tên tab gần giống tab tháng nhưng không đúng quy ước ` +
           `(cần dạng "THÁNG M-YYYY") — app sẽ không tự chọn tab này.`);
       }
@@ -143,9 +168,13 @@ function checkWorkbookMeta(meta, opts = {}) {
       add(level, title, `Chỉ có ${haveWeeks}/${needWeeks} bảng tuần — thiếu bảng cho tháng ${p.month}/${year}.`);
     }
 
-    if (sh.hidden && (isNearMonth(p, today) || isNearMonth(p, next))) {
-      add('warning', title, `Tab tháng ${p.month}/${year} đang ẩn — app bỏ qua tab ẩn. ` +
-        'Bỏ ẩn (Unhide) trước khi dùng.');
+    // Chỉ cảnh báo tab tháng hiện tại đang ẩn khi KHÔNG có tab mới hơn đang hiện
+    // (ẩn tháng cũ + đã có tháng mới = chốt sổ; các tab tương lai tạo sẵn ẩn là bình thường).
+    if (sh.hidden && isNearMonth(p, today) &&
+        !visibleMonth(today) && !hasVisibleNewer(p)) {
+      add('warning', title, `Tab tháng ${p.month}/${year} đang ẩn — app bỏ qua tab ẩn, ` +
+        `sẽ không tự mở tab này. Bỏ ẩn (Unhide) hoặc chạy: ` +
+        `npm run month:unhide -- --sheet "${title}" --yes`);
     }
 
     if (!sh.hidden && (isNearMonth(p, today) || isNearMonth(p, next)) &&

@@ -65,6 +65,9 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
   backup 2 tab rồi thêm `--yes` để chuyển sang layout mới (giữ dữ liệu cũ).
 - Thêm dòng tay: kéo ô checkbox `Ai chi` xuống để có checkbox cho dòng mới.
 - App tự chèn dòng mới khi hết dòng trống; công thức tổng kết tự cập nhật.
+- Khi tạo sổ du lịch mới, app tự đặt **vùng bảo vệ** (Protect ranges) cho tiêu đề/công thức
+  của cả tab dữ liệu và tab `TỔNG KẾT` (whitelist: Service Account + owner). Sổ cũ thiếu bảo vệ:
+  `npm run protect:ranges -- --sheet "TỔNG KẾT <tên>"` (xem trước) rồi thêm `--yes`.
 
 ## Tạo chuyến mới
 

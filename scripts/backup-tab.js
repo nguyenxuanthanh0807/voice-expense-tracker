@@ -158,8 +158,30 @@ function nextBackupTitle(meta, sourceTitle) {
     process.exit(1);
   }
 
+  // 3) Ẩn tab backup cho gọn workbook (vẫn mở lại được trong menu tab ẩn)
+  let hidden = false;
+  if (backupId != null) {
+    try {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId: SPREADSHEET_ID,
+        requestBody: {
+          requests: [{
+            updateSheetProperties: {
+              properties: { sheetId: backupId, hidden: true },
+              fields: 'hidden'
+            }
+          }]
+        }
+      });
+      invalidateMetaCache();
+      hidden = true;
+    } catch (e) {
+      console.error('   ⚠️ Không ẩn được tab backup:', e.message);
+    }
+  }
+
   console.log(`\n✅ Đã backup.`);
-  console.log(`   Tab: ${backupTitle} (gid ${backupId})`);
+  console.log(`   Tab: ${backupTitle} (gid ${backupId})${hidden ? ' — đã ẩn' : ''}`);
   console.log(`   JSON: ${NO_JSON ? '(bỏ qua)' : jsonPath}`);
   console.log('   Tab backup bắt đầu bằng "TỔNG KẾT" nên app coi là chỉ đọc.\n');
 })().catch(e => {

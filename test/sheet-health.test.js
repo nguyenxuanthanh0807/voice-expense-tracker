@@ -84,10 +84,40 @@ test('checkWorkbookMeta — workbook chuẩn thì sạch', () => {
   assert.deepStrictEqual(res.issues, []);
 });
 
-test('checkWorkbookMeta — cảnh báo tab tháng sắp tới đang ẩn', () => {
+test('checkWorkbookMeta — tab tháng tương lai tạo sẵn đang ẩn thì KHÔNG cảnh báo', () => {
   const meta = baseMeta.map(m => m.title === 'THÁNG 1-2027' ? { ...m, hidden: true } : m);
   const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
-  assert.ok(res.issues.some(i => i.level === 'warning' && /đang ẩn/.test(i.message)));
+  assert.ok(!res.issues.some(i => /đang ẩn/.test(i.message)));
+});
+
+test('checkWorkbookMeta — tab tháng hiện tại đang ẩn, không có tab mới hơn → cảnh báo + gợi ý unhide', () => {
+  const meta = [
+    { ...baseMeta[0], hidden: true },
+    { ...baseMeta[1], hidden: true },
+    ...baseMeta.slice(2)
+  ];
+  const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
+  const w = res.issues.find(i => /đang ẩn/.test(i.message));
+  assert.ok(w);
+  assert.match(w.message, /month:unhide/);
+});
+
+test('checkWorkbookMeta — ẩn tháng hiện tại nhưng có tab tháng mới hơn đang hiện (chốt sổ) → không cảnh báo', () => {
+  const meta = baseMeta.map(m => m.title === 'THÁNG 12' ? { ...m, hidden: true } : m);
+  const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
+  assert.ok(!res.issues.some(i => /đang ẩn/.test(i.message)));
+});
+
+test('checkWorkbookMeta — cảnh báo sổ du lịch / TỔNG KẾT chưa có vùng bảo vệ', () => {
+  const meta = baseMeta.concat([
+    { title: 'DU LỊCH PHƯỚC HẢI', hidden: false, protectedRanges: [], tables: [] },
+    { title: 'TỔNG KẾT PHƯỚC HẢI', hidden: false, protectedRanges: [], tables: [] },
+    { title: 'TỔNG KẾT BACKUP DU LỊCH PHƯỚC HẢI', hidden: false, protectedRanges: [], tables: [] }
+  ]);
+  const res = checkWorkbookMeta(meta, { todayVN: '17/12/2026' });
+  assert.ok(res.issues.some(i => i.sheet === 'DU LỊCH PHƯỚC HẢI' && /bảo vệ/.test(i.message)));
+  assert.ok(res.issues.some(i => i.sheet === 'TỔNG KẾT PHƯỚC HẢI' && /bảo vệ/.test(i.message)));
+  assert.ok(!res.issues.some(i => /BACKUP/.test(i.sheet || '')));
 });
 
 test('checkWorkbookMeta — cảnh báo tên tab gần đúng và thiếu bảng tuần', () => {

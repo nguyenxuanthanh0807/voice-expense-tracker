@@ -8,7 +8,7 @@ const {
   getSpreadsheetMeta, getServiceAccountEmail, readAllValues, invalidateMetaCache
 } = require('./sheets-client');
 const { detectTables, normalizeCell } = require('./tables');
-const { buildProtectionPlan, rangesOverlap } = require('./protect-plan');
+const { buildProtectionPlan, buildFormulaProtectionPlan, rangesOverlap } = require('./protect-plan');
 
 const quote = t => `'${String(t).replace(/'/g, "''")}'`;
 
@@ -31,11 +31,18 @@ async function getPlan(sheets, sheetTitle, opts = {}) {
     valueRenderOption: 'FORMULA'
   });
   const existing = shMeta.protectedRanges || [];
-  const plan = buildProtectionPlan({
+  const formulaRows = fRes.data.values || [];
+  const basePlan = buildProtectionPlan({
     sheetId: shMeta.sheetId,
     tables,
-    formulaRows: fRes.data.values || []
-  }).filter(p => !existing.some(e => e.range && rangesOverlap(p, e.range)));
+    formulaRows
+  });
+  // Bảo vệ thêm mọi ô công thức ngoài bảng (vd tab TỔNG KẾT du lịch)
+  for (const fp of buildFormulaProtectionPlan({ sheetId: shMeta.sheetId, formulaRows })) {
+    if (basePlan.some(p => rangesOverlap(p, fp))) continue;
+    basePlan.push(fp);
+  }
+  const plan = basePlan.filter(p => !existing.some(e => e.range && rangesOverlap(p, e.range)));
   return {
     sheetId: shMeta.sheetId,
     title: sheetTitle,
