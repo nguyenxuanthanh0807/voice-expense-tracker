@@ -242,6 +242,13 @@ function monthRolloverWarning(meta, activeGid, todayVN) {
     return `Đang mở "${active.title}" nhưng hôm nay là ${label}. ` +
       `Chọn tab "${target.title}" ở ô Sheet để ghi đúng tháng.`;
   }
+  // Tab của tháng hiện tại đã có nhưng đang ẨN (vd các tab tương lai tạo sẵn)
+  const hidden = findCurrentCandidate(list, today, today.year, { includeHidden: true });
+  if (hidden && isHiddenSheet(hidden)) {
+    return `Tab "${hidden.title}" (${label}) đang ẩn trong Google Sheets nên app không tự mở. ` +
+      `Bỏ ẩn (Unhide) hoặc chạy: npm run month:unhide -- --sheet "${hidden.title}" --yes. ` +
+      `Đang mở tab cũ "${active.title}".`;
+  }
   return `Chưa có tab ${label} — đặt tên "THÁNG ${today.month}-${today.year}". ` +
     `Đang mở tab cũ "${active.title}"; copy tab tháng trước, xoá giá trị ` +
     '(giữ công thức) rồi chọn tab mới trước khi ghi.';

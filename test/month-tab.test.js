@@ -337,3 +337,4 @@ test('monthRolloverWarning — chỉ nhắc khi tab đúng quy ước và lệch
   assert.match(w, /Chưa có tab Tháng 2\/2027/);
   assert.match(w, /THÁNG 1-2027/);
 });
+

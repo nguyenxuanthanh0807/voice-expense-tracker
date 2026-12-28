@@ -9,7 +9,7 @@ const assert = require('node:assert');
 require('../test-support/env');
 process.env.SHEET_GID = process.env.SHEET_GID || '470002712';
 
-const { monthTabStatus } = require('../src/month-tab');
+const { monthTabStatus, monthRolloverWarning } = require('../src/month-tab');
 
 const PIN = 470002712;
 
@@ -48,4 +48,18 @@ test('monthTabStatus — ẩn tháng hiện tại nhưng chỉ còn tab cũ hơn
   ];
   const out = monthTabStatus(meta, { todayVN: '22/12/2026' });
   assert.deepStrictEqual(out, { ok: false, expected: '2026-12' });
+});
+
+test('monthRolloverWarning — tab tháng hiện tại đã có nhưng đang ẩn → báo ẩn + lệnh unhide', () => {
+  const meta = [
+    tab(1194278633, 'THÁNG 12', 0),
+    tab(900, 'THÁNG 1-2027', 1),
+    { ...tab(901, 'THÁNG 2-2027', 2), hidden: true }
+  ];
+  const w = monthRolloverWarning(meta, 900, '1/2/2027');
+  assert.match(w, /THÁNG 2-2027/);
+  assert.match(w, /đang ẩn/i);
+  assert.match(w, /month:unhide/);
+  assert.match(w, /THÁNG 1-2027/);
+  assert.doesNotMatch(w, /Chưa có tab/);
 });
