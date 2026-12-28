@@ -6,6 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { historyTextMatches, historyRowMatches } = require('../public/js/ui-history-filter.js');
+const { enteredByLabel } = require('../public/js/ui-history.js');
 
 test('historyTextMatches — tìm không dấu vẫn khớp tiếng Việt', () => {
   assert.strictEqual(historyTextMatches('Cà phê sữa', 'ca phe'), true);
@@ -29,4 +30,14 @@ test('historyRowMatches — lọc theo người trả và ngày', () => {
   assert.strictEqual(historyRowMatches(row, '', '', '2026-12-13'), true);
   assert.strictEqual(historyRowMatches(row, '', '', '2026-12-12'), false);
   assert.strictEqual(historyRowMatches({ text: 'x', payer: 'em', date: '' }, '', '', '2026-12-13'), false);
+});
+
+test('enteredByLabel — ưu tiên email giống cột Người nhập của server', () => {
+  // Cùng 1 owner: client phải hiện email, không hiện tên "Admin"
+  assert.strictEqual(
+    enteredByLabel({ name: 'Admin', email: 'nguyenthuythanh9999@gmail.com' }),
+    'nguyenthuythanh9999@gmail.com'
+  );
+  assert.strictEqual(enteredByLabel({ name: 'Admin', email: '' }), 'Admin');
+  assert.strictEqual(enteredByLabel(null), '—');
 });

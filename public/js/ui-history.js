@@ -24,6 +24,14 @@ function historyInsertBefore(rows, newRow) {
   }) || null;
 }
 
+/**
+ * Nhãn cột "Người nhập" cho dòng vừa ghi ở client.
+ * Ưu tiên email (giống server đọc cột Email của tab NHẬT KÝ); tên chỉ là dự phòng.
+ */
+function enteredByLabel(user) {
+  return (user && (user.email || user.name)) || '—';
+}
+
 /** Thêm dòng vừa ghi vào bảng lịch sử, đúng thứ tự dòng như Sheet */
 function appendHistoryRow(result) {
   const tbody = document.querySelector('.history-table tbody');
@@ -95,7 +103,7 @@ function appendHistoryRow(result) {
   const by = document.createElement('td');
   by.className = 'by-cell';
   const u = (typeof window !== 'undefined' && window.CURRENT_USER) || null;
-  by.textContent = (u && (u.name || u.email)) || '—';
+  by.textContent = enteredByLabel(u);
   tr.appendChild(by);
 
   const before = historyInsertBefore(Array.from(tbody.children || []), result.insertedRow);
@@ -327,5 +335,5 @@ async function undoLast() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { historyInsertBefore };
+  module.exports = { historyInsertBefore, enteredByLabel };
 }
