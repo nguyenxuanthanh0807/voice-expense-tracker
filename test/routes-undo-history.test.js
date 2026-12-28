@@ -54,6 +54,37 @@ test('POST /api/undo — insert: xoá giá trị, GIỮ dòng (không xoá dòng
   assert.strictEqual(lastLog()[3], 'hoàn tác');
 });
 
+test('POST /api/undo — gắn lại checkbox "Ai Chi" + dropdown "Nhóm" (giữ nhóm tự thêm)', async () => {
+  loadTravelWorkbook();
+  fake.setValidation(fixtures.TEST_TITLE, 1, 4, {
+    condition: {
+      type: 'ONE_OF_LIST',
+      values: ['Ăn uống', 'Thuê xe'].map(v => ({ userEnteredValue: v }))
+    },
+    showCustomUi: true
+  });
+  const s = await api('POST', '/api/submit-expense', {
+    sheetId: fixtures.TEST_GID, tableKey: '0', date: '11/12/2026',
+    note: 'Bánh can', amount: 50000, category: 'Ăn uống', payer: 'em'
+  });
+  assert.strictEqual(s.status, 200);
+  const row = s.json.insertedRow;
+  const r = await api('POST', '/api/undo', { token: s.json.undoToken });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.clearedRow, row);
+
+  const dvs = fake.getState().batchLog
+    .filter(q => q.setDataValidation).map(q => q.setDataValidation);
+  const payer = dvs.find(d => d.range.startRowIndex === row - 1 && d.range.startColumnIndex === 3);
+  const cat = dvs.find(d => d.range.startRowIndex === row - 1 && d.range.startColumnIndex === 4);
+  assert.ok(payer && payer.rule.condition.type === 'BOOLEAN', 'phải gắn lại checkbox Ai Chi');
+  assert.ok(cat && cat.rule.condition.type === 'ONE_OF_LIST', 'phải gắn lại dropdown Nhóm');
+  assert.deepStrictEqual(cat.rule.condition.values.map(v => v.userEnteredValue),
+    ['Ăn uống', 'Thuê xe']);
+  assert.strictEqual(fake.validationAt(fixtures.TEST_TITLE, row - 1, 3).condition.type, 'BOOLEAN');
+  assert.strictEqual(fake.validationAt(fixtures.TEST_TITLE, row - 1, 4).condition.type, 'ONE_OF_LIST');
+});
+
 test('POST /api/undo — token rác thì 400', async () => {
   const r = await api('POST', '/api/undo', { token: 'khong-hop-le' });
   assert.strictEqual(r.status, 400);

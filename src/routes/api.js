@@ -23,6 +23,61 @@ const { requireLogin, canEditGoals } = require('../auth');
 const { monthKeyOfTitle } = require('../month-tab');
 const { resolveSheetAccess, accessErrorMessage } = require('../sheet-access');
 const { apiErrorBody } = require('../http-error');
+const { setValidation } = require('../sheet-style');
+const { readListRule } = require('../column-rule');
+const { TRAVEL_CATEGORIES } = require('../sheet-templates');
+const { isProtectedCell } = require('../format');
+
+/**
+ * Gắn lại checkbox "Ai Chi" + dropdown "Nhóm" cho dòng vừa xoá
+ * (values.clear có thể làm mất data validation của ô).
+ */
+async function restoreRowValidations(sheets, current, payload, isFill, cols,
+  startCol, endCol) {
+  const rows = await readAllValues(sheets, current.title, { fresh: true });
+  const tables = detectTables(rows, current.tables || []);
+  const rowNo = payload.row;
+  // Sau khi xoá, dòng vừa ghi (thường ngay dưới dữ liệu) có thể nằm ngoài
+  // lastDataRow vì bảng co lại → chấp nhận thêm 1 dòng kế tiếp.
+  const table = tables.find(t => rowNo >= t.headerRow + 2 && rowNo <= t.lastDataRow + 2);
+  if (!table) return;
+  const cleared = c => (isFill && cols.length > 0
+    ? cols.includes(c)
+    : (c >= startCol && c <= endCol));
+  const protections = current.protectedRanges || [];
+  const can = c => Number.isInteger(c) && c >= 0 && cleared(c)
+    && !isProtectedCell(protections, payload.gid, rowNo - 1, c);
+  const requests = [];
+  if (can(table.payerCol)) {
+    requests.push(setValidation(payload.gid, rowNo - 1, rowNo,
+      table.payerCol, table.payerCol + 1, {
+        condition: { type: 'BOOLEAN' }, showCustomUi: true, strict: true
+      }));
+  }
+  if (can(table.categoryCol)) {
+    let dv = null;
+    try {
+      const sampleRow = table.headerRow + 2;
+      dv = await readListRule(sheets, SPREADSHEET_ID, current.title,
+        table.categoryCol, sampleRow, sampleRow);
+    } catch (e) { dv = null; }
+    const rule = dv || {
+      condition: {
+        type: 'ONE_OF_LIST',
+        values: TRAVEL_CATEGORIES.map(v => ({ userEnteredValue: v }))
+      },
+      showCustomUi: true,
+      strict: false
+    };
+    requests.push(setValidation(payload.gid, rowNo - 1, rowNo,
+      table.categoryCol, table.categoryCol + 1, rule));
+  }
+  if (!requests.length) return;
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: { requests }
+  });
+}
 
 /**
  * Xoá GIÁ TRỊ của dòng vừa ghi (KHÔNG xoá dòng — xoá dòng làm công thức #REF!).
@@ -78,6 +133,14 @@ async function undoRow(req, res, payload) {
     requestBody: { ranges }
   });
   invalidateValuesCache(current.title);
+
+  // values.clear có thể xoá checkbox/dropdown → gắn lại
+  try {
+    await restoreRowValidations(sheets, current, payload, isFill, cols,
+      startCol, endCol);
+  } catch (e) {
+    console.warn('Không gắn lại được checkbox/dropdown:', e.message);
+  }
 
   // bỏ luôn màu vàng highlight của dòng
   try {
