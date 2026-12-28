@@ -57,7 +57,15 @@ function renderParsed(data) {
   if (groupSel) {
     const want = String(data.category || '').trim().toLowerCase();
     const hit = Array.from(groupSel.options).find(o => o.value && o.value.toLowerCase() === want);
-    setFieldIfClean('pGroup', hit ? hit.value : '');
+    let groupVal = hit ? hit.value : '';
+    // Chưa khớp danh mục → gợi ý Nhóm theo từ khoá trong câu nói (khách vẫn sửa được)
+    if (!groupVal && typeof suggestGroup === 'function') {
+      const opts = Array.from(groupSel.options)
+        .map(o => o.value)
+        .filter(v => v && v !== '__new_category__');
+      groupVal = suggestGroup(data.note || data.category || '', opts);
+    }
+    setFieldIfClean('pGroup', groupVal);
   }
   setFieldIfClean('pPayer', data.payer === 'anh' ? 'anh' : 'em');
   setFieldIfClean('pAmount', data.amount ? String(data.amount) : '');

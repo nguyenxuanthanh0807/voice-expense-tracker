@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const Parser = require('../public/js/parser.js');
+const { suggestGroup } = require('../public/js/ui-category.js');
 
 const uiFormCode = fs.readFileSync(
   path.join(__dirname, '..', 'public', 'js', 'ui-form.js'), 'utf8'
@@ -36,6 +37,7 @@ function renderInForm(elements, data) {
       addEventListener() {}
     },
     window: {},
+    suggestGroup,
     autoSelectTable() {},
     saveCurrentDraft() {}
   };
@@ -76,6 +78,17 @@ test('renderParsed — tab du lịch: câu khớp danh mục thì Nội dung l�
 
   assert.strictEqual(els.pCategory.value, 'Cơm tấm');
   assert.strictEqual(els.pAmount.value, '50000');
+  assert.strictEqual(els.pGroup.value, 'Ăn uống');
+});
+
+test('renderParsed — tab du lịch: gợi ý Nhóm theo từ khoá câu nói', () => {
+  const els = travelElements();
+  renderInForm(els, Parser.parse('Đổ xăng 100k'));
+  assert.strictEqual(els.pGroup.value, 'Di chuyển');
+
+  const noHit = travelElements();
+  renderInForm(noHit, Parser.parse('Bánh 20.000'));
+  assert.strictEqual(noHit.pGroup.value, '');
 });
 
 test('renderParsed — tab tháng (chỉ có pNote): vẫn điền Nội dung như cũ', () => {

@@ -26,7 +26,7 @@ const { buildTableOptions, weekOf } = require('../table-options');
 const { requireLogin, authRequired, GOOGLE_CLIENT_ID, canManageSheets } = require('../auth');
 const { TEMPLATES, TRAVEL_CATEGORIES } = require('../sheet-templates');
 const { defaultSheetId, sortSheetsForPicker, monthRolloverWarning,
-  parseMonthTab, monthOfDate } = require('../month-tab');
+  hiddenCurrentMonth, parseMonthTab, monthOfDate } = require('../month-tab');
 
 const { formatNumber: formatTotal } = require('../../shared/format');
 
@@ -50,6 +50,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
   let loadError = null;
   let skippedWarning = null;
   let monthWarning = null;
+  let hiddenMonth = null;
   let sheetList = [];
   let tables = [];
   let currentSheetId = Number(req.query.sheetId) || SHEET_GID;
@@ -139,6 +140,10 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     const readOnly = isReadOnlySheet(sheetTitle);
     tables = readOnly ? [] : detectTables(rows, current.tables || []);
     monthWarning = readOnly ? null : monthRolloverWarning(meta, currentSheetId, getTodayVN());
+    if (monthWarning && canManageSheets(req.user)) {
+      const h = hiddenCurrentMonth(meta, { todayVN: getTodayVN() });
+      if (h) hiddenMonth = { sheetId: h.sheetId, title: h.title };
+    }
 
     if (!readOnly && tables.skipped && tables.skipped.length > 0) {
       skippedWarning = `Bỏ qua ${tables.skipped.length} bảng ngoài vùng cột A–J: ` +
@@ -323,7 +328,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     yesterdayVN: getYesterdayVN(),
     warning,
     loadError,
-    monthWarning
+    monthWarning,
+    hiddenMonth
   });
 });
 

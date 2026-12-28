@@ -53,6 +53,7 @@ Tab mới nằm trong file Sheet hiện tại, dùng được cả **app ghi gi�
 ## Chọn nhóm trên app
 
 - Khi bảng có cột **Nhóm**, form nhập hiện thêm ô **Nhóm** để chọn trước khi ghi.
+- App **tự gợi ý Nhóm** theo từ khoá trong nội dung (vd "cơm tấm" → Ăn uống, "đổ xăng" → Di chuyển, "khách sạn" → Lưu trú, "thuê xe máy" → Thuê xe, "vé vào cổng" → Vé & tour, "mua quần áo" → Mua sắm, "mua thuốc" → Y tế) — khách vẫn đổi lại được trước khi ghi.
 - Trong bảng **Lịch sử**, cột **Nhóm** là dropdown; đổi là ghi thẳng vào Sheet.
 - Danh sách nhóm lấy theo mẫu du lịch: Ăn uống, Di chuyển, Lưu trú, Vé & tour, Mua sắm, Y tế, Thuê xe.
 

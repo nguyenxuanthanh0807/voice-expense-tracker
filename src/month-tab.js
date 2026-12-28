@@ -146,6 +146,19 @@ function sortSheetsForPicker(list, todayVN) {
 }
 
 /**
+ * Tab tháng của tháng hiện tại đang ẨN (nếu không có tab hiện tương ứng).
+ * Dùng để báo trên dashboard + gợi ý owner/admin bật tab.
+ */
+function hiddenCurrentMonth(meta, opts = {}) {
+  const list = Array.isArray(meta) ? meta : [];
+  const today = billingMonthOfDate(opts.todayVN || getTodayVN());
+  if (!today) return null;
+  if (findCurrentCandidate(list, today, today.year)) return null;
+  const hidden = findCurrentCandidate(list, today, today.year, { includeHidden: true });
+  return hidden && isHiddenSheet(hidden) ? hidden : null;
+}
+
+/**
  * Trạng thái tab tháng cho /api/health.
  * OK khi tab resolve đúng tháng hiện tại, hoặc tháng hiện tại đã bị ẨN
  * (chốt sổ) và app đang mở tab tháng mới hơn đang hiện (vd THÁNG 1-2027).
@@ -259,5 +272,5 @@ module.exports = {
   isNewer, monthAutoEnabled,
   resolveMonthTab, defaultSheetId, resolveSheetId, entryDateParts, monthKeyOfTitle,
   sortSheetsForPicker, monthMismatch, monthMismatchResponse, monthRolloverWarning,
-  monthTabStatus
+  hiddenCurrentMonth, monthTabStatus
 };

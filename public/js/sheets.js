@@ -117,10 +117,32 @@
     }
   }
 
+  async function unhideMonth(sheetId) {
+    const btn = el('unhideMonthBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang bật...'; }
+    try {
+      const res = await sheetFetch('/api/unhide-month', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheetId })
+      }, 20000);
+      let data = {};
+      try { data = await res.json(); } catch (e) { /* ignore */ }
+      if (res.status === 401) { location.href = '/'; return; }
+      if (!res.ok || !data.success) throw new Error(data.error || 'Không bật được tab tháng.');
+      if (typeof showToast === 'function') showToast('✅ Đã bật tab ' + (data.title || ''), 'ok');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Bật tab tháng'; }
+      if (typeof showToast === 'function') showToast('❌ ' + (err.message || 'Không bật được tab tháng.'), 'err');
+    }
+  }
+
   window.openNewSheet = openNewSheet;
   window.closeNewSheet = closeNewSheet;
   window.createNewSheet = createNewSheet;
   window.updateNewSheetPreview = preview;
+  window.unhideMonth = unhideMonth;
 
   document.addEventListener('keydown', (e) => {
     const modal = el('newSheetModal');

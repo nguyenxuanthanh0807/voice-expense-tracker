@@ -5,8 +5,13 @@
 // Chỉ THÊM tab mới; không sửa/xoá tab cũ.
 // =====================================================
 
+const { SPREADSHEET_ID } = require('../config');
 const { requireLogin, canManageSheets } = require('../auth');
-const { getSheetsClient } = require('../sheets-client');
+const {
+  getSheetsClient, getSpreadsheetMeta, invalidateMetaCache
+} = require('../sheets-client');
+const { parseMonthTab } = require('../month-tab');
+const { isReadOnlySheet, isSystemSheet, isBackupSheet } = require('../sheet-tabs');
 const { createSheetFromTemplate } = require('../sheet-create');
 const { buildTemplate } = require('../sheet-templates');
 const { appendLog } = require('../log');
@@ -59,6 +64,50 @@ module.exports = function register(app) {
         console.error('Create sheet error:', err);
         return res.status(500).json({
           error: 'Không tạo được sổ mới.', detail: msg
+        });
+      }
+    });
+
+  // Bật (unhide) tab tháng đang ẩn — chỉ owner/admin, chỉ tab đúng quy ước "THÁNG M-YYYY"
+  app.post('/api/unhide-month', requireLogin, requireSheetAdmin,
+    rateLimit(sheetLimiter,
+      req => (req.user && req.user.email) || 'unknown',
+      `Bạn thao tác quá nhanh (tối đa ${SHEET_RATE_LIMIT} lần/10 phút). Thử lại sau.`),
+    async (req, res) => {
+      try {
+        const sheetId = Number(req.body && req.body.sheetId);
+        if (!Number.isInteger(sheetId) || sheetId <= 0) {
+          return res.status(400).json({ error: 'Thiếu sheetId.' });
+        }
+        const sheets = getSheetsClient();
+        const meta = await getSpreadsheetMeta(sheets, { fresh: true });
+        const sh = meta.find(m => Number(m.sheetId) === sheetId);
+        if (!sh) return res.status(404).json({ error: 'Không tìm thấy tab.' });
+        if (!sh.hidden) return res.status(400).json({ error: 'Tab này đang hiện rồi.' });
+        if (!parseMonthTab(sh.title) || isReadOnlySheet(sh.title) ||
+            isSystemSheet(sh.title) || isBackupSheet(sh.title)) {
+          return res.status(400).json({
+            error: 'Chỉ bật được tab tháng (dạng "THÁNG M-YYYY") đang ẩn.'
+          });
+        }
+        await sheets.spreadsheets.batchUpdate({
+          spreadsheetId: SPREADSHEET_ID,
+          requestBody: {
+            requests: [{
+              updateSheetProperties: {
+                properties: { sheetId, hidden: false },
+                fields: 'hidden'
+              }
+            }]
+          }
+        });
+        invalidateMetaCache();
+        await appendLog({ user: req.user, action: 'bật tab tháng', detail: sh.title });
+        return res.json({ success: true, sheetId, title: sh.title });
+      } catch (err) {
+        console.error('Unhide month error:', err);
+        return res.status(500).json({
+          error: 'Không bật được tab tháng.', detail: err.message
         });
       }
     });
