@@ -61,6 +61,7 @@ app.set('views', path.join(__dirname, 'views'));
 app.locals.appVersion = APP_VERSION;
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'shared')));
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/icons/icon-192.png'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
