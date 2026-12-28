@@ -1,6 +1,6 @@
 <div class="sheet-modal-backdrop" id="editModal" onclick="if (event.target === this) closeEditEntry()">
   <div class="sheet-modal" role="dialog" aria-modal="true" aria-labelledby="editEntryTitle">
-    <h3 id="editEntryTitle"><%- include('icon', { name: 'pencil' }) %> Sửa khoản gần đây</h3>
+    <h3 id="editEntryTitle"><%- include('icon', { name: 'pencil' }) %> Sửa khoản</h3>
     <label class="field-label" for="editDate">Ngày</label>
     <input class="tab-select" id="editDate" type="text" placeholder="4/12/2026 15:34">
     <label class="field-label" for="editNote">Nội dung</label>
@@ -16,7 +16,7 @@
     <% } %>
     <% if (categoryCol >= 0) { %>
     <label class="field-label" for="editCategory">Nhóm</label>
-    <select class="tab-select" id="editCategory" onchange="changeCategory(this)">
+    <select class="tab-select" id="editCategory">
       <option value="">—</option>
       <% if (canManageSheets) { %><option value="__new_category__">＋ Nhóm mới…</option><% } %>
       <% (categoryOptions || []).forEach(o => { %>

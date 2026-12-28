@@ -24,9 +24,9 @@ const { vnNowMs, getTodayVN } = require('../time');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
 const {
-  resolveSheetId, monthMismatchResponse, tabMonthOfTitle, entryDateParts
+  monthMismatchResponse, tabMonthOfTitle, entryDateParts
 } = require('../month-tab');
-const { findVisibleSheet } = require('../sheet-meta');
+const { resolveSheetAccess, accessErrorMessage } = require('../sheet-access');
 const { apiErrorBody } = require('../http-error');
 const {
   normalizeRequestId, findLogByRequestId, rowStillMatches, findMatchingRowInTable
@@ -77,10 +77,13 @@ app.post('/api/submit-expense', requireLogin,
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
     timings.meta = Date.now() - t0;
-    const gid = resolveSheetId(sheetId, meta);
-    const current = findVisibleSheet(meta, gid);
+    const acc = resolveSheetAccess(req.user, sheetId, meta);
+    const gid = acc.gid;
+    const current = acc.sheet;
     if (!current) {
-      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+      return res.status(acc.forbidden ? 403 : 400).json({
+        error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.')
+      });
     }
 
     // Tab hệ thống / tổng hợp / biểu mẫu là chỉ đọc → không ghi chi tiêu

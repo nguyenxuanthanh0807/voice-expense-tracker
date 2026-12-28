@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 require('../test-support/env');
 const {
-  editWindowMs, isWithinEditWindow, sameDate, buildEditChanges
+  editWindowMs, isWithinEditWindow, canEditRow, sameDate, buildEditChanges
 } = require('../src/entry-edit');
 
 const table = {
@@ -28,6 +28,16 @@ test('isWithinEditWindow — chỉ cho sửa trong khoảng thời gian', () => 
   assert.strictEqual(isWithinEditWindow('18/12/2026 10:00:00', now, 30 * 60 * 1000), true);
   assert.strictEqual(isWithinEditWindow('18/12/2026 09:00:00', now, 30 * 60 * 1000), false);
   assert.strictEqual(isWithinEditWindow('không phải ngày', now, 30 * 60 * 1000), false);
+});
+
+test('canEditRow — owner/admin sửa mọi dòng, member giữ 30 phút, chưa đăng nhập = toàn quyền', () => {
+  const now = Date.UTC(2026, 11, 18, 10, 10, 0);
+  const oldDate = '18/12/2026 09:00:00';
+  assert.strictEqual(canEditRow({ role: 'owner' }, oldDate, now, 30 * 60 * 1000), true);
+  assert.strictEqual(canEditRow({ role: 'admin' }, oldDate, now, 30 * 60 * 1000), true);
+  assert.strictEqual(canEditRow({ role: 'member' }, oldDate, now, 30 * 60 * 1000), false);
+  assert.strictEqual(canEditRow({ role: 'member' }, '18/12/2026 10:00:00', now, 30 * 60 * 1000), true);
+  assert.strictEqual(canEditRow(null, oldDate, now, 30 * 60 * 1000), true);
 });
 
 test('sameDate — so ngày có/không số 0 đầu', () => {

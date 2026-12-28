@@ -6,13 +6,17 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, readColumnOptions
 } = require('../sheets-client');
 const {
-  detectTables, isReadOnlySheet, isBackupSheet, normalizeCell, colLetter, amountTypeWarning
+  detectTables, isReadOnlySheet, isBackupSheet, isSystemSheet,
+  normalizeCell, colLetter, amountTypeWarning
 } = require('../tables');
 const { visibleSheets, findVisibleSheet } = require('../sheet-meta');
 const {
+  sheetsForUser, canAccessSheet, userSeesAllSheets, NO_SHEET_ACCESS_MSG
+} = require('../sheet-access');
+const {
   serialToVN, getTodayVN, getYesterdayVN, normalizeDateKey, vnNowMs
 } = require('../time');
-const { editWindowMs, isWithinEditWindow } = require('../entry-edit');
+const { editWindowMs, canEditRow } = require('../entry-edit');
 const { readLog } = require('../log');
 const { currentMonthVN } = require('../stats');
 const {
@@ -41,7 +45,8 @@ app.get('/', (req, res) => {
 app.get('/dashboard', requireLogin, async (req, res) => {
   let recent = [];
   let sheetTitle = '—';
-  let warning = null;
+  let warning = String(req.query.denied || '') === '1' ? NO_SHEET_ACCESS_MSG : null;
+  let canShareSheet = false;
   let loadError = null;
   let skippedWarning = null;
   let monthWarning = null;
@@ -74,20 +79,30 @@ app.get('/dashboard', requireLogin, async (req, res) => {
         !meta.some(m => m.sheetId === requestedSheetId)) {
       meta = await getSpreadsheetMeta(sheets, { fresh: true });
     }
-    sheetList = sortSheetsForPicker(visibleSheets(meta)
+    const allowedMeta = sheetsForUser(req.user, meta);
+    sheetList = sortSheetsForPicker(allowedMeta
       .filter(m => !isBackupSheet(m.title))
       .map(m => ({
         sheetId: m.sheetId, title: m.title, index: m.index,
         readOnly: isReadOnlySheet(m.title)
       })));
 
+    // Tab có thật nhưng chưa chia sẻ cho user → về dashboard (mở sổ được phép) kèm thông báo.
+    const requestedVisible = requestedSheetId ? findVisibleSheet(meta, requestedSheetId) : null;
+    if (requestedVisible && !canAccessSheet(req.user, requestedVisible)) {
+      return res.redirect('/dashboard?denied=1');
+    }
+
     // Không chọn tab cụ thể → mở tab tháng hiện tại (nếu đúng quy ước).
+    // User được chia sẻ sổ → mở sổ đầu tiên được phép (không nhảy tab tháng).
     // Tab đang ẩn trong Google Sheets bị bỏ qua ở mọi bước.
     const autoGid = defaultSheetId(meta);
-    const requested = requestedSheetId ? findVisibleSheet(meta, requestedSheetId) : null;
-    const autoSheet = autoGid != null ? findVisibleSheet(meta, autoGid) : null;
-    const pinnedSheet = findVisibleSheet(meta, SHEET_GID);
-    const firstVisible = visibleSheets(meta)[0] || null;
+    const requested = requestedVisible;
+    const autoSheet = userSeesAllSheets(req.user)
+      ? (autoGid != null ? findVisibleSheet(meta, autoGid) : null)
+      : (allowedMeta.find(m => !isReadOnlySheet(m.title)) || allowedMeta[0] || null);
+    const pinnedSheet = userSeesAllSheets(req.user) ? findVisibleSheet(meta, SHEET_GID) : null;
+    const firstVisible = (userSeesAllSheets(req.user) ? visibleSheets(meta) : allowedMeta)[0] || null;
 
     if (requested) {
       currentSheetId = requested.sheetId;
@@ -99,7 +114,13 @@ app.get('/dashboard', requireLogin, async (req, res) => {
       currentSheetId = firstVisible.sheetId;
     }
 
-    const current = requested || autoSheet || pinnedSheet || firstVisible || meta[0];
+    const current = requested || autoSheet || pinnedSheet || firstVisible || null;
+    if (!current) {
+      sheetTitle = '—';
+      if (!warning) warning = NO_SHEET_ACCESS_MSG;
+    } else {
+    canShareSheet = !!(canManageSheets(req.user) && !isReadOnlySheet(current.title) &&
+      !isSystemSheet(current.title) && !isBackupSheet(current.title));
     sheetTitle = current.title;
 
     // Khách tự chọn bảng/tuần ở ô chọn → tôn trọng lựa chọn đó (không tự
@@ -260,10 +281,12 @@ app.get('/dashboard', requireLogin, async (req, res) => {
           note: noteText,
           category: categoryCol >= 0
             ? String(row[categoryCol] == null ? '' : row[categoryCol]).trim() : '',
-          editable: isWithinEditWindow(dateText, vnNowMs(), editWin)
+          editable: canEditRow(req.user, dateText, vnNowMs(), editWin)
         };
       });
     }
+    }
+    if (String(req.query.denied || '') === '1') warning = NO_SHEET_ACCESS_MSG;
   } catch (err) {
     console.error('[dashboard]', req.id || '-', err && err.message);
     loadError = 'Không đọc được dữ liệu từ Google Sheet. Kiểm tra kết nối mạng rồi thử lại.';
@@ -294,6 +317,7 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     user: req.user || null,
     authRequired: authRequired(),
     canManageSheets: canManageSheets(req.user),
+    canShareSheet,
     sheetTemplates: TEMPLATES,
     todayVN: getTodayVN(),
     yesterdayVN: getYesterdayVN(),

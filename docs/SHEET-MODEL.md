@@ -96,9 +96,14 @@ bảng, không ghi chi tiêu, không thống kê. Thêm tab khác bằng env `RE
 ## Tab hệ thống
 
 ### `Người Dùng`
-`Email | Tên | Vai trò | Trạng thái | Ghi chú`
+`Email | Tên | Vai trò | Trạng thái | Ghi chú | Sổ được xem`
 - Trạng thái chứa "tạm dừng" → mất quyền ngay.
 - Email trong `OWNER_EMAIL` (env) luôn là owner, không thể tự khoá.
+- Cột F `Sổ được xem`: danh sách gid cách nhau dấu phẩy (vd `1226073559,1528538788`).
+  - Trống → xem tất cả sổ đang hiện (giữ tương thích user cũ).
+  - `-` → không xem sổ nào (sau khi thu hồi hết).
+  - Có gid → chỉ xem đúng các tab đó; owner/admin luôn xem tất cả.
+  - App ghi cột F khi owner/admin bấm **Chia sẻ** / **Thu hồi** trên dashboard.
 
 ### `NHẬT KÝ`
 `Thời gian | Email | Tên | Hành động | Tab | Bảng | Dòng | Ngày ghi | Nội dung | Số tiền | Chi tiết`
@@ -109,7 +114,8 @@ bảng, không ghi chi tiêu, không thống kê. Thêm tab khác bằng env `RE
 
 1. **Không xoá dòng** trên tab thật: xoá dòng làm công thức tham chiếu bị `#REF!`.
    Muốn bỏ dữ liệu → xoá **giá trị** các ô, giữ dòng.
-2. App **không ghi** vào tab hệ thống (`Người Dùng`, `NHẬT KÝ`) — bị chặn ở API.
+2. App **không ghi chi tiêu** vào tab hệ thống (`Người Dùng`, `NHẬT KÝ`) — bị chặn ở API;
+   ngoại lệ duy nhất: owner/admin dùng **Chia sẻ / Thu hồi** để cập nhật cột F của `Người Dùng`.
 3. Tab thật và tab test **cùng cấu trúc**; mọi thay đổi cấu trúc phải làm trên tab test trước.
 4. Dòng tổng dùng structured reference → thêm dòng trong bảng là tổng tự cập nhật.
 5. **Thêm/chèn dòng phải giữ nguyên định dạng**: dùng `insertDimension` với

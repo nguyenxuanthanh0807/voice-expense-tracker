@@ -9,8 +9,7 @@ const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache
 } = require('../sheets-client');
 const { detectTables, isReadOnlySheet, colLetter } = require('../tables');
-const { resolveSheetId } = require('../month-tab');
-const { findVisibleSheet } = require('../sheet-meta');
+const { resolveSheetAccess, accessErrorMessage } = require('../sheet-access');
 const { withLock } = require('../lock');
 const { appendLog } = require('../log');
 const { requireLogin, canManageSheets } = require('../auth');
@@ -46,10 +45,13 @@ module.exports = function register(app) {
 
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
-        const gid = resolveSheetId(body.sheetId, meta);
-        const current = findVisibleSheet(meta, gid);
+        const acc = resolveSheetAccess(req.user, body.sheetId, meta);
+        const gid = acc.gid;
+        const current = acc.sheet;
         if (!current) {
-          return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi thử lại.' });
+          return res.status(acc.forbidden ? 403 : 400).json({
+            error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi thử lại.')
+          });
         }
         if (isReadOnlySheet(current.title)) {
           return res.status(400).json({ error: 'Tab này chỉ đọc, không xoá được.' });

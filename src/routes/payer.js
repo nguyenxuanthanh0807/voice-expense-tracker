@@ -7,7 +7,7 @@
 //   - Công thức Chi phí (Anh/Em trả) + Đã phê duyệt của Sheet tự tính lại
 // =====================================================
 
-const { SHEET_GID, SPREADSHEET_ID } = require('../config');
+const { SPREADSHEET_ID } = require('../config');
 const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache
 } = require('../sheets-client');
@@ -17,8 +17,7 @@ const { withLock } = require('../lock');
 const { appendLog } = require('../log');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin } = require('../auth');
-const { defaultSheetId } = require('../month-tab');
-const { visibleGid, findVisibleSheet } = require('../sheet-meta');
+const { resolveSheetAccess, accessErrorMessage } = require('../sheet-access');
 
 // Đổi "Ai Chi" là thao tác nhẹ nhưng vẫn chặn bấm liên tục
 const PAYER_RATE_LIMIT = 40;               // 40 lần/phút/người
@@ -40,7 +39,6 @@ module.exports = function register(app) {
     async (req, res) => {
       try {
         const body = req.body || {};
-        const requestedGid = Number(body.sheetId) > 0 ? Number(body.sheetId) : null;
         const rowNo = Number(body.row);
         if (!Number.isInteger(rowNo) || rowNo < 2) {
           return res.status(400).json({ error: 'Dòng không hợp lệ.' });
@@ -49,10 +47,13 @@ module.exports = function register(app) {
 
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
-        const gid = requestedGid ? visibleGid(requestedGid, meta) : (defaultSheetId(meta) || SHEET_GID);
-        const current = findVisibleSheet(meta, gid);
+        const acc = resolveSheetAccess(req.user, body.sheetId, meta);
+        const gid = acc.gid;
+        const current = acc.sheet;
         if (!current) {
-          return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+          return res.status(acc.forbidden ? 403 : 400).json({
+            error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.')
+          });
         }
         if (isReadOnlySheet(current.title)) {
           return res.status(400).json({ error: 'Tab này chỉ đọc, không sửa được.' });

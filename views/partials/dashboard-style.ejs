@@ -148,6 +148,20 @@
     .sheet-create { border: none; background: #4c5bd4; color: white; }
     .sheet-create:disabled { opacity: .6; cursor: not-allowed; }
     .sheet-create.clear-danger { background: #b42318; }
+    .share-link-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+    .share-link-row .tab-select { flex: 1; margin-bottom: 0; font-size: 12px; }
+    .share-link-row .sheet-create { flex: none; padding: 10px 12px; }
+    .share-users { margin-top: 8px; max-height: 180px; overflow-y: auto; }
+    .share-user-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 0; border-bottom: 1px solid #eef1f6; font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .share-revoke-btn {
+      flex: none; border: 1px solid #f3c4c0; background: #fff5f4; color: #b42318;
+      border-radius: 8px; padding: 8px 10px; min-height: 36px; font-size: 12px;
+      font-weight: 600; cursor: pointer;
+    }
     /* iOS/Safari không tôn trọng overflow:hidden trên body → phải position: fixed */
     body.modal-open {
       position: fixed; left: 0; right: 0; width: 100%;

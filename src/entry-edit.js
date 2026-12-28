@@ -23,6 +23,17 @@ function isWithinEditWindow(rowDate, nowMs, windowMs) {
   return Math.abs(Number(nowMs) - t) <= win;
 }
 
+/**
+ * Owner/admin được sửa mọi dòng (giống nút xoá nội dung dòng);
+ * member/editor chỉ sửa trong cửa sổ thời gian. Không đăng nhập (auth tắt) = toàn quyền.
+ */
+function canEditRow(user, rowDate, nowMs, windowMs) {
+  if (!user) return true;
+  const role = String(user.role || '').toLowerCase();
+  if (role === 'owner' || role === 'admin') return true;
+  return isWithinEditWindow(rowDate, nowMs, windowMs);
+}
+
 /** So 2 chuỗi ngày: cùng mốc thời gian (hoặc cùng chữ nếu không parse được) */
 function sameDate(a, b) {
   const ta = parseVNTime(a);
@@ -92,6 +103,6 @@ function buildEditChanges(table, row, input) {
 }
 
 module.exports = {
-  DEFAULT_EDIT_WINDOW_MIN, editWindowMs, isWithinEditWindow,
+  DEFAULT_EDIT_WINDOW_MIN, editWindowMs, isWithinEditWindow, canEditRow,
   sameDate, buildEditChanges
 };

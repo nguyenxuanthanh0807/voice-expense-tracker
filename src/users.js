@@ -7,10 +7,36 @@ const { normalizeCell } = require('./tables');
 const { getSpreadsheetMeta, invalidateMetaCache } = require('./sheets-client');
 
 const USERS_CACHE_MS = 60 * 1000;
-const USERS_HEADERS = ['Email', 'Tên', 'Vai trò', 'Trạng thái', 'Ghi chú'];
+const USERS_HEADERS = ['Email', 'Tên', 'Vai trò', 'Trạng thái', 'Ghi chú', 'Sổ được xem'];
 
 function normalizeEmail(v) {
   return String(v == null ? '' : v).toLowerCase().trim();
+}
+
+/**
+ * Cột F "Sổ được xem": danh sách gid cách nhau dấu phẩy.
+ *  - trống  → null (xem tất cả sổ, giữ tương thích user cũ)
+ *  - "-"    → [] (không xem sổ nào — sau khi thu hồi hết)
+ *  - còn lại → mảng gid số
+ */
+function parseAllowedGids(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return null;
+  if (s === '-') return [];
+  const out = [];
+  s.split(/[,;\s]+/).forEach(part => {
+    const n = Number(part);
+    if (Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
+  });
+  return out;
+}
+
+function formatAllowedGids(gids) {
+  if (gids == null) return '';
+  const list = (Array.isArray(gids) ? gids : [])
+    .map(Number).filter(n => Number.isInteger(n) && n > 0);
+  const uniq = Array.from(new Set(list));
+  return uniq.length ? uniq.join(',') : '-';
 }
 
 /** Trạng thái "hoạt động" (trống = hoạt động) */
@@ -26,11 +52,19 @@ function findUser(users, email) {
   if (!e) return null;
   if (OWNER_EMAILS.includes(e)) {
     const found = (users || []).find(u => u.email === e);
-    return { email: e, name: found && found.name ? found.name : 'Admin', role: 'owner', active: true };
+    return {
+      email: e, name: found && found.name ? found.name : 'Admin',
+      role: 'owner', active: true, allowedGids: null
+    };
   }
   const u = (users || []).find(x => x.email === e);
   if (!u) return null;
-  return { email: u.email, name: u.name, role: u.role || 'editor', active: isActiveStatus(u.status) };
+  return {
+    email: u.email, name: u.name, role: u.role || 'editor',
+    active: isActiveStatus(u.status),
+    allowedGids: u.allowedGids === undefined ? null : u.allowedGids,
+    row: u.row
+  };
 }
 
 async function ensureUsersSheet(sheets) {
@@ -45,16 +79,16 @@ async function ensureUsersSheet(sheets) {
   invalidateMetaCache();
   await sheets.spreadsheets.values.update({
     spreadsheetId: SPREADSHEET_ID,
-    range: `'${USERS_SHEET}'!A1:E1`,
+    range: `'${USERS_SHEET}'!A1:F1`,
     valueInputOption: 'RAW',
     requestBody: { values: [USERS_HEADERS] }
   });
   if (OWNER_EMAILS.length > 0) {
     await sheets.spreadsheets.values.append({
       spreadsheetId: SPREADSHEET_ID,
-      range: `'${USERS_SHEET}'!A:E`,
+      range: `'${USERS_SHEET}'!A:F`,
       valueInputOption: 'RAW',
-      requestBody: { values: OWNER_EMAILS.map(e => [e, 'Admin', 'owner', 'hoạt động', 'tự tạo']) }
+      requestBody: { values: OWNER_EMAILS.map(e => [e, 'Admin', 'owner', 'hoạt động', 'tự tạo', '']) }
     });
   }
   // Danh sách vừa đổi → lần đọc sau thấy owner mới
@@ -84,14 +118,16 @@ async function getUsers(sheets, opts = {}) {
 
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
-      range: `'${found.title}'!A2:E`
+      range: `'${found.title}'!A2:F`
     });
-    list = (res.data.values || []).map(r => ({
+    list = (res.data.values || []).map((r, i) => ({
       email: normalizeEmail((r || [])[0]),
       name: String((r || [])[1] || '').trim(),
       role: normalizeCell((r || [])[2]) || 'editor',
       status: normalizeCell((r || [])[3]) || 'hoạt động',
-      note: String((r || [])[4] || '').trim()
+      note: String((r || [])[4] || '').trim(),
+      allowedGids: parseAllowedGids((r || [])[5]),
+      row: i + 2
     })).filter(u => u.email);
   } catch (e) {
     console.warn('Không đọc được tab Người Dùng:', e.message);
@@ -110,5 +146,6 @@ function invalidateUsersCache() {
 
 module.exports = {
   USERS_HEADERS, normalizeEmail, isActiveStatus, findUser,
+  parseAllowedGids, formatAllowedGids,
   ensureUsersSheet, getUsers, invalidateUsersCache
 };

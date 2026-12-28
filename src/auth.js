@@ -111,7 +111,12 @@ async function authContext(req, res, next) {
         clearSessionCookie(req, res);
         req.user = null;
       } else {
-        req.user = { ...req.user, name: u.name || req.user.name, role: u.role };
+        req.user = {
+          ...req.user,
+          name: u.name || req.user.name,
+          role: u.role,
+          allowedGids: u.allowedGids
+        };
       }
     } catch (e) {
       // không đọc được danh sách → giữ phiên hiện tại

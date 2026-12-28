@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
-  setupRouteTests, api, page, fake, fixtures, app
+  setupRouteTests, api, page, fake, fixtures, app, sessionCookie
 } = require('../test-support/route-harness');
 
 setupRouteTests();
@@ -58,7 +58,23 @@ test('POST /api/edit-entry — dòng đã đổi từ lúc mở trang → 409', 
   assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 3, 5), 'Xăng');
 });
 
-test('POST /api/edit-entry — khoản quá 30 phút không cho sửa (403)', async () => {
+test('POST /api/edit-entry — owner sửa được dòng cũ (quá 30 phút)', async () => {
+  const r = await api('POST', '/api/edit-entry', {
+    sheetId: fixtures.TEST_GID,
+    tableKey: fixtures.TABLE_NAME,
+    row: 4,
+    date: '04/12/2026 15:34',
+    note: 'Xăng',
+    amount: 30000,
+    payer: 'anh',
+    expected: { date: '04/12/2026 15:34', note: 'Xăng', amount: 20000 }
+  });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.success, true);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 3, 6), 30000);
+});
+
+test('POST /api/edit-entry — member sửa dòng quá 30 phút bị chặn (403)', async () => {
   const r = await api('POST', '/api/edit-entry', {
     sheetId: fixtures.TEST_GID,
     tableKey: fixtures.TABLE_NAME,
@@ -68,9 +84,25 @@ test('POST /api/edit-entry — khoản quá 30 phút không cho sửa (403)', as
     amount: 25000,
     payer: 'em',
     expected: { date: '04/12/2026 15:34', note: 'Xăng', amount: 20000 }
-  });
+  }, { cookie: sessionCookie(fixtures.MEMBER) });
   assert.strictEqual(r.status, 403);
   assert.match(r.json.error, /30 phút/);
+});
+
+test('POST /api/edit-entry — member sửa được dòng trong 30 phút', async () => {
+  const now = prepareRecentRow();
+  const r = await api('POST', '/api/edit-entry', {
+    sheetId: fixtures.TEST_GID,
+    tableKey: fixtures.TABLE_NAME,
+    row: 4,
+    date: now,
+    note: 'Xăng',
+    amount: 26000,
+    payer: 'em',
+    expected: { date: now, note: 'Xăng', amount: 20000 }
+  }, { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(fake.cell(fixtures.TEST_TITLE, 3, 6), 26000);
 });
 
 test('POST /api/edit-entry — ô bảo vệ thì chặn (403), dòng tổng/ngoài vùng 400', async () => {
@@ -100,13 +132,25 @@ test('POST /api/edit-entry — chưa đăng nhập 401', async () => {
   assert.strictEqual(r.status, 401);
 });
 
-test('GET /dashboard — có nút sửa dòng gần đây, modal sửa, hướng dẫn, lọc lịch sử', async () => {
-  prepareRecentRow();
+test('GET /dashboard — owner luôn thấy nút sửa (kể cả dòng cũ), modal sửa, hướng dẫn, lọc lịch sử', async () => {
+  // fixture: dòng 4 ngày 04/12/2026 (cũ hơn 30 phút) → owner vẫn thấy nút bút chì
   const r = await page('/dashboard');
   assert.strictEqual(r.status, 200);
   assert.match(r.text, /id="editModal"/);
   assert.match(r.text, /id="helpModal"/);
   assert.match(r.text, /id="historyFilterPayer"/);
   assert.match(r.text, /id="historyFilterDate"/);
-  assert.match(r.text, /class="edit-entry-btn"/);
+  assert.match(r.text, /onclick="openEditEntry\(this\)"/);
+  assert.match(r.text, /onclick="openClearEntry\(this\)"/);
+});
+
+test('GET /dashboard — member không thấy nút sửa dòng cũ (vẫn thấy nút sửa dòng gần đây)', async () => {
+  const old = await page('/dashboard', { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(old.status, 200);
+  assert.ok(!/onclick="openEditEntry\(this\)"/.test(old.text));
+
+  prepareRecentRow();
+  const recent = await page('/dashboard', { cookie: sessionCookie(fixtures.MEMBER) });
+  assert.strictEqual(recent.status, 200);
+  assert.match(recent.text, /onclick="openEditEntry\(this\)"/);
 });

@@ -166,10 +166,11 @@ test('GET /api/stats — tableKey lạ thì dùng bảng chi phí đầu tiên',
   assert.strictEqual(r.json.tableKey, fixtures.TABLE_NAME);
 });
 
-test('GET /api/stats — thiếu month thì dùng tháng hiện tại (giờ VN)', async () => {
+test('GET /api/stats — thiếu month thì dùng tháng của tab, không có thì tháng hiện tại (giờ VN)', async () => {
+  const { monthKeyOfTitle } = require('../src/month-parse');
   const r = await api('GET', `/api/stats?sheetId=${fixtures.TEST_GID}`);
   assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.json.month, app.currentMonthVN());
+  assert.strictEqual(r.json.month, monthKeyOfTitle(fixtures.TEST_TITLE) || app.currentMonthVN());
 });
 
 test('GET /api/stats — tab hệ thống bị chặn', async () => {

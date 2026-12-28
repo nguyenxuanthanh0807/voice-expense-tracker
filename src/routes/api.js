@@ -20,8 +20,8 @@ const { buildInsights } = require('../insights');
 const { isAiEnabled } = require('../ai-advice');
 const { goalsForMonth } = require('../goals-store');
 const { requireLogin, canEditGoals } = require('../auth');
-const { resolveSheetId, monthKeyOfTitle } = require('../month-tab');
-const { findVisibleSheet } = require('../sheet-meta');
+const { monthKeyOfTitle } = require('../month-tab');
+const { resolveSheetAccess, accessErrorMessage } = require('../sheet-access');
 const { apiErrorBody } = require('../http-error');
 
 /**
@@ -31,8 +31,13 @@ const { apiErrorBody } = require('../http-error');
 async function undoRow(req, res, payload) {
   const sheets = getSheetsClient();
   const meta = await getSpreadsheetMeta(sheets);
-  const current = findVisibleSheet(meta, payload.gid);
-  if (!current) return res.status(400).json({ error: 'Không tìm thấy sheet để hoàn tác.' });
+  const acc = resolveSheetAccess(req.user, payload.gid, meta);
+  const current = acc.sheet;
+  if (!current) {
+    return res.status(acc.forbidden ? 403 : 400).json({
+      error: accessErrorMessage(acc, 'Không tìm thấy sheet để hoàn tác.')
+    });
+  }
   if (isReadOnlySheet(current.title)) {
     return res.status(400).json({ error: 'Tab này chỉ đọc, không hoàn tác được.' });
   }
@@ -126,10 +131,12 @@ app.get('/api/history/:tableKey', requireLogin, async (req, res) => {
   try {
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const gid = resolveSheetId(req.query.sheetId, meta);
-    const current = findVisibleSheet(meta, gid);
+    const acc = resolveSheetAccess(req.user, req.query.sheetId, meta);
+    const current = acc.sheet;
     if (!current) {
-      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+      return res.status(acc.forbidden ? 403 : 400).json({
+        error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.')
+      });
     }
     const rows = await readAllValues(sheets, current.title);
     const tables = detectTables(rows, current.tables || []);
@@ -150,10 +157,12 @@ app.get('/api/stats', requireLogin, async (req, res) => {
   try {
     const sheets = getSheetsClient();
     const meta = await getSpreadsheetMeta(sheets);
-    const gid = resolveSheetId(req.query.sheetId, meta);
-    const current = findVisibleSheet(meta, gid);
+    const acc = resolveSheetAccess(req.user, req.query.sheetId, meta);
+    const current = acc.sheet;
     if (!current) {
-      return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+      return res.status(acc.forbidden ? 403 : 400).json({
+        error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.')
+      });
     }
 
     if (isReadOnlySheet(current.title)) {

@@ -1,0 +1,23 @@
+<div class="sheet-modal-backdrop" id="shareModal" onclick="if (event.target === this) closeShareModal()">
+  <div class="sheet-modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <h3 id="shareTitle"><%- include('icon', { name: 'send' }) %> Chia sẻ sổ <span id="shareSheetName"></span></h3>
+    <p class="sheet-preview">Bạn của bạn đăng nhập Google đúng email dưới đây và chỉ thấy sổ này (không thấy các sổ khác của bạn).</p>
+    <p class="sheet-preview" id="shareSheetList"></p>
+    <label class="field-label" for="shareEmail">Email Google của bạn</label>
+    <input class="tab-select" id="shareEmail" type="email" inputmode="email" autocomplete="off"
+      placeholder="tenban@gmail.com" maxlength="120">
+    <label class="field-label" for="shareName">Tên (tuỳ chọn)</label>
+    <input class="tab-select" id="shareName" type="text" maxlength="80" placeholder="VD: Minh">
+    <p class="sheet-error" id="shareError" role="alert" hidden></p>
+    <p class="sheet-preview" id="shareResult" hidden></p>
+    <div class="share-link-row" id="shareLinkRow" hidden>
+      <input class="tab-select" id="shareLink" type="text" readonly aria-label="Link chia sẻ">
+      <button class="sheet-create" id="shareCopyBtn" type="button" onclick="copyShareLink()">Copy link</button>
+    </div>
+    <div class="share-users" id="shareUsers"></div>
+    <div class="sheet-modal-actions">
+      <button class="sheet-cancel" type="button" onclick="closeShareModal()">Đóng</button>
+      <button class="sheet-create" id="shareCreateBtn" type="button" onclick="createShareLink()">Tạo link chia sẻ</button>
+    </div>
+  </div>
+</div>

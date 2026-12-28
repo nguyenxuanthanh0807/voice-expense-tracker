@@ -20,16 +20,32 @@ Mục tiêu: khách (non-tech) **không mở/sửa trực tiếp Google Sheet**;
 
 - `OWNER_EMAIL` (Vercel + `.env`, nhiều email cách nhau dấu phẩy): luôn là `owner`,
   không thể bị khoá bởi tab `Người Dùng`.
-- Tab `Người Dùng`: `Email | Tên | Vai trò | Trạng thái | Ghi chú`
+- Tab `Người Dùng`: `Email | Tên | Vai trò | Trạng thái | Ghi chú | Sổ được xem`
   - Khách: vai trò **`member`** (hoặc `editor`) — **không** đặt `admin`/`owner`.
   - Chỉ admin thật: `owner` / `admin`.
+  - Cột F `Sổ được xem`: trống = xem tất cả sổ đang hiện (như trước); danh sách gid
+    cách nhau dấu phẩy = chỉ xem đúng các tab đó; `-` = không xem sổ nào.
+    Owner/admin luôn xem tất cả, không bị giới hạn bởi cột F.
+
+### Chia sẻ riêng 1 sổ (không lộ các sổ khác)
+
+1. Owner/admin tạo sổ mới bằng **`+ Tạo sổ`** (mẫu Du lịch/Trống, tên khác sổ đang có).
+2. Trên sổ đó, bấm **`Chia sẻ`** → nhập Gmail bạn → **Tạo link chia sẻ** → **Copy link**.
+   App tự thêm bạn vào `Người Dùng` (vai trò `member`) và ghi gid của sổ (tab dữ liệu +
+   tab `TỔNG KẾT` cùng tên, nếu có) vào cột F.
+3. Bạn mở link, đăng nhập Google đúng email đó → chỉ thấy đúng sổ được chia sẻ; mọi
+   route đọc/ghi với `sheetId` khác trả **403**. Không cần share Google Sheet.
+4. Thu hồi: mở **`Chia sẻ`** trên sổ đó → **Thu hồi** cạnh email (hoặc xoá gid trong cột F /
+   đặt trạng thái `tạm dừng`). Có hiệu lực trong ~60 giây (cache danh sách người dùng).
 
 | Việc | Ai được làm |
 |---|---|
-| Ghi chi tiêu, hoàn tác 5 phút, tích `Ai Chi`, đổi `Nhóm` | Người dùng đang hoạt động |
+| Ghi chi tiêu, hoàn tác 5 phút, tích `Ai Chi`, đổi `Nhóm` | Người dùng đang hoạt động (chỉ trong sổ được phép) |
+| Sửa khoản (nút bút chì) | Owner/admin: mọi dòng; member/editor: trong 30 phút |
 | Tạo sổ mới (`+ Tạo sổ`) | Chỉ `owner` / `admin` |
+| Chia sẻ / thu hồi sổ (`Chia sẻ`) | Chỉ `owner` / `admin` |
 | Thêm/sửa/xoá mục tiêu | Chỉ `owner` / `admin` |
-| Xem thống kê, lịch sử | Người dùng đã đăng nhập |
+| Xem thống kê, lịch sử | Người dùng đã đăng nhập (chỉ sổ được phép) |
 
 ## 3. Nếu đặt Protect ranges (bảo vệ vùng) trong Sheet
 

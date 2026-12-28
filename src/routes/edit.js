@@ -11,8 +11,7 @@ const {
 const {
   detectTables, isReadOnlySheet, normalizeCell, colLetter, parseMoneyCell
 } = require('../tables');
-const { resolveSheetId } = require('../month-tab');
-const { findVisibleSheet } = require('../sheet-meta');
+const { resolveSheetAccess, accessErrorMessage } = require('../sheet-access');
 const { withLock } = require('../lock');
 const { appendLog } = require('../log');
 const { requireLogin } = require('../auth');
@@ -21,7 +20,7 @@ const { apiErrorBody } = require('../http-error');
 const { isProtectedCell } = require('../format');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const {
-  editWindowMs, isWithinEditWindow, sameDate, buildEditChanges
+  editWindowMs, canEditRow, sameDate, buildEditChanges
 } = require('../entry-edit');
 
 const EDIT_RATE_LIMIT = 30;
@@ -40,10 +39,13 @@ module.exports = function register(app) {
         if (!(rowNo > 0)) return res.status(400).json({ error: 'Thiếu dòng cần sửa.' });
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
-        const gid = resolveSheetId(body.sheetId, meta);
-        const current = findVisibleSheet(meta, gid);
+        const acc = resolveSheetAccess(req.user, body.sheetId, meta);
+        const gid = acc.gid;
+        const current = acc.sheet;
         if (!current) {
-          return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi thử lại.' });
+          return res.status(acc.forbidden ? 403 : 400).json({
+            error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi thử lại.')
+          });
         }
         if (isReadOnlySheet(current.title)) {
           return res.status(400).json({ error: 'Tab này chỉ đọc, không sửa được.' });
@@ -74,7 +76,7 @@ module.exports = function register(app) {
               }
             }
           }
-          if (!isWithinEditWindow(row[table.dateCol], vnNowMs(), editWindowMs())) {
+          if (!canEditRow(req.user, row[table.dateCol], vnNowMs(), editWindowMs())) {
             return {
               status: 403,
               body: { error: 'Chỉ sửa được khoản ghi trong vòng 30 phút gần đây (vừa ghi thì dùng Hoàn tác).' }

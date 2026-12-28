@@ -83,3 +83,13 @@ npm run create:trip -- --name "ĐÀ NẴNG" --yes
 ```
 
 Script in ra gid + link để gửi khách.
+
+## Chia sẻ chuyến cho người khác (chỉ thấy sổ đó)
+
+1. Bấm **`+ Tạo sổ`** → chọn mẫu **Du lịch** → nhập tên khác sổ đang có
+   (vd `ĐÀ LẠT 2`, `ĐÀ NẴNG`) → app tạo 2 tab trống.
+2. Trên sổ vừa tạo, bấm **`Chia sẻ`** cạnh ô chọn Sheet → nhập Gmail + tên bạn →
+   **Tạo link chia sẻ** → **Copy link** gửi bạn.
+3. Bạn đăng nhập Google đúng email đó → chỉ thấy `DU LỊCH <tên>` và
+   `TỔNG KẾT <tên>` (chỉ đọc) của sổ này, không thấy sổ Đà Lạt của khách hay tab khác.
+4. Thu hồi: mở **`Chia sẻ`** trên sổ đó → bấm **Thu hồi** cạnh email.

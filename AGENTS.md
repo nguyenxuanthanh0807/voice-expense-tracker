@@ -273,6 +273,13 @@ Chi tiết deploy: `.opencode/skills/deploy-voice-expense/SKILL.md` và `DEPLOY.
 - Đo tốc độ ghi: `WRITE_TIMING=1` → log `[write]` và trả `timings` trong response.
 - Rate limit in-memory: ghi 20 lần/phút/người, đăng nhập 20 lần/15 phút/IP (best-effort mỗi instance).
 
+- Nút sửa (bút chì) luôn hiện cạnh nút thùng rác cho owner/admin; owner/admin sửa được mọi dòng,
+  member/editor chỉ sửa trong 30 phút (`canEditRow` trong `src/entry-edit.js`).
+- Chia sẻ theo sổ: cột F `Sổ được xem` của tab `Người Dùng` (gid cách nhau dấu phẩy; trống = tất cả,
+  `-` = không sổ nào). `POST /api/share` / `POST /api/unshare` (owner/admin) + nút **Chia sẻ** trên
+  dashboard. Mọi route có `sheetId` phải lọc qua `src/sheet-access.js` (owner/admin xem tất cả;
+  member bị giới hạn chỉ thấy sổ được cấp, gid khác trả 403).
+
 ## Security Notes
 
 - Bắt buộc env khi chạy thật: `SESSION_SECRET`, `UNDO_SECRET`, `OWNER_EMAIL`, `GOOGLE_CLIENT_ID`,

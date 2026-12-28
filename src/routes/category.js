@@ -5,7 +5,7 @@
 // Chỉ ghi ĐÚNG 1 ô cột "Nhóm"; không thêm/xoá dòng.
 // =====================================================
 
-const { SHEET_GID, SPREADSHEET_ID } = require('../config');
+const { SPREADSHEET_ID } = require('../config');
 const {
   getSheetsClient, getSpreadsheetMeta, readAllValues, invalidateValuesCache,
   invalidateValidationCache
@@ -17,8 +17,7 @@ const { withLock } = require('../lock');
 const { appendLog } = require('../log');
 const { createLimiter, rateLimit } = require('../rate-limit');
 const { requireLogin, canManageSheets } = require('../auth');
-const { defaultSheetId } = require('../month-tab');
-const { visibleGid, findVisibleSheet } = require('../sheet-meta');
+const { resolveSheetAccess, accessErrorMessage } = require('../sheet-access');
 const { setValidation } = require('../sheet-style');
 const { readListRule, addOptionToRule } = require('../column-rule');
 const { syncTravelSummary } = require('../travel-summary');
@@ -39,7 +38,6 @@ module.exports = function register(app) {
     async (req, res) => {
       try {
         const body = req.body || {};
-        const requestedGid = Number(body.sheetId) > 0 ? Number(body.sheetId) : null;
         const rowNo = Number(body.row);
         if (!Number.isInteger(rowNo) || rowNo < 2) {
           return res.status(400).json({ error: 'Dòng không hợp lệ.' });
@@ -49,10 +47,13 @@ module.exports = function register(app) {
 
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
-        const gid = requestedGid ? visibleGid(requestedGid, meta) : (defaultSheetId(meta) || SHEET_GID);
-        const current = findVisibleSheet(meta, gid);
+        const acc = resolveSheetAccess(req.user, body.sheetId, meta);
+        const gid = acc.gid;
+        const current = acc.sheet;
         if (!current) {
-          return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+          return res.status(acc.forbidden ? 403 : 400).json({
+            error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.')
+          });
         }
         if (isReadOnlySheet(current.title)) {
           return res.status(400).json({ error: 'Tab này chỉ đọc, không sửa được.' });
@@ -149,13 +150,14 @@ module.exports = function register(app) {
           .normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, CATEGORY_MAX_LEN);
         if (!name) return res.status(400).json({ error: 'Thiếu tên nhóm mới.' });
 
-        const requestedGid = Number(body.sheetId) > 0 ? Number(body.sheetId) : null;
         const sheets = getSheetsClient();
         const meta = await getSpreadsheetMeta(sheets);
-        const gid = requestedGid ? visibleGid(requestedGid, meta) : (defaultSheetId(meta) || SHEET_GID);
-        const current = findVisibleSheet(meta, gid);
+        const acc = resolveSheetAccess(req.user, body.sheetId, meta);
+        const current = acc.sheet;
         if (!current) {
-          return res.status(400).json({ error: 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.' });
+          return res.status(acc.forbidden ? 403 : 400).json({
+            error: accessErrorMessage(acc, 'Không tìm thấy tab dữ liệu. Tải lại trang rồi chọn lại tab.')
+          });
         }
         if (isReadOnlySheet(current.title)) {
           return res.status(400).json({ error: 'Tab này chỉ đọc, không sửa được.' });
