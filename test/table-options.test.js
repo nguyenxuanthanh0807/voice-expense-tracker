@@ -76,6 +76,12 @@ test('optionLabel — "Tuần 01 · 12 dòng", bảng khác giữ tên', () => {
   assert.strictEqual(optionLabel(tbl('TIỀN CHI CỦA ANH', 9)), 'TIỀN CHI CỦA ANH (9 dòng)');
 });
 
+test('optionLabel — bỏ hậu tố _N do nhân bản Table để lại', () => {
+  assert.strictEqual(optionLabel(tbl('TỔNG THU CHẠY SHIP_6', 0)), 'TỔNG THU CHẠY SHIP (0 dòng)');
+  assert.strictEqual(optionLabel(tbl('TIỀN CHI CỦA ANH_6', 9)), 'TIỀN CHI CỦA ANH (9 dòng)');
+  assert.strictEqual(optionLabel({ key: 'X_2', label: 'X_2' }), 'X');
+});
+
 test('buildTableOptions — tuần tăng dần, bảng khác xuống cuối, đúng selected', () => {
   const opts = buildTableOptions([
     tbl('TIỀN CHI CỦA ANH', 9),

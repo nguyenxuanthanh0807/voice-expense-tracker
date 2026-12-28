@@ -54,6 +54,11 @@ function headerRangeOf(table) {
   return EMPTY_LABEL_RE.test(raw) ? raw : '';
 }
 
+/** Bỏ hậu tố _N do nhân bản Table để lại (vd "TỔNG THU CHẠY SHIP_6") */
+function cleanLabel(label) {
+  return String(label || '').replace(/_\d+(?=\s*(?:\(\d+\s*dòng\))?\s*$)/i, '');
+}
+
 /**
  * Nhãn 1 option: "Tuần 03 · 14/12-20/12 · 12 dòng", bảng khác giữ nguyên tên.
  * @param {object} table kết quả detectTables()
@@ -67,7 +72,7 @@ function optionLabel(table, month) {
     const extra = range ? ` · ${range}` : '';
     return `Tuần ${String(week).padStart(2, '0')}${extra} · ${rows} dòng`;
   }
-  return (table && table.label) || '';
+  return cleanLabel(table && table.label);
 }
 
 /**
@@ -155,6 +160,6 @@ function pickWeekTable(tables, table, dateParts, tabMonth) {
 }
 
 module.exports = {
-  WEEK_RE, MAX_WEEK, weekOf, rawName, optionLabel, weekRangeOf, headerRangeOf,
+  WEEK_RE, MAX_WEEK, weekOf, rawName, cleanLabel, optionLabel, weekRangeOf, headerRangeOf,
   buildTableOptions, pickTableForSubmit, pickWeekTable
 };
