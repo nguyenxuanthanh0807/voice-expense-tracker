@@ -91,14 +91,14 @@ Cấu hình ở `.opencode/` (không commit secret; chỉ commit config + comman
 ### Skill đã cài (`.opencode/skills/`, nguồn ghi trong `SOURCE.md`)
 
 - `ponytail` — mặc định khi viết/sửa code: thang 7 bậc, thay đổi nhỏ nhất đủ đúng, không cắt validation/security/a11y.
-- `planning-and-task-breakdown`, `writing-plans` — chia việc lớn thành task nhỏ có tiêu chí nghiệm thu.
+- `planning-and-task-breakdown` — chia việc lớn thành task nhỏ có tiêu chí nghiệm thu.
 - `test-driven-development` — test fail trước (đỏ) → sửa tối thiểu → xanh; giữ test nhỏ cho logic có nhánh/tiền/parser.
-- `systematic-debugging`, `debugging-and-error-recovery` — tìm root cause 4 bước trước khi sửa.
+- `systematic-debugging` — tìm root cause 4 bước trước khi sửa.
 - `code-review-and-quality`, `receiving-code-review` — review 5 trục trước merge; phản hồi review có kiểm chứng.
 - `security-and-hardening` — rà OWASP/input/auth/session/Sheet khi đụng vùng nhạy cảm.
 - `code-simplification` — refactor giữ nguyên hành vi, giảm độ phức tạp.
 - `verification-before-completion` — chạy lệnh verify và dẫn chứng trước khi báo xong.
-- `ui-ux-pro-max` (+ `ui-styling`, `design-system`, `design`, `brand`, `banner-design`, `slides`) — design system, màu/font, checklist UX/a11y khi làm giao diện. Script Python (chỉ stdlib): máy này không có `python` trên PATH, chạy bằng `uv run --python 3.12 python .opencode/skills/ui-ux-pro-max/scripts/search.py ...`.
+- `ui-ux-pro-max` — màu/font, checklist UX/a11y khi làm giao diện. Script Python (chỉ stdlib): máy này không có `python` trên PATH, chạy bằng `uv run --python 3.12 python .opencode/skills/ui-ux-pro-max/scripts/search.py ...`.
 - `graphify` — knowledge graph codebase local (`graphify-out/`, không commit): hỏi kiến trúc bằng `graphify query`, `path`, `explain`, `callers`, `outline`; sau khi sửa code chạy `graphify update .`. Cài bằng `uv tool install graphifyy --python 3.12`.
 - `sheet-ops` — quy trình an toàn khi đụng Google Sheet (luật tuần/tháng, backup, cấm xoá dòng, lệnh kiểm tra).
 - `voice-stt` — pipeline nhận giọng nói (Web Speech/Whisper, tiền xử lý audio, prompt, parser, checklist test tay).
