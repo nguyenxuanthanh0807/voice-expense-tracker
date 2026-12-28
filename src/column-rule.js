@@ -44,4 +44,28 @@ function addOptionToRule(rule, name) {
   };
 }
 
-module.exports = { readListRule, addOptionToRule };
+/** Bỏ các tên nhóm khỏi rule dropdown; giữ nguyên các option khác */
+function removeOptionsFromRule(rule, names) {
+  const want = new Set((names || [])
+    .map(n => normalizeCell(String(n == null ? '' : n).trim()))
+    .filter(Boolean));
+  const values = Array.isArray(rule.condition.values) ? rule.condition.values : [];
+  const kept = [];
+  const removed = [];
+  for (const v of values) {
+    const n = String((v && v.userEnteredValue) || '').trim();
+    if (n && want.has(normalizeCell(n))) removed.push(n);
+    else kept.push(v);
+  }
+  if (removed.length === 0) return { removed: [], rule: null };
+  return {
+    removed,
+    rule: {
+      condition: { type: 'ONE_OF_LIST', values: kept },
+      showCustomUi: rule.showCustomUi !== false,
+      strict: rule.strict === true
+    }
+  };
+}
+
+module.exports = { readListRule, addOptionToRule, removeOptionsFromRule };

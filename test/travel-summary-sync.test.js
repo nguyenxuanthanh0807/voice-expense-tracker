@@ -10,7 +10,7 @@ const {
 } = require('../test-support/route-harness');
 const {
   shiftFormulaRow, scanSummary, buildNewCategoryValues, extendTotalFormulas,
-  syncMissingCategories
+  syncMissingCategories, findCategoryRows, findReusableRow
 } = require('../src/travel-summary');
 
 setupRouteTests();
@@ -77,8 +77,27 @@ test('buildNewCategoryValues + extendTotalFormulas', () => {
   assert.strictEqual(total[3], '=B22-C22');
 });
 
+test('findCategoryRows — tìm dòng nhóm cần bỏ trong bảng THEO NHÓM', () => {
+  const rows = fixtures.travelTemplateSheets()[1].rows.map(r => r.slice());
+  const s = scanSummary(rows);
+  rows[13][0] = 'Thuê xe';
+  rows[14][0] = 'Test';
+  const found = findCategoryRows(s, rows, ['test', 'Không có']);
+  assert.deepStrictEqual(found, [{ row: 15, name: 'Test' }]);
+  assert.deepStrictEqual(findCategoryRows(s, rows, []), []);
+});
+
+test('findReusableRow — dòng ngay trên Tổng cộng còn trống thì dùng lại', () => {
+  const rows = fixtures.travelTemplateSheets()[1].rows.map(r => r.slice());
+  const s = scanSummary(rows);
+  assert.strictEqual(findReusableRow(s, rows), 20);
+  rows[19][0] = 'Thuê xe';
+  assert.strictEqual(findReusableRow(s, rows), 0);
+});
+
 test('POST /api/add-category — thêm dòng nhóm vào TỔNG KẾT + dropdown kế hoạch', async () => {
   loadTravel();
+  const rowsBefore = fake.sheet(SUM).grid.length;
   const r = await api('POST', '/api/add-category', {
     sheetId: fixtures.TRAVEL_GOLDEN_DATA_GID, tableKey: '0', category: 'Test'
   });
@@ -88,23 +107,23 @@ test('POST /api/add-category — thêm dòng nhóm vào TỔNG KẾT + dropdown 
   assert.strictEqual(r.json.summary.updated, true);
 
   const grid = fake.sheet(SUM).grid;
-  // Dòng mới chèn ngay trước Tổng cộng (cũ dòng 21 → dời thành 22)
-  assert.strictEqual(grid[20][0], 'Test');
-  assert.strictEqual(grid[20][1], '=SUMIF($L$6:$L$36;A21;$M$6:$M$36)');
-  assert.strictEqual(grid[20][2], `=SUMIF('${DATA}'!E:E;A21;'${DATA}'!C:C)`);
+  // Dòng trống ngay trên Tổng cộng (dòng 20) được điền lại, KHÔNG chèn thêm dòng
+  assert.strictEqual(grid.length, rowsBefore);
+  assert.strictEqual(grid[19][0], 'Test');
+  assert.strictEqual(grid[19][1], '=SUMIF($L$6:$L$35;A20;$M$6:$M$35)');
+  assert.strictEqual(grid[19][2], `=SUMIF('${DATA}'!E:E;A20;'${DATA}'!C:C)`);
+  assert.strictEqual(grid[19][3], '=B20-C20');
+  assert.strictEqual(grid[20][0], 'Tổng cộng');
+  assert.strictEqual(grid[20][1], '=SUM(B14:B20)');
   assert.strictEqual(grid[20][3], '=B21-C21');
-  assert.strictEqual(grid[21][0], 'Tổng cộng');
-  assert.strictEqual(grid[21][1], '=SUM(B14:B21)');
-  assert.strictEqual(grid[21][3], '=B22-C22');
-  const check = String(grid[21][4]);
-  assert.match(check, /SUM\(C14:C21\)/);
-  assert.match(check, /SUMPRODUCT/);
+  const check = String(grid[20][4]);
+  assert.match(check, /SUM\(C14:C20\)/);
   // Dropdown Nhóm của KẾ HOẠCH CHI TIẾT có nhóm mới, giữ nhóm cũ
   const planDv = fake.validationAt(SUM, 5, 11);
   const planNames = planDv.condition.values.map(v => v.userEnteredValue);
   assert.ok(planNames.includes('Test'));
   assert.ok(planNames.includes('Ăn uống'));
-  assert.ok(fake.validationAt(SUM, 35, 11), 'dòng plan cuối cũng có dropdown mới');
+  assert.ok(fake.validationAt(SUM, 34, 11), 'dòng plan cuối cũng có dropdown mới');
   const log = fake.sheet(fixtures.LOG_TITLE).grid;
   assert.strictEqual(log[log.length - 1][3], 'thêm nhóm');
 });
@@ -124,9 +143,9 @@ test('POST /api/set-category — chọn nhóm chưa có trong TỔNG KẾT thì 
   assert.strictEqual(r.status, 200);
   assert.strictEqual(fake.cell(DATA, 1, 4), 'Test');
   const grid = fake.sheet(SUM).grid;
-  assert.strictEqual(grid[20][0], 'Test');
-  assert.strictEqual(grid[21][0], 'Tổng cộng');
-  assert.strictEqual(grid[21][1], '=SUM(B14:B21)');
+  assert.strictEqual(grid[19][0], 'Test');
+  assert.strictEqual(grid[20][0], 'Tổng cộng');
+  assert.strictEqual(grid[20][1], '=SUM(B14:B20)');
   const planDv = fake.validationAt(SUM, 5, 11);
   assert.ok(planDv.condition.values.map(v => v.userEnteredValue).includes('Test'));
 });
@@ -142,10 +161,12 @@ test('syncMissingCategories — thêm mọi nhóm có trong dropdown dữ liệu
   });
   const meta = await app.getSpreadsheetMeta(fake.client, { fresh: true });
   const res = await syncMissingCategories(fake.client, meta, 'fake-spreadsheet', DATA, 4);
-  // Fixture chỉ có sẵn dòng "Ăn uống" → bù cả "Di chuyển" lẫn "Test"
+  // Fixture chỉ có sẵn dòng "Ăn uống" → bù "Di chuyển" (điền dòng trống 20),
+  // rồi "Test" (hết dòng trống ngay trên Tổng cộng → chèn dòng 21)
   assert.deepStrictEqual(res.added, ['Di chuyển', 'Test']);
-  assert.strictEqual(fake.sheet(SUM).grid[20][0], 'Di chuyển');
-  assert.strictEqual(fake.sheet(SUM).grid[21][0], 'Test');
+  assert.strictEqual(fake.sheet(SUM).grid[19][0], 'Di chuyển');
+  assert.strictEqual(fake.sheet(SUM).grid[20][0], 'Test');
+  assert.strictEqual(fake.sheet(SUM).grid[21][0], 'Tổng cộng');
   const again = await syncMissingCategories(fake.client, meta, 'fake-spreadsheet', DATA, 4);
   assert.deepStrictEqual(again.added, []);
 });

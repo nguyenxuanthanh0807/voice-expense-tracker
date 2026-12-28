@@ -77,6 +77,18 @@ function expandPlanRange(formula, scan) {
   return formula.replace(re, (m, ref) => ref + (last + 1));
 }
 
+/** Dòng ngay trên Tổng cộng còn trống (vd dòng nhóm rác đã xoá giá trị) → điền vào thay vì chèn dòng */
+function findReusableRow(scan, rows) {
+  if (!scan || !scan.catFirstRow || !scan.totalRow) return 0;
+  const r = scan.totalRow - 1;
+  if (r < scan.catFirstRow) return 0;
+  const row = (rows || [])[r - 1] || [];
+  for (let c = 0; c <= 4; c++) {
+    if (String(row[c] == null ? '' : row[c]).trim() !== '') return 0;
+  }
+  return r;
+}
+
 /** Giá trị dòng nhóm mới (chèn ngay trước dòng Tổng cộng) */
 function buildNewCategoryValues(scan, rows, name) {
   const newRow = scan.totalRow;
@@ -165,41 +177,56 @@ async function syncTravelSummary(sheets, meta, spreadsheetId, dataTitle, categor
   }
   const exists = labels.some(l => normalizeCell(l) === normalizeCell(category));
   let updated = false;
+  let inserted = false;
 
   if (!exists) {
-    const added = buildNewCategoryValues(scan, rows, category);
-    const newTotalRow = scan.totalRow + 1;
-    const totalValues = extendTotalFormulas(scan, rows, newTotalRow);
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId,
-      requestBody: {
-        requests: [{
-          insertDimension: {
-            range: {
-              sheetId: sumMeta.sheetId, dimension: 'ROWS',
-              startIndex: scan.totalRow - 1, endIndex: scan.totalRow
-            },
-            inheritFromBefore: true
-          }
-        }]
-      }
-    });
-    await sheets.spreadsheets.values.batchUpdate({
-      spreadsheetId,
-      requestBody: {
-        valueInputOption: 'USER_ENTERED',
-        data: [
-          { range: `${q}!A${added.row}:D${added.row}`, values: [added.values] },
-          { range: `${q}!A${newTotalRow}:E${newTotalRow}`, values: [totalValues] }
-        ]
-      }
-    });
+    const reuseRow = findReusableRow(scan, rows);
+    if (reuseRow) {
+      const reuseScan = { ...scan, totalRow: reuseRow, planFirstRow: 0, planLastRow: 0 };
+      const added = buildNewCategoryValues(reuseScan, rows, category);
+      await sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          valueInputOption: 'USER_ENTERED',
+          data: [{ range: `${q}!A${reuseRow}:D${reuseRow}`, values: [added.values] }]
+        }
+      });
+    } else {
+      const added = buildNewCategoryValues(scan, rows, category);
+      const newTotalRow = scan.totalRow + 1;
+      const totalValues = extendTotalFormulas(scan, rows, newTotalRow);
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          requests: [{
+            insertDimension: {
+              range: {
+                sheetId: sumMeta.sheetId, dimension: 'ROWS',
+                startIndex: scan.totalRow - 1, endIndex: scan.totalRow
+              },
+              inheritFromBefore: true
+            }
+          }]
+        }
+      });
+      inserted = true;
+      await sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          valueInputOption: 'USER_ENTERED',
+          data: [
+            { range: `${q}!A${added.row}:D${added.row}`, values: [added.values] },
+            { range: `${q}!A${newTotalRow}:E${newTotalRow}`, values: [totalValues] }
+          ]
+        }
+      });
+    }
     updated = true;
   }
 
   // Dropdown Nhóm của KẾ HOẠCH CHI TIẾT (layout cũ ở cột L, layout A:H ở cột E)
   if (scan.planCatCol >= 0) {
-    const shifted = updated && scan.totalRow <= scan.planLastRow ? 1 : 0;
+    const shifted = updated && inserted && scan.totalRow <= scan.planLastRow ? 1 : 0;
     const pFirst = scan.planFirstRow;
     const pLast = scan.planLastRow + shifted;
     const dv = await readListRule(sheets, spreadsheetId, sumTitle,
@@ -240,8 +267,22 @@ async function syncMissingCategories(sheets, meta, spreadsheetId, dataTitle, col
   return { title, options, added };
 }
 
+/** Tìm các dòng nhóm trong bảng THEO NHÓM khớp tên cần bỏ (dòng 1-based) */
+function findCategoryRows(scan, rows, names) {
+  const want = new Set((names || [])
+    .map(n => normalizeCell(String(n == null ? '' : n).trim()))
+    .filter(Boolean));
+  const out = [];
+  if (!scan || !scan.catHeaderRow || !scan.totalRow) return out;
+  for (let r = scan.catHeaderRow + 1; r < scan.totalRow; r++) {
+    const label = cell((rows || [])[r - 1] || [], 0).trim();
+    if (label && want.has(normalizeCell(label))) out.push({ row: r, name: label });
+  }
+  return out;
+}
+
 module.exports = {
   shiftFormulaRow, scanSummary, buildNewCategoryValues,
   extendTotalFormulas, findSummaryMeta, syncTravelSummary,
-  syncMissingCategories
+  syncMissingCategories, findCategoryRows, findReusableRow
 };
