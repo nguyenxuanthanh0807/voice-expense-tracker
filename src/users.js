@@ -46,6 +46,25 @@ function isActiveStatus(status) {
   return !/(tạm dừng|tam dung|khoá|khoa|ngừng|ngung|inactive|disabled|off)/.test(s);
 }
 
+/**
+ * Dòng người dùng có email nhưng thiếu Vai trò / Trạng thái (app sẽ mặc định
+ * editor + hoạt động → xem được tất cả sổ). Trả danh sách dòng (1-based, tính từ A2).
+ */
+function findIncompleteUserRows(rows) {
+  const out = [];
+  (Array.isArray(rows) ? rows : []).forEach((r, i) => {
+    const row = r || [];
+    const email = normalizeEmail(row[0]);
+    if (!email) return;
+    const role = normalizeCell(row[2]);
+    const status = normalizeCell(row[3]);
+    if (!role || !status) {
+      out.push({ row: i + 2, missingRole: !role, missingStatus: !status });
+    }
+  });
+  return out;
+}
+
 /** Tìm user trong danh sách; OWNER_EMAIL luôn có quyền owner */
 function findUser(users, email) {
   const e = normalizeEmail(email);
@@ -145,7 +164,7 @@ function invalidateUsersCache() {
 }
 
 module.exports = {
-  USERS_HEADERS, normalizeEmail, isActiveStatus, findUser,
+  USERS_HEADERS, normalizeEmail, isActiveStatus, findUser, findIncompleteUserRows,
   parseAllowedGids, formatAllowedGids,
   ensureUsersSheet, getUsers, invalidateUsersCache
 };

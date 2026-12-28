@@ -26,6 +26,9 @@ Mục tiêu: khách (non-tech) **không mở/sửa trực tiếp Google Sheet**;
   - Cột F `Sổ được xem`: trống = xem tất cả sổ đang hiện (như trước); danh sách gid
     cách nhau dấu phẩy = chỉ xem đúng các tab đó; `-` = không xem sổ nào.
     Owner/admin luôn xem tất cả, không bị giới hạn bởi cột F.
+  - **Điền đủ Vai trò + Trạng thái** cho mọi dòng có email: nếu để trống, app mặc định
+    coi là `editor` + `hoạt động` (xem được tất cả sổ). `npm run health` cảnh báo các dòng
+    thiếu Vai trò/Trạng thái.
 
 ### Chia sẻ riêng 1 sổ (không lộ các sổ khác)
 

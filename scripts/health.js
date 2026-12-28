@@ -9,8 +9,9 @@
 'use strict';
 
 require('dotenv').config();
-const { SPREADSHEET_ID } = require('../src/config');
+const { SPREADSHEET_ID, USERS_SHEET } = require('../src/config');
 const { getSheetsClient, getSpreadsheetMeta, readAllValues } = require('../src/sheets-client');
+const { findIncompleteUserRows } = require('../src/users');
 const { detectTables, normalizeCell } = require('../src/tables');
 const { visibleSheets } = require('../src/sheet-meta');
 const { isReadOnlySheet, isSystemSheet } = require('../src/sheet-tabs');
@@ -35,6 +36,31 @@ const LOG_WARN_ROWS = 2000;
       const mark = it.level === 'error' ? '❌' : '⚠️ ';
       console.log(`   ${mark} ${it.sheet ? it.sheet + ': ' : ''}${it.message}`);
       if (it.level === 'error') errors++; else warnings++;
+    }
+  }
+
+  // Người Dùng: dòng thiếu Vai trò / Trạng thái (mặc định editor + hoạt động)
+  const usersSh = meta.find(m => normalizeCell(m.title) === normalizeCell(USERS_SHEET));
+  if (usersSh) {
+    try {
+      const res = await sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `'${usersSh.title}'!A2:F`
+      });
+      const bad = findIncompleteUserRows(res.data.values || []);
+      if (bad.length > 0) {
+        console.log('\n👥 Người Dùng:');
+        for (const b of bad) {
+          const miss = [b.missingRole && 'Vai trò', b.missingStatus && 'Trạng thái']
+            .filter(Boolean).join(' + ');
+          console.log(`   ⚠️  Dòng ${b.row}: thiếu ${miss} — app mặc định coi là ` +
+            'editor/hoạt động (xem được tất cả sổ). Điền rõ vào tab Người Dùng.');
+          warnings++;
+        }
+      }
+    } catch (e) {
+      console.log('   ⚠️  Không đọc được tab Người Dùng:', e.message);
+      warnings++;
     }
   }
 

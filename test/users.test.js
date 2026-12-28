@@ -4,7 +4,8 @@ const assert = require('node:assert');
 require('../test-support/env');
 
 const {
-  getUsers, invalidateUsersCache, findUser, parseAllowedGids, formatAllowedGids
+  getUsers, invalidateUsersCache, findUser, findIncompleteUserRows,
+  parseAllowedGids, formatAllowedGids
 } = require('../src/users');
 const { invalidateMetaCache } = require('../src/sheets-client');
 
@@ -108,6 +109,21 @@ test('getUsers — đọc cột F "Sổ được xem" vào allowedGids + row; fi
   assert.strictEqual(findUser(list, 'cu@gmail.com').allowedGids, null);
   const { OWNER_EMAILS } = require('../src/config');
   assert.strictEqual(findUser(list, OWNER_EMAILS[0]).allowedGids, null);
+});
+
+test('findIncompleteUserRows — dòng thiếu Vai trò / Trạng thái', () => {
+  const rows = [
+    ['a@gmail.com', 'A', 'owner', 'hoạt động'],
+    ['b@gmail.com', 'B', '', ''],
+    ['c@gmail.com', 'C', 'member', ''],
+    ['', '', '', ''],
+    ['d@gmail.com', 'D', 'editor', 'tạm dừng']
+  ];
+  assert.deepStrictEqual(findIncompleteUserRows(rows), [
+    { row: 3, missingRole: true, missingStatus: true },
+    { row: 4, missingRole: false, missingStatus: true }
+  ]);
+  assert.deepStrictEqual(findIncompleteUserRows(null), []);
 });
 
 test('getUsers — cache dùng lại, fresh bỏ qua cache', async () => {
